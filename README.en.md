@@ -131,7 +131,7 @@ For the full boundaries see the [developer guide](docs/DEVELOPMENT.md) (Chinese)
 
 ## Install
 
-There are **no prebuilt binaries yet**; the latest release is 0.5.0 (source-only), and `dev` contains the upcoming 0.6.2 (see the [changelog](CHANGELOG.en.md)). You build the app from source with Flutter 3.47.6 (stable).
+There are **no prebuilt binaries yet**; the latest release is 0.5.0 (source-only), and `dev` contains the upcoming 0.6.1 (see the [changelog](CHANGELOG.en.md)). You build the app from source with Flutter 3.47.6 (stable).
 
 ```sh
 git clone https://github.com/zqcli/vps-tell-you.git

@@ -202,11 +202,9 @@ over two lines.
       expect(find.text('更新记录'), findsOneWidget);
       double top(String v) =>
           tester.getTopLeft(find.byKey(ValueKey('changelog-$v'))).dy;
-      expect(top('0.6.2'), lessThan(top('0.6.1')));
       expect(top('0.6.1'), lessThan(top('0.6.0')));
       expect(top('0.6.0'), lessThan(top('0.5.0')));
       expect(find.text('2026-10-16'), findsOneWidget);
-      expect(find.text('2026-10-24'), findsOneWidget);
       expect(find.text('2026-10-23'), findsOneWidget);
       expect(find.text('2026-10-20'), findsOneWidget);
       expect(find.text('当前版本'), findsOneWidget); // kAppVersion's row
@@ -231,10 +229,9 @@ over two lines.
       await mount(tester, const ChangelogPage(), locale: 'en');
       expect(find.text('What’s New'), findsOneWidget);
       expect(find.text('Unreleased'), findsNothing);
-      expect(find.text('2026-10-24'), findsOneWidget);
       expect(find.text('2026-10-23'), findsOneWidget);
       expect(find.text('2026-10-20'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('changelog-0.6.2')));
+      await tester.tap(find.byKey(const ValueKey('changelog-0.6.1')));
       await tester.pumpAndSettle();
       expect(find.byType(ChangelogReleasePage), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -259,7 +256,7 @@ over two lines.
       await mount(tester, const AboutPage());
       expect(find.byType(AppLogo), findsOneWidget);
       expect(find.text('VPS Tell You'), findsOneWidget);
-      expect(find.text('Version 0.6.2'), findsOneWidget);
+      expect(find.text('Version 0.6.1'), findsOneWidget);
       expect(find.text('Know every VPS at a glance'), findsOneWidget);
       expect(find.text('What’s New'), findsOneWidget);
       expect(find.text('Source Code'), findsOneWidget);

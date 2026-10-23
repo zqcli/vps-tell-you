@@ -12,13 +12,11 @@ How to add entries (the app shows this file under Settings / About / What’s Ne
 This comment is not shown.
 -->
 
-## 0.6.2 — 2026-10-24
+## 0.6.1 — 2026-10-23
 
 ### Changed
 
 - The remaining-value PNG preview now offers Share only; use the share sheet to save the image or save to Files
-
-## 0.6.1 — 2026-10-23
 
 ### Fixed
 
