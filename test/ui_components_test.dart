@@ -631,6 +631,34 @@ void main() {
       expect(undone, isTrue);
     });
 
+    testWidgets('showAppToast with an action still dismisses itself', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        Launcher(
+          open: (context) async {
+            showAppToast(
+              context,
+              'Archived',
+              actionLabel: 'Undo',
+              onAction: () {},
+            );
+            return null;
+          },
+        ),
+        locale: const Locale('en'),
+      );
+      await tester.tap(find.byKey(const ValueKey('open')));
+      await tester.pumpAndSettle();
+      expect(find.text('Archived'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('Archived'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('Archived'), findsNothing);
+    });
+
     testWidgets('segmented, stepper, switch and chips change state', (
       tester,
     ) async {

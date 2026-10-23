@@ -266,8 +266,9 @@ void main() {
     expect(find.text(zh.serverArchived), findsOneWidget);
     expect(find.text(zh.serverUndo), findsOneWidget);
     final actionState = tester.state(find.byType(SnackBarAction));
-    expect(tester.widget<SnackBar>(find.byType(SnackBar)).persist, isTrue);
-    await tester.pump(const Duration(seconds: 9));
+    // Not persistent (it must expire by itself), but still open mid-window.
+    expect(tester.widget<SnackBar>(find.byType(SnackBar)).persist, isFalse);
+    await tester.pump(const Duration(seconds: 5));
     expect(find.byType(SnackBarAction), findsOneWidget);
     await change(tester, 'en');
     expect(find.text(en.serverArchived), findsOneWidget);

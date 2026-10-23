@@ -110,4 +110,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(ledger.byId(server.id)!.archived, isFalse);
   });
+
+  testWidgets('the archive toast disappears by itself after 8 seconds', (
+    tester,
+  ) async {
+    await mount(tester);
+    final server = ledger.visible.first;
+    Future<void> archive() async {
+      await tester.longPress(find.byKey(ValueKey('server-${server.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('归档'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('归档本地记录'));
+      await tester.pumpAndSettle();
+    }
+
+    await archive();
+    expect(find.text('撤销'), findsOneWidget);
+    // Still there just before the 8 s duration, gone shortly after it.
+    await tester.pump(const Duration(seconds: 7));
+    expect(find.text('撤销'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('撤销'), findsNothing);
+    expect(ledger.byId(server.id)!.archived, isTrue);
+  });
 }

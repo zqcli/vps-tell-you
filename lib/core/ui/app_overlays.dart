@@ -461,6 +461,9 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppToast(
           (actionLabel == null
               ? const Duration(milliseconds: 2200)
               : const Duration(milliseconds: 4500)),
+      // SnackBar.persist defaults to `action != null` and then ignores
+      // `duration`, which would keep every toast with an action on screen.
+      persist: false,
       action: actionLabel == null
           ? null
           : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),

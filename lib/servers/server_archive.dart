@@ -40,9 +40,10 @@ Future<void> confirmAndArchiveServer(
     messenger.showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 8),
-        // The standard action remains persistent and once-only even though
-        // it lives in localized content so an open/queued label can rebuild.
-        persist: canUndo,
+        // Not persistent: in Flutter 3.47 `persist: true` ignores `duration`,
+        // so the bar would stay until swiped away. Undo lives in localized
+        // content (so an open/queued label can rebuild) and is once-only.
+        persist: false,
         content: Builder(
           builder: (context) => Column(
             mainAxisSize: MainAxisSize.min,
