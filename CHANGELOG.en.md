@@ -3,14 +3,20 @@
 <!--
 How to add entries (the app shows this file under Settings / About / What’s New):
 1. Add a release heading at the top: `## 0.2.0 — 2026-11-01`, or `## 0.2.0 — Unreleased`.
-2. Group entries under `### Added`, `### Changed` and `### Removed` as needed
-   (they match 新增 / 变更 / 移除 in the Chinese CHANGELOG.md).
+2. Group entries under `### Added`, `### Changed`, `### Fixed` and `### Removed` as needed
+   (they match 新增 / 变更 / 修复 / 移除 in the Chinese CHANGELOG.md).
 3. Start each entry with `- ` and write one user-facing sentence; indent
    continuation lines by two spaces; `**bold**` is available for emphasis.
 4. Update CHANGELOG.md as well; when releasing, change kAppVersion in
    lib/core/app_info.dart together with version in pubspec.yaml.
 This comment is not shown.
 -->
+
+## 0.6.1 — 2026-10-23
+
+### Fixed
+
+- The “Archived · Undo” message after archiving now disappears after a few seconds (it used to stay at the bottom until swiped away); other messages with an action button are fixed the same way
 
 ## 0.6.0 — 2026-10-20
 
