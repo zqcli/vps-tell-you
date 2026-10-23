@@ -466,7 +466,7 @@
   "financeResultTitle": "计算结果",
   "financeEditInputs": "修改条件",
   "financeCopyResult": "复制结果",
-  "financePreviewPng": "预览 / 保存 PNG",
+  "financePreviewPng": "预览 / 分享 PNG",
   "financeQuoteTitle": "转让报价试算 · 可选",
   "financeQuoteNote": "仅按报价和手续费试算，不执行交易；请自行确认厂商是否允许转让。",
   "financeQuoteAmountError": "请输入 0 或正数报价",
@@ -638,7 +638,6 @@
   "financeSavePng": "保存 PNG",
   "financeSharing": "正在分享…",
   "financeSharePng": "系统分享 PNG",
-  "financePngLocationNote": "文件可能在应用私有目录；可用系统分享另存。",
   "financeRulesBody": "月费用参考：未到期的预付续费价 ÷ 周期月数，加上按量月估算。到期当天及已过期的预付服务不计入；缺少日期或费用时标记为未知。\n\n剩余价值：按各个已知服务期的未用天数折算当前续费价，包含开始日、不含结束日。尚未开始的整期计整价，已结束的期间计 0；按量付费不适用，资料不足时为未知。它不是可退款金额或成交价。\n\n续费预测：假设继续按当前周期和价格续费。未来 30 天含今天及后 29 天；六个月指本月剩余日期和后五个自然月。已过期项目不补推，不包含按量账单；本地使用计划不会改变预测。\n\n近 30 天实付：包含今天及前 29 天已记录的付款。全部范围保留归档服务器的付款，独立账户账单只计一次；按分组查看时不分摊账户账单。\n\n跨币种缺少汇率时，仅合计可折算的部分，并保留原币小计。先精确求和，再四舍五入到分；参考折算不等于实际扣款。",
   "financeApproxAmount": "约 {amount} {currency}",
   "@financeApproxAmount": {

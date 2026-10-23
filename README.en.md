@@ -56,7 +56,7 @@ As the number of VPS grows, the details scatter: which provider, when it expires
 
 - Cost overview: subtotals in original currencies, known / unknown coverage, provider and group breakdowns, 30-day and six-month forecasts
 - Record a payment and renew 1–3 cycles, with duplicate-submit protection and safe undo; it only keeps records and never pays a provider
-- Manual USD / EUR to CNY reference rates; the remaining-value calculator supports quotes and fees, and can copy text or save a PNG
+- Manual USD / EUR to CNY reference rates; the remaining-value calculator supports quotes and fees, and can copy text or share a PNG
 - Per-server expiry reminders as local notifications that never include names, addresses or amounts
 
 <table>
@@ -131,7 +131,7 @@ For the full boundaries see the [developer guide](docs/DEVELOPMENT.md) (Chinese)
 
 ## Install
 
-There are **no prebuilt binaries yet**; the latest release is 0.5.0 (source-only), and `dev` contains the upcoming 0.6.1 (see the [changelog](CHANGELOG.en.md)). You build the app from source with Flutter 3.47.6 (stable).
+There are **no prebuilt binaries yet**; the latest release is 0.5.0 (source-only), and `dev` contains the upcoming 0.6.2 (see the [changelog](CHANGELOG.en.md)). You build the app from source with Flutter 3.47.6 (stable).
 
 ```sh
 git clone https://github.com/zqcli/vps-tell-you.git

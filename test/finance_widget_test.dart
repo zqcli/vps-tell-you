@@ -1298,6 +1298,8 @@ void main() {
       expect(find.textContaining('/synthetic/value.png'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
+    // Save is the capability fallback where system share is unsupported.
+    variant: TargetPlatformVariant({TargetPlatform.linux}),
   );
 }
 

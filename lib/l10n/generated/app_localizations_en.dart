@@ -943,7 +943,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get financeCopyResult => 'Copy result';
 
   @override
-  String get financePreviewPng => 'Preview / Save PNG';
+  String get financePreviewPng => 'Preview / Share PNG';
 
   @override
   String get financeQuoteTitle => 'Transfer quote estimate · Optional';
@@ -1370,10 +1370,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financeSharePng => 'Share PNG';
-
-  @override
-  String get financePngLocationNote =>
-      'The file may be in the app’s private folder. Use Share to save it elsewhere.';
 
   @override
   String get financeRulesBody =>

@@ -869,7 +869,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeCopyResult => '复制结果';
 
   @override
-  String get financePreviewPng => '预览 / 保存 PNG';
+  String get financePreviewPng => '预览 / 分享 PNG';
 
   @override
   String get financeQuoteTitle => '转让报价试算 · 可选';
@@ -1252,9 +1252,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get financeSharePng => '系统分享 PNG';
-
-  @override
-  String get financePngLocationNote => '文件可能在应用私有目录；可用系统分享另存。';
 
   @override
   String get financeRulesBody =>

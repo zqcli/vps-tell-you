@@ -169,6 +169,27 @@ void main() {
     expect(find.textContaining('已取消分享'), findsOneWidget);
   }, variant: TargetPlatformVariant({TargetPlatform.android}));
 
+  testWidgets(
+    'preview offers Share and no Save where sharing is supported',
+    (tester) async {
+      final bytes = await render(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CalculationPreview(data: data(), renderer: (_) async => bytes),
+        ),
+      );
+      await reveal(tester);
+      expect(find.text('系统分享 PNG'), findsOneWidget);
+      expect(find.text('保存 PNG'), findsNothing);
+      expect(find.byType(FilledButton), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
   testWidgets('Linux offers local save without unsupported share action', (
     tester,
   ) async {

@@ -705,17 +705,12 @@ class _CalculationPreviewState extends State<CalculationPreview> {
           ),
         if (bytes != null) ...[
           const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: saving || sharing ? null : save,
-            icon: const Icon(Icons.download_outlined),
-            label: Text(
-              saving ? context.l10n.financeSaving : context.l10n.financeSavePng,
-            ),
-          ),
-          if (sharer.supported) ...[
-            const SizedBox(height: 10),
+          // Where the system share sheet exists it is the single action (it
+          // already offers Save Image / Save to Files). Saving into the app
+          // folder remains only as the capability fallback (e.g. Linux).
+          if (sharer.supported)
             Builder(
-              builder: (buttonContext) => OutlinedButton.icon(
+              builder: (buttonContext) => FilledButton.icon(
                 onPressed: saving || sharing
                     ? null
                     : () => share(buttonContext),
@@ -726,9 +721,17 @@ class _CalculationPreviewState extends State<CalculationPreview> {
                       : context.l10n.financeSharePng,
                 ),
               ),
+            )
+          else
+            FilledButton.icon(
+              onPressed: saving || sharing ? null : save,
+              icon: const Icon(Icons.download_outlined),
+              label: Text(
+                saving
+                    ? context.l10n.financeSaving
+                    : context.l10n.financeSavePng,
+              ),
             ),
-          ],
-          InfoNote(context.l10n.financePngLocationNote),
         ],
       ],
     ),

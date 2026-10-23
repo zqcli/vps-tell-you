@@ -1703,7 +1703,7 @@ abstract class AppLocalizations {
   /// No description provided for @financePreviewPng.
   ///
   /// In zh, this message translates to:
-  /// **'预览 / 保存 PNG'**
+  /// **'预览 / 分享 PNG'**
   String get financePreviewPng;
 
   /// No description provided for @financeQuoteTitle.
@@ -2443,12 +2443,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'系统分享 PNG'**
   String get financeSharePng;
-
-  /// No description provided for @financePngLocationNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'文件可能在应用私有目录；可用系统分享另存。'**
-  String get financePngLocationNote;
 
   /// No description provided for @financeRulesBody.
   ///
