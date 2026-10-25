@@ -1,8 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart'
     show
         CupertinoButton,
         CupertinoPageScaffoldBackgroundColor,
-        CupertinoSliverNavigationBar,
         CupertinoSliverRefreshControl,
         showCupertinoSheet;
 import 'package:flutter/material.dart';
@@ -12,6 +13,8 @@ import 'package:flutter/services.dart'
 import '../../l10n/locale_preference.dart';
 import '../app_palette.dart';
 import 'app_glass.dart';
+import 'app_nav_motion.dart';
+import 'app_scroll_edge.dart';
 
 /// Remembers the title of each page so that a pushed page can label its back
 /// button with the previous page's title ("‹ Servers"), like iOS.
@@ -481,9 +484,11 @@ class _AppScaffoldState extends State<AppScaffold> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final l10n = context.l10n;
-    final canPop = Navigator.of(context).canPop();
+    // `isFirst`, not `Navigator.canPop`: a page that gets covered must not
+    // sprout a back button while the next one slides in.
+    final route = ModalRoute.of(context);
+    final canPop = route != null && !route.isFirst;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final liquid = context.glassStyle.isLiquid;
 
     Widget? leading = widget.leading;
     if (widget.modal) {
@@ -492,14 +497,17 @@ class _AppScaffoldState extends State<AppScaffold> {
         onPressed: widget.onCancel ?? () => Navigator.maybePop(context),
       );
     } else if (leading == null && canPop) {
-      final route = ModalRoute.of(context);
       leading = _BackButton(
         label:
             widget.backLabel ??
-            (route == null ? null : AppRouteTitles.previousTitle(route)) ??
+            AppRouteTitles.previousTitle(route) ??
             MaterialLocalizations.of(context).backButtonTooltip,
       );
     }
+
+    // Items arrive / leave with the route transition (not for sheets).
+    Widget? wrapItems(Widget? w) =>
+        w == null || widget.modal ? w : AppBarItemsTransition(child: w);
 
     if (leading != null) {
       leading = Padding(
@@ -543,38 +551,30 @@ class _AppScaffoldState extends State<AppScaffold> {
             ),
           );
 
-    final bar = widget.largeTitle
-        ? CupertinoSliverNavigationBar(
-            largeTitle: Text(widget.title),
-            middle: Text(
-              widget.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            alwaysShowMiddle: false,
-            leading: leading,
-            trailing: trailing,
-            automaticallyImplyLeading: false,
-            automaticallyImplyTitle: false,
-            transitionBetweenRoutes: false,
-            backgroundColor: liquid ? AppGlass.liquidBarTint(p) : p.barBg,
-            padding: const EdgeInsetsDirectional.only(start: 4, end: 4),
-            border: liquid
-                ? null
-                : Border(bottom: BorderSide(color: p.separator, width: .5)),
+    // Large titles keep a line of the (clamped) text scale, like iOS.
+    final largeExtent = widget.largeTitle
+        ? math.max(
+            _kLargeTitleExtent,
+            12 +
+                1.2 *
+                    MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: 1.3)
+                        .scale(_kLargeTitleSize),
           )
-        : SliverPersistentHeader(
-            pinned: true,
-            delegate: _SmallBarDelegate(
-              topInset: MediaQuery.paddingOf(context).top,
-              title: widget.title,
-              leading: leading,
-              trailing: trailing,
-              palette: p,
-              revealTitleOnScroll: widget.revealTitleOnScroll,
-              modal: widget.modal,
-            ),
-          );
+        : 0.0;
+    final bar = SliverPersistentHeader(
+      pinned: true,
+      delegate: _BarDelegate(
+        topInset: MediaQuery.paddingOf(context).top,
+        title: widget.title,
+        leading: wrapItems(leading),
+        trailing: wrapItems(trailing),
+        palette: p,
+        revealTitleOnScroll: widget.revealTitleOnScroll,
+        modal: widget.modal,
+        largeExtent: largeExtent,
+      ),
+    );
 
     final scroll = CustomScrollView(
       controller: widget.controller,
@@ -642,10 +642,30 @@ class _BottomBar extends StatelessWidget {
   );
 }
 
-/// Pinned small centred navigation bar. Transparent over the page background
-/// until content scrolls under it, then translucent + blurred with a hairline.
-class _SmallBarDelegate extends SliverPersistentHeaderDelegate {
-  _SmallBarDelegate({
+const double _kLargeTitleExtent = 52;
+const double _kLargeTitleSize = 32;
+
+/// Linear 0…1 ramp of [v] between [from] and [to].
+double _ramp(double v, double from, double to) =>
+    ((v - from) / (to - from)).clamp(0.0, 1.0);
+
+/// Pinned navigation bar of [AppScaffold].
+///
+/// Everything is a continuous function of the scroll offset (no toggles):
+///
+/// * the **large title** lives at the bottom of the header, so it scrolls
+///   with the content; while it slides under the bar it fades and shrinks a
+///   little, anchored at its leading baseline (and stretches slightly on
+///   overscroll);
+/// * the centred **inline title** fades in as the large one disappears;
+/// * the **scroll-edge effect** ([AppScrollEdge]) – blur / tint / soft edge,
+///   or the classic bar fill without glass – grows while content passes under
+///   the bar.
+///
+/// Small-title pages (`largeExtent == 0`, sheets) show the inline title at once
+/// and ramp the scroll-edge effect over the first 24 px of scrolling.
+class _BarDelegate extends SliverPersistentHeaderDelegate {
+  _BarDelegate({
     required this.topInset,
     required this.title,
     required this.leading,
@@ -653,6 +673,7 @@ class _SmallBarDelegate extends SliverPersistentHeaderDelegate {
     required this.palette,
     required this.revealTitleOnScroll,
     required this.modal,
+    required this.largeExtent,
   });
 
   final double topInset;
@@ -660,15 +681,17 @@ class _SmallBarDelegate extends SliverPersistentHeaderDelegate {
   final Widget? leading, trailing;
   final AppPalette palette;
   final bool revealTitleOnScroll, modal;
+  final double largeExtent;
 
   // A page sheet starts below the status bar, so it needs no top inset.
   double get _top => modal ? 0 : topInset;
+  double get _toolbar => _top + 44;
 
   @override
-  double get minExtent => _top + 44;
+  double get minExtent => _toolbar;
 
   @override
-  double get maxExtent => _top + 44;
+  double get maxExtent => _toolbar + largeExtent;
 
   @override
   Widget build(
@@ -678,28 +701,41 @@ class _SmallBarDelegate extends SliverPersistentHeaderDelegate {
   ) {
     // A pinned header whose min and max extent are equal never reports
     // `overlapsContent`; the scroll offset (shrinkOffset) is the reliable signal.
-    final scrolled = overlapsContent || shrinkOffset > 0;
-    final bar = Padding(
+    final s = shrinkOffset;
+    final large = largeExtent;
+
+    final double edge;
+    final double inlineOpacity;
+    if (large > 0) {
+      // Content only reaches the bar once the large title is gone.
+      edge = _ramp(s, large - 8, large + 16);
+      inlineOpacity = _ramp(s, large - 22, large - 2);
+    } else {
+      edge = _ramp(s, 0, 24);
+      inlineOpacity = revealTitleOnScroll ? _ramp(s, 40, 70) : 1;
+    }
+
+    final inline = Padding(
       padding: EdgeInsets.only(top: _top),
       child: SizedBox(
         height: 44,
         child: NavigationToolbar(
           leading: leading,
           middle: Opacity(
-            opacity:
-                revealTitleOnScroll && !overlapsContent && shrinkOffset < 70
-                ? 0
-                : 1,
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                  color: palette.text,
+            opacity: inlineOpacity,
+            child: ExcludeSemantics(
+              excluding: inlineOpacity < .5,
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: palette.text,
+                  ),
                 ),
               ),
             ),
@@ -707,24 +743,85 @@ class _SmallBarDelegate extends SliverPersistentHeaderDelegate {
           trailing: trailing,
           centerMiddle: true,
           middleSpacing: 8,
+          // Toolbar items ignore text scaling of the page (iOS bars do too).
         ),
       ),
     );
-    if (!scrolled) {
-      return ColoredBox(color: palette.bg, child: bar);
+
+    Widget? largeTitle;
+    if (large > 0) {
+      final slide = _ramp(s, large * .25, large * .85);
+      final stretch = s < 0 ? (-s).clamp(0.0, 90.0) / 90 * .06 : 0.0;
+      final scale = 1 - .06 * slide + stretch;
+      largeTitle = Positioned(
+        left: 0,
+        right: 0,
+        top: _toolbar,
+        bottom: 0,
+        // Clipped at the toolbar: the title slides *under* the bar.
+        child: ClipRect(
+          child: Align(
+            alignment: AlignmentDirectional.bottomStart,
+            child: Opacity(
+              opacity: 1 - slide,
+              child: Transform.scale(
+                scale: scale,
+                alignment: AlignmentDirectional.bottomStart,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: 20,
+                    end: 20,
+                    bottom: 8,
+                  ),
+                  child: ExcludeSemantics(
+                    excluding: inlineOpacity >= .5,
+                    child: Semantics(
+                      header: true,
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.3,
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: _kLargeTitleSize,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: .2,
+                            color: palette.text,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     }
-    return AppGlass(edge: AppGlassEdge.bottom, child: bar);
+
+    return Stack(
+      clipBehavior: Clip.none,
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(child: AppScrollEdge(amount: edge)),
+        ?largeTitle,
+        Positioned(top: 0, left: 0, right: 0, height: _toolbar, child: inline),
+      ],
+    );
   }
 
   @override
-  bool shouldRebuild(_SmallBarDelegate old) =>
+  bool shouldRebuild(_BarDelegate old) =>
       topInset != old.topInset ||
       title != old.title ||
       leading != old.leading ||
       trailing != old.trailing ||
       palette != old.palette ||
       revealTitleOnScroll != old.revealTitleOnScroll ||
-      modal != old.modal;
+      modal != old.modal ||
+      largeExtent != old.largeExtent;
 }
 
 /// Opens [builder] (usually returning an [AppScaffold.modal]) as an iOS page
