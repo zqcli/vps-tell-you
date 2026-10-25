@@ -188,6 +188,8 @@ class _AppSheetFrame extends StatelessWidget {
               Flexible(
                 child: scrollable
                     ? SingleChildScrollView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
                         physics: const BouncingScrollPhysics(
                           parent: AlwaysScrollableScrollPhysics(),
                         ),

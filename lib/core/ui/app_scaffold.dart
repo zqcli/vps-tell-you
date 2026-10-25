@@ -593,6 +593,8 @@ class _AppScaffoldState extends State<AppScaffold> {
 
     final scroll = CustomScrollView(
       controller: widget.controller,
+      // Dragging the page puts the keyboard away (iOS "interactive" dismiss).
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
@@ -629,7 +631,14 @@ class _AppScaffoldState extends State<AppScaffold> {
         child: Scaffold(
           backgroundColor: p.bg,
           resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
-          body: scroll,
+          // A tap on empty page space also puts the keyboard away. The
+          // detector only sees taps no child (row, button, field) claimed,
+          // because the deepest tap recognizer wins the arena.
+          body: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            child: scroll,
+          ),
           bottomNavigationBar: widget.bottomBar == null
               ? null
               : _BottomBar(child: widget.bottomBar!),

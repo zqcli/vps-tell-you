@@ -29,6 +29,7 @@ This comment is not shown.
 
 - The page underneath no longer briefly grows a back button while a detail page slides in
 - Long titles in sheet toolbars (for example “Currencies & Reference Rates”) are no longer cut off too early
+- Search fields now show Cancel while active; Cancel, the keyboard’s Search key or scrolling put the keyboard away, in every search field
 
 ## 0.6.1 — 2026-10-23
 
