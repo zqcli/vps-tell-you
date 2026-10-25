@@ -202,7 +202,6 @@ class OpenSourcePage extends StatelessWidget {
                 AppRow(
                   key: const ValueKey('oss-all-licenses'),
                   icon: Icons.list_alt_outlined,
-                  iconColor: AppTints.slate,
                   title: count == null
                       ? l10n.r11OssAllLicensesTitle
                       : l10n.r11OssAllLicenses(count.toString()),

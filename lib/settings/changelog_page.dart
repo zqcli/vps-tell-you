@@ -116,7 +116,6 @@ class ChangelogReleasePage extends StatelessWidget {
               AppRow(
                 key: const ValueKey('changelog-github-release'),
                 icon: Icons.sell_outlined,
-                iconColor: AppTints.slate,
                 title: l10n.r17GithubRelease,
                 subtitle: release.tag,
                 onTap: () => _copyLink(context),

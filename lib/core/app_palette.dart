@@ -75,7 +75,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// Secondary text (subtitles, section headers, values).
   final Color text2;
 
-  /// Tertiary text (placeholders, chevrons, disabled).
+  /// Tertiary text (placeholders, captions, disabled) – 4.5:1 on [surface].
   final Color text3;
 
   /// Hairline separator colour (use with 0.5 logical px thickness).
@@ -132,7 +132,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     // Slightly darker than the demo (#687083) so secondary text keeps 4.5:1
     // on the grey page background.
     text2: const Color(0xFF636B7E),
-    text3: const Color(0xFFA0A6B2),
+    // Tertiary text is still text: 4.5:1 on surface (placeholders, captions).
+    // Decorative glyphs (chevrons) fade it with alpha instead.
+    text3: const Color(0xFF6C7487),
     separator: const Color(0x213C3C43),
     // Green / amber / red text colours are tuned to reach 4.5:1 on their soft
     // backgrounds; the hue stays the demo's.
@@ -167,7 +169,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       fill2: const Color(0x24788096),
       text: const Color(0xFFF1F3F8),
       text2: const Color(0xFF98A1B3),
-      text3: const Color(0xFF5E6677),
+      text3: const Color(0xFF7F889B),
       separator: const Color(0x14FFFFFF),
       green: const Color(0xFF3DD08A),
       greenSoft: soft(const Color(0xFF3DD08A), .14),
@@ -284,19 +286,21 @@ class AppPalette extends ThemeExtension<AppPalette> {
 /// Status tones shared by [StatusPill], banners and quick actions.
 enum AppTone { neutral, amber, red, green, blue }
 
-/// Vivid, theme-independent colours for [AppIconSquare] backgrounds (the
-/// white glyph sits on top). Matches the settings / tools screens of the demo.
+/// The four colour roles of an [AppIconSquare] (the identity of the constant
+/// selects the palette-aware tile: soft background + coloured glyph).
+///
+/// * [accent] – the default: interactive / informational (`primarySoft` + `primary`).
+/// * [amber] – needs attention (`amberSoft` + `amber`).
+/// * [red] – destructive / error (`redSoft` + `red`).
+/// * [neutral] – quiet grey (`fill` + `text2`).
+///
+/// Green is not a tile colour: it is reserved for real success / online
+/// states and comes from `context.palette.green`.
 abstract final class AppTints {
-  static const blue = Color(0xFF2F5BEA);
-  static const indigo = Color(0xFF6366F1);
-  static const purple = Color(0xFF8A6CF0);
-  static const orange = Color(0xFFF2A007);
+  static const accent = Color(0xFF2F5BEA);
+  static const amber = Color(0xFFF59E0B);
   static const red = Color(0xFFEF4444);
-  static const green = Color(0xFF1DB57D);
-  static const teal = Color(0xFF14B8A6);
-  static const sky = Color(0xFF0EA5E9);
-  static const slate = Color(0xFF3C4A63);
-  static const grey = Color(0xFF8E96A6);
+  static const neutral = Color(0xFF8E96A6);
 }
 
 /// Text feature list for money / days / counters (`font-variant-numeric:

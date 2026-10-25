@@ -129,7 +129,6 @@ class DirectorySettingsSection extends StatelessWidget {
         AppRow(
           key: const ValueKey('directory-status'),
           icon: Icons.cloud_download_outlined,
-          iconColor: AppTints.slate,
           title: snapshot == null
               ? l10n.r9DirNone
               : l10n.r9DirSummary(

@@ -370,7 +370,7 @@ class AppPickerOption<T> {
     required this.title,
     this.subtitle,
     this.icon,
-    this.iconColor = AppTints.blue,
+    this.iconColor = AppTints.accent,
     this.key,
   });
 

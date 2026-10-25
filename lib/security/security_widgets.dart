@@ -30,9 +30,6 @@ IconData credentialIcon(CredentialKind kind) => kind == CredentialKind.password
     ? Icons.password_rounded
     : Icons.key_outlined;
 
-Color credentialTint(CredentialKind kind) =>
-    kind == CredentialKind.password ? AppTints.orange : AppTints.green;
-
 /// Footnote paragraph under a group (aligned with the group's inner text).
 class SecurityFootnote extends StatelessWidget {
   const SecurityFootnote(this.text, {super.key});
@@ -158,7 +155,6 @@ Widget sshReferenceRow(
   VoidCallback? onTap,
 }) => AppRow(
   icon: Icons.dns_outlined,
-  iconColor: AppTints.teal,
   title:
       ledger.byId(config.serverId)?.name ?? context.l10n.securityServerFallback,
   subtitle: '${config.username} @ ${formatHostPort(config.host, config.port)}',

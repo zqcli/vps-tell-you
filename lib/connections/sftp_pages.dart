@@ -651,11 +651,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
       ? Icons.link_rounded
       : Icons.insert_drive_file_outlined;
 
-  Color _tint(SftpEntry e) => e.isDir
-      ? AppTints.blue
-      : e.isLink
-      ? AppTints.teal
-      : AppTints.slate;
+  Color _tint(SftpEntry e) => e.isDir ? AppTints.accent : AppTints.neutral;
 
   Widget _row(SftpEntry e) {
     final l10n = context.l10n;
@@ -773,7 +769,6 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
         AppRow(
           key: const ValueKey('sftp-up'),
           icon: Icons.drive_folder_upload_outlined,
-          iconColor: AppTints.slate,
           title: l10n.r3SftpUp,
           subtitle: SftpPath.parent(_path),
           onTap: () => _open(SftpPath.parent(_path)),

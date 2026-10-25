@@ -138,7 +138,6 @@ class _ProvidersPageState extends State<ProvidersPage> {
               AppRow(
                 key: const ValueKey('providers-all'),
                 icon: Icons.business_outlined,
-                iconColor: AppTints.slate,
                 title: l10n.r8AllProviders,
                 value: '$total',
                 chevron: true,

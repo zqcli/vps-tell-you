@@ -284,7 +284,6 @@ class _CalculatorPageState extends State<CalculatorPage>
                   AppRow(
                     key: const ValueKey('calc-reference'),
                     icon: Icons.dns_outlined,
-                    iconColor: AppTints.slate,
                     title: l10n.financeReferenceServer,
                     value: referencedPeriods != null ? sourceName : null,
                     chevron: true,

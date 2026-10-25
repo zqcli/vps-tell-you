@@ -7,7 +7,7 @@ import '../servers/ledger_controller.dart';
 import 'finance_models.dart';
 import 'finance_widgets.dart';
 
-/// Gradient summary card: monthly reference, coverage, remaining value and
+/// Neutral grouped summary card: monthly reference, coverage, remaining value and
 /// 30-day renewals.
 class FinanceSummaryCard extends StatelessWidget {
   const FinanceSummaryCard({
@@ -29,20 +29,14 @@ class FinanceSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final p = context.palette;
-    final colors = financeHeroColors(p);
-    const label = TextStyle(color: Colors.white, fontSize: 13);
+    final label = TextStyle(color: p.text2, fontSize: 13);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: DecoratedBox(
         key: const ValueKey('finance-summary'),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: colors,
-            stops: const [0, .55, 1],
-          ),
+          borderRadius: BorderRadius.circular(14),
+          color: p.surface,
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -79,11 +73,7 @@ class FinanceSummaryCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.currency_exchange,
-                          size: 14,
-                          color: Colors.white,
-                        ),
+                        Icon(Icons.currency_exchange, size: 14, color: p.text2),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
@@ -91,8 +81,8 @@ class FinanceSummaryCard extends StatelessWidget {
                               fx.displayCurrency,
                               fx.rateDate?.toString() ?? l10n.financeNotSet,
                             ),
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: p.text2,
                               fontSize: 12.5,
                               height: 1.3,
                             ),
@@ -161,35 +151,35 @@ class _SummaryTile extends StatelessWidget {
   final FinanceTotal total;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white.withValues(alpha: .16),
-    borderRadius: BorderRadius.circular(12),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Same caption / figure typography as [AppMetricStrip]; these
-            // tiles stay separate because they navigate and may carry a
-            // coverage line under the figure.
-            Text(
-              label,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: .85),
-                fontSize: 13,
-                height: 1.3,
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Material(
+      color: Color.alphaBlend(p.fill2, p.surface),
+      // Concentric: card radius 14 − card padding ≈ 10–12.
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Same caption / figure typography as [AppMetricStrip]; these
+              // tiles stay separate because they navigate and may carry a
+              // coverage line under the figure.
+              Text(
+                label,
+                style: TextStyle(color: p.text2, fontSize: 13, height: 1.3),
               ),
-            ),
-            const SizedBox(height: 2),
-            FinanceTotalView(total: total, layout: FinanceTotalLayout.tile),
-          ],
+              const SizedBox(height: 2),
+              FinanceTotalView(total: total, layout: FinanceTotalLayout.tile),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _DateBlock extends StatelessWidget implements AppLeading {

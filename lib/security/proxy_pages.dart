@@ -10,7 +10,6 @@ import 'proxy_models.dart';
 import 'security_controller.dart';
 import 'security_widgets.dart';
 
-const proxyTint = AppTints.indigo;
 const proxyIcon = Icons.alt_route_rounded;
 
 String proxySummary(ProxyRecord proxy) =>
@@ -56,7 +55,6 @@ Future<ProxyChoice?> chooseProxy(
         title: l10n.r13ProxyDirect,
         subtitle: l10n.r13ProxyDirectSubtitle,
         icon: Icons.arrow_outward_rounded,
-        iconColor: AppTints.slate,
       ),
       for (final proxy in security.proxies)
         AppPickerOption(
@@ -65,7 +63,6 @@ Future<ProxyChoice?> chooseProxy(
           title: proxy.name,
           subtitle: proxySummary(proxy),
           icon: proxyIcon,
-          iconColor: proxyTint,
         ),
       if (allowTemporary)
         AppPickerOption(
@@ -73,7 +70,6 @@ Future<ProxyChoice?> chooseProxy(
           value: _temporaryValue,
           title: l10n.r13TcpEnterProxy,
           icon: Icons.edit_outlined,
-          iconColor: AppTints.orange,
         )
       else
         AppPickerOption(
@@ -81,7 +77,6 @@ Future<ProxyChoice?> chooseProxy(
           value: _newValue,
           title: l10n.r13ProxyNew,
           icon: Icons.add_circle_outline,
-          iconColor: AppTints.green,
         ),
     ],
   );
@@ -172,7 +167,6 @@ class _ProxyListPageState extends State<ProxyListPage> {
                       AppRow(
                         key: ValueKey('proxy-${proxy.id}'),
                         icon: proxyIcon,
-                        iconColor: proxyTint,
                         title: proxy.name,
                         subtitle: proxySummary(proxy),
                         trailing: StatusPill(

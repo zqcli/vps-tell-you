@@ -183,11 +183,9 @@ Future<void> showSftpTransfers(
                   icon: item.kind == SftpTransferKind.upload
                       ? Icons.arrow_upward_rounded
                       : Icons.arrow_downward_rounded,
-                  iconColor: switch (item.state) {
-                    SftpTransferState.failed => AppTints.red,
-                    SftpTransferState.done => AppTints.green,
-                    _ => AppTints.blue,
-                  },
+                  iconColor: item.state == SftpTransferState.failed
+                      ? AppTints.red
+                      : AppTints.accent,
                   title: item.name,
                   subtitle: status(item),
                   trailing: switch (item.state) {

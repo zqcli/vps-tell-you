@@ -25,7 +25,6 @@ class ToolsPage extends StatelessWidget {
         _ToolTile(
           wide: true,
           icon: Icons.calculate_outlined,
-          color: AppTints.blue,
           title: l10n.remainingValueCalculator,
           subtitle: l10n.uiTabsCalculatorTile,
           onTap: () =>
@@ -34,7 +33,6 @@ class ToolsPage extends StatelessWidget {
         _ToolRow(
           left: _ToolTile(
             icon: Icons.terminal,
-            color: AppTints.slate,
             title: l10n.sshQuickConnect,
             subtitle: l10n.uiTabsSshTile,
             onTap: () =>
@@ -42,7 +40,6 @@ class ToolsPage extends StatelessWidget {
           ),
           right: _ToolTile(
             icon: Icons.monitor_heart_outlined,
-            color: AppTints.green,
             title: l10n.tcpConnectionTest,
             subtitle: l10n.uiTabsTcpTile,
             onTap: () => _open(context, (_) => TcpTestPage(ledger: controller)),
@@ -51,7 +48,6 @@ class ToolsPage extends StatelessWidget {
         _ToolRow(
           left: _ToolTile(
             icon: Icons.code,
-            color: AppTints.purple,
             title: l10n.commandSnippets,
             subtitle: l10n.uiTabsSnippetsTile,
             onTap: () =>
@@ -103,7 +99,7 @@ class _ToolRow extends StatelessWidget {
 class _ToolTile extends StatelessWidget {
   const _ToolTile({
     required this.icon,
-    required this.color,
+    this.color = AppTints.accent,
     required this.title,
     required this.subtitle,
     required this.onTap,

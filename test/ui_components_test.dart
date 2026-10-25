@@ -88,7 +88,6 @@ class _GalleryState extends State<Gallery> {
           ),
           const AppRow(
             icon: Icons.folder_outlined,
-            iconColor: AppTints.orange,
             title: 'Groups and a very long English setting title',
             subtitle: 'Organise servers by environment',
             value: 'Production',
@@ -848,11 +847,6 @@ void main() {
   });
 
   test('ProviderAvatar helpers are stable and sensible', () {
-    expect(
-      ProviderAvatar.colorFor('RackNerd'),
-      ProviderAvatar.colorFor(' racknerd '),
-    );
-    expect(ProviderAvatar.colorFor(null), AppTints.grey);
     expect(ProviderAvatar.initialsFor('RackNerd'), 'RN');
     expect(ProviderAvatar.initialsFor('Digital Ocean'), 'DO');
     expect(ProviderAvatar.initialsFor('Hetzner'), 'He');

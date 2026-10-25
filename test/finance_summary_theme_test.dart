@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/app.dart';
+import 'package:vps_tell_you/core/app_palette.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
 import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
@@ -210,12 +211,14 @@ void main() {
     }))!;
   }
 
-  /// The summary is a gradient card with white text: every text must stay
-  /// readable against the lightest stop of its gradient.
-  void checkColors(WidgetTester tester) {
+  /// The summary is a neutral grouped card (no gradient): every text must
+  /// stay readable on the card surface and on the inner tiles.
+  void checkColors(WidgetTester tester, Brightness brightness) {
+    final p = AppPalette.of(brightness);
     final decoration =
         tester.widget<DecoratedBox>(summary).decoration as BoxDecoration;
-    final gradient = decoration.gradient! as LinearGradient;
+    expect(decoration.gradient, isNull);
+    expect(decoration.color, p.surface);
     expect(decoration.border, isNull);
     final totals = tester.widgetList<FinanceTotalView>(
       find.descendant(of: summary, matching: find.byType(FinanceTotalView)),
@@ -225,13 +228,14 @@ void main() {
       FinanceTotalLayout.tile,
       FinanceTotalLayout.tile,
     ]);
+    final backgrounds = [p.surface, Color.alphaBlend(p.fill2, p.surface)];
     for (final element
         in find
             .descendant(of: summary, matching: find.byType(Text))
             .evaluate()) {
       final widget = element.widget as Text;
       final style = DefaultTextStyle.of(element).style.merge(widget.style);
-      for (final stop in gradient.colors) {
+      for (final stop in backgrounds) {
         expect(
           _contrast(style.color!, stop),
           greaterThanOrEqualTo(4.5),
@@ -262,7 +266,7 @@ void main() {
             if (size.$2 == 1) await capture(tester, '$prefix-overview');
             final monthly = find.byKey(const ValueKey('metric-monthly'));
             await reveal(tester, monthly);
-            checkColors(tester);
+            checkColors(tester, brightness);
             final total = tester
                 .widget<FinanceTotalView>(
                   find.descendant(
@@ -357,15 +361,16 @@ void main() {
         await mouse.moveTo(tester.getCenter(target));
         await tester.pumpAndSettle();
         final focused = await backgroundPixel(tester, target);
-        // White text on the gradient (plus hover / focus layers) stays legible.
-        expect(_contrast(Colors.white, focused), greaterThanOrEqualTo(4.5));
+        // Text on the tile (plus hover / focus layers) stays legible.
+        final text = AppPalette.of(brightness).text;
+        expect(_contrast(text, focused), greaterThanOrEqualTo(4.5));
         await capture(tester, '${brightness.name}-$key-focused-hovered');
 
         await mouse.down(tester.getCenter(target));
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pump(const Duration(milliseconds: 300));
         final pressed = await backgroundPixel(tester, target);
-        expect(_contrast(Colors.white, pressed), greaterThanOrEqualTo(4.5));
+        expect(_contrast(text, pressed), greaterThanOrEqualTo(4.5));
         await capture(tester, '${brightness.name}-$key-pressed');
         await mouse.cancel();
         await mouse.removePointer();
@@ -381,7 +386,7 @@ void main() {
     ) async {
       await mount(tester, language: 'en', brightness: brightness);
       await reveal(tester, find.byKey(const ValueKey('metric-monthly')));
-      checkColors(tester);
+      checkColors(tester, brightness);
       final totals = tester.widgetList<FinanceTotalView>(
         find.descendant(of: summary, matching: find.byType(FinanceTotalView)),
       );

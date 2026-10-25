@@ -9,7 +9,7 @@ import 'changelog_page.dart';
 import 'open_source_page.dart';
 import 'privacy_page.dart';
 
-/// Small indigo pill with the version label (settings banner and About page).
+/// Small neutral pill with the version label (settings banner and About page).
 class VersionPill extends StatelessWidget {
   const VersionPill(this.text, {super.key});
   final String text;
@@ -18,15 +18,15 @@ class VersionPill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
     decoration: BoxDecoration(
-      color: AppTints.indigo.withValues(alpha: 0.12),
+      color: context.palette.primarySoft,
       borderRadius: BorderRadius.circular(6),
     ),
     child: Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w600,
-        color: AppTints.indigo,
+        color: context.palette.onPrimarySoft,
       ),
     ),
   );
@@ -112,7 +112,6 @@ class AboutPage extends StatelessWidget {
             AppRow(
               key: const ValueKey('about-changelog'),
               icon: Icons.auto_awesome_outlined,
-              iconColor: AppTints.orange,
               title: l10n.r11AboutWhatsNew,
               chevron: true,
               onTap: () => _push(context, (_) => const ChangelogPage()),
@@ -120,7 +119,6 @@ class AboutPage extends StatelessWidget {
             AppRow(
               key: const ValueKey('about-privacy'),
               icon: Icons.privacy_tip_outlined,
-              iconColor: AppTints.green,
               title: l10n.r18PrivacyPolicy,
               chevron: true,
               onTap: () => _push(context, (_) => const PrivacyPolicyPage()),
@@ -128,14 +126,12 @@ class AboutPage extends StatelessWidget {
             AppRow(
               key: const ValueKey('about-support'),
               icon: Icons.help_outline,
-              iconColor: AppTints.teal,
               title: l10n.r18AboutSupport,
               onTap: () => _copySupport(context),
             ),
             AppRow(
               key: const ValueKey('about-source'),
               icon: Icons.code,
-              iconColor: AppTints.slate,
               title: l10n.r11AboutSourceCode,
               subtitle: kRepoDisplay,
               onTap: () => _copyRepo(context),
@@ -143,7 +139,6 @@ class AboutPage extends StatelessWidget {
             AppRow(
               key: const ValueKey('about-license'),
               icon: Icons.description_outlined,
-              iconColor: AppTints.blue,
               title: l10n.r11AboutLicense,
               value: 'MIT',
               chevron: true,
@@ -152,7 +147,6 @@ class AboutPage extends StatelessWidget {
             AppRow(
               key: const ValueKey('about-open-source'),
               icon: Icons.extension_outlined,
-              iconColor: AppTints.purple,
               title: l10n.r11AboutOpenSource,
               chevron: true,
               onTap: () => _push(context, (_) => OpenSourcePage()),

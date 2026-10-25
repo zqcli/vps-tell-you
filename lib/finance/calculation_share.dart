@@ -87,7 +87,7 @@ String? calculationPngFontFamily;
 /// Share card: 540 × N logical px drawn at 2× (1080 px wide), light theme
 /// regardless of the app theme so the image looks the same everywhere.
 ///
-/// A gradient header with the brand line and the big value, a ring for the
+/// A neutral header (no gradient) with the brand line and the big value, a ring for the
 /// unused part of the shown period, a start → valuation → due timeline, the key
 /// figures and the reference-only footer. It draws nothing but
 /// [CalculationShareData] (no server, account, note or quote information).
@@ -99,7 +99,7 @@ Future<Uint8List> renderCalculationPng(CalculationShareData data) async {
   const width = 540.0, cardX = 16.0, pad = 28.0;
   const cardW = width - cardX * 2, contentX = cardX + pad;
   const contentW = cardW - pad * 2;
-  const violet = Color(0xFF6A5AE8), indigo = Color(0xFF4C6FF0);
+  const headerFill = Color(0xFFF2F4F8);
   const fallback = ['Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei'];
   final ops = <void Function(Canvas)>[];
 
@@ -139,7 +139,7 @@ Future<Uint8List> renderCalculationPng(CalculationShareData data) async {
     return tp.height;
   }
 
-  // ---- gradient header ----
+  // ---- neutral header ----
   const headerTop = cardX;
   var y = headerTop + 24;
   ops.add((canvas) {
@@ -147,10 +147,7 @@ Future<Uint8List> renderCalculationPng(CalculationShareData data) async {
       Rect.fromLTWH(contentX, headerTop + 24, 24, 24),
       const Radius.circular(7),
     );
-    canvas.drawRRect(
-      icon,
-      Paint()..color = Colors.white.withValues(alpha: .22),
-    );
+    canvas.drawRRect(icon, Paint()..color = AppColors.blue);
     final bar = Paint()..color = Colors.white;
     for (var i = 0; i < 3; i++) {
       canvas.drawRRect(
@@ -166,17 +163,12 @@ Future<Uint8List> renderCalculationPng(CalculationShareData data) async {
     l10n.financeExportHeading,
     size: 14,
     bold: true,
-    color: Colors.white,
     maxWidth: contentW - 34,
   );
   put(heading, contentX + 34, y + (24 - heading.height) / 2);
   y += 24 + 22;
   y += put(
-    painter(
-      l10n.financeValueTitle,
-      size: 14,
-      color: Colors.white.withValues(alpha: .86),
-    ),
+    painter(l10n.financeValueTitle, size: 14, color: AppColors.muted),
     contentX,
     y,
   );
@@ -188,7 +180,6 @@ Future<Uint8List> renderCalculationPng(CalculationShareData data) async {
     amountText,
     size: amountSize,
     bold: true,
-    color: Colors.white,
     maxWidth: 10000,
     height: 1.2,
   );
@@ -199,29 +190,18 @@ Future<Uint8List> renderCalculationPng(CalculationShareData data) async {
       amountText,
       size: amountSize,
       bold: true,
-      color: Colors.white,
       maxWidth: 10000,
       height: 1.2,
     );
   }
   if (amount.width > contentW) {
     amount.dispose();
-    amount = painter(
-      amountText,
-      size: amountSize,
-      bold: true,
-      color: Colors.white,
-      height: 1.2,
-    );
+    amount = painter(amountText, size: amountSize, bold: true, height: 1.2);
   }
   y += put(amount, contentX, y);
   y += 4;
   y += put(
-    painter(
-      data.converted,
-      size: 14,
-      color: Colors.white.withValues(alpha: .9),
-    ),
+    painter(data.converted, size: 14, color: AppColors.muted),
     contentX,
     y,
   );
@@ -251,10 +231,7 @@ Future<Uint8List> renderCalculationPng(CalculationShareData data) async {
       paint..color = AppColors.line,
     );
     if (ratio > 0) {
-      paint.shader = ui.Gradient.linear(rect.topLeft, rect.bottomRight, [
-        AppColors.blue,
-        violet,
-      ]);
+      paint.color = AppColors.blue;
       canvas.drawArc(
         rect,
         -1.5707963267948966,
@@ -473,13 +450,7 @@ Future<Uint8List> renderCalculationPng(CalculationShareData data) async {
   canvas.clipRRect(cardRect);
   canvas.drawRect(
     Rect.fromLTRB(cardX, headerTop, cardX + cardW, headerBottom),
-    Paint()
-      ..shader = ui.Gradient.linear(
-        Offset(cardX, headerTop),
-        Offset(cardX + cardW, headerBottom),
-        [AppColors.blue, indigo, violet],
-        const [0, .55, 1],
-      ),
+    Paint()..color = headerFill,
   );
   canvas.restore();
   for (final op in ops) {

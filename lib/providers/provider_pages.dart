@@ -447,7 +447,6 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
                 AppRow(
                   key: const ValueKey('provider-website'),
                   icon: Icons.language_rounded,
-                  iconColor: AppTints.blue,
                   title: l10n.r9Website,
                   subtitle: catalog.website,
                   subtitleMaxLines: 2,
@@ -499,7 +498,6 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
                   AppRow(
                     key: ValueKey('provider-device-${server.id}'),
                     icon: Icons.dns_outlined,
-                    iconColor: AppTints.slate,
                     title: server.name,
                     subtitle: [
                       if (server.archived) l10n.archivedRecords,

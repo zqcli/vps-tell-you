@@ -225,7 +225,7 @@ class _TimelinePainter extends CustomPainter {
       endColor != old.endColor;
 }
 
-/// Hero of the calculation result: gradient card with the big remaining value,
+/// Hero of the calculation result: neutral grouped card with the big remaining value,
 /// the converted amount and a ring for the unused part of the shown period.
 class CalculationHero extends StatelessWidget {
   const CalculationHero({
@@ -249,19 +249,14 @@ class CalculationHero extends StatelessWidget {
       end: value.activePeriod.end,
       l10n: l10n,
     );
-    const white = TextStyle(color: Colors.white, fontSize: 13.5, height: 1.35);
+    final white = TextStyle(color: p.text2, fontSize: 13.5, height: 1.35);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: DecoratedBox(
         key: const ValueKey('calculation-hero'),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: financeHeroColors(p),
-            stops: const [0, .55, 1],
-          ),
+          borderRadius: BorderRadius.circular(14),
+          color: p.surface,
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
@@ -272,7 +267,7 @@ class CalculationHero extends StatelessWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: .2),
+                    color: Color.alphaBlend(p.fill, p.surface),
                     borderRadius: BorderRadius.circular(11),
                   ),
                   child: Padding(
@@ -282,8 +277,8 @@ class CalculationHero extends StatelessWidget {
                     ),
                     child: Text(
                       l10n.financeEstimatedOnly,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: p.text2,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -301,8 +296,8 @@ class CalculationHero extends StatelessWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: Text(
                     '${value.amount.formatted} ${value.amount.currency}',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: p.text,
                       fontSize: 40,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -.5,
@@ -311,17 +306,12 @@ class CalculationHero extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                convertedAmount(value.amount, fx, l10n: l10n),
-                style: white.copyWith(
-                  color: Colors.white.withValues(alpha: .9),
-                ),
-              ),
+              Text(convertedAmount(value.amount, fx, l10n: l10n), style: white),
               const SizedBox(height: 16),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .16),
-                  borderRadius: BorderRadius.circular(14),
+                  color: Color.alphaBlend(p.fill2, p.surface),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
@@ -333,15 +323,15 @@ class CalculationHero extends StatelessWidget {
                         value: ratio,
                         size: 76,
                         stroke: 8,
-                        color: Colors.white,
-                        track: Colors.white.withValues(alpha: .28),
+                        color: p.primary,
+                        track: p.fill,
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: FittedBox(
                             child: Text(
                               '$percent%',
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: p.text,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 16,
                                 fontFeatures: kTabularFigures,
@@ -368,10 +358,7 @@ class CalculationHero extends StatelessWidget {
                               value.activePeriod.start.toString(),
                               value.activePeriod.end.toString(),
                             ),
-                            style: white.copyWith(
-                              fontSize: 12,
-                              color: Colors.white.withValues(alpha: .85),
-                            ),
+                            style: white.copyWith(fontSize: 12),
                           ),
                         ],
                       );

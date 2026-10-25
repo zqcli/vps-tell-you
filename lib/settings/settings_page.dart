@@ -174,7 +174,6 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               AppRow(
                 icon: Icons.folder_outlined,
-                iconColor: AppTints.orange,
                 title: l10n.manageGroups,
                 value: controller.groups.length.toString(),
                 chevron: true,
@@ -182,7 +181,6 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               AppRow(
                 icon: Icons.inventory_2_outlined,
-                iconColor: AppTints.purple,
                 title: l10n.archivedRecords,
                 value: controller.archived.length.toString(),
                 chevron: true,
@@ -191,7 +189,6 @@ class _SettingsPageState extends State<SettingsPage> {
               AppRow(
                 key: const ValueKey('settings-providers'),
                 icon: Icons.apartment_outlined,
-                iconColor: AppTints.blue,
                 title: l10n.providerUiTitle,
                 value: controller.providers.length.toString(),
                 chevron: true,
@@ -204,7 +201,6 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               AppRow(
                 icon: Icons.shield_outlined,
-                iconColor: AppTints.green,
                 title: l10n.keysSecurity,
                 subtitle: l10n.keysSecurityDescription,
                 chevron: true,
@@ -213,7 +209,6 @@ class _SettingsPageState extends State<SettingsPage> {
               AppRow(
                 key: const ValueKey('settings-proxies'),
                 icon: proxyIcon,
-                iconColor: proxyTint,
                 title: l10n.r13ProxiesTitle,
                 subtitle: l10n.r13ProxiesSubtitle,
                 chevron: true,
@@ -226,7 +221,6 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               AppRow(
                 icon: Icons.currency_exchange,
-                iconColor: AppTints.teal,
                 title: l10n.currenciesReferenceRates,
                 value: controller.fx.displayCurrency.toString(),
                 chevron: true,
@@ -237,7 +231,6 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               AppRow(
                 icon: Icons.notifications_none,
-                iconColor: AppTints.red,
                 title: l10n.notificationAccess,
                 value: notificationValue(context),
                 chevron: true,
@@ -246,7 +239,6 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               AppRow(
                 icon: Icons.brightness_6_outlined,
-                iconColor: AppTints.indigo,
                 title: l10n.appearance,
                 value: themeName(context, controller.themeMode),
                 chevron: true,
@@ -256,7 +248,6 @@ class _SettingsPageState extends State<SettingsPage> {
               AppRow(
                 key: const ValueKey('language-setting'),
                 icon: Icons.language,
-                iconColor: AppTints.sky,
                 title: l10n.language,
                 value: languageName(context, controller.languagePreference),
                 chevron: true,
@@ -271,7 +262,6 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               AppRow(
                 icon: Icons.save_alt,
-                iconColor: AppTints.slate,
                 title: l10n.ledgerBackupRestore,
                 subtitle: l10n.backupExclusionsSummary,
                 chevron: true,
@@ -284,7 +274,6 @@ class _SettingsPageState extends State<SettingsPage> {
               AppRow(
                 key: const ValueKey('settings-privacy'),
                 icon: Icons.privacy_tip_outlined,
-                iconColor: AppTints.green,
                 title: l10n.r18PrivacyPolicy,
                 chevron: true,
                 onTap: () => push((_) => const PrivacyPolicyPage()),
@@ -292,7 +281,6 @@ class _SettingsPageState extends State<SettingsPage> {
               AppRow(
                 key: const ValueKey('settings-about'),
                 icon: Icons.info_outline,
-                iconColor: AppTints.blue,
                 title: l10n.about,
                 chevron: true,
                 onTap: () => push((_) => const AboutPage()),
@@ -515,7 +503,6 @@ class GroupsPage extends StatelessWidget {
               for (final g in controller.groups)
                 AppRow(
                   icon: Icons.folder_outlined,
-                  iconColor: AppTints.orange,
                   title: g.name,
                   subtitle: l10n.unarchivedServerCount(count(g.id).toString()),
                   enabled: controller.canMutate,
@@ -535,7 +522,6 @@ class GroupsPage extends StatelessWidget {
             children: [
               AppRow(
                 icon: Icons.folder_off_outlined,
-                iconColor: AppTints.grey,
                 title: l10n.ungrouped,
                 subtitle: l10n.ungroupedCountHelp(count(null).toString()),
               ),
@@ -580,7 +566,6 @@ class ArchivePage extends StatelessWidget {
               for (final s in controller.archived)
                 AppRow(
                   icon: Icons.inventory_2_outlined,
-                  iconColor: AppTints.purple,
                   title: s.name,
                   subtitle:
                       '${serverProviderLabel(context, controller, s)} · ${controller.groupName(s.groupId)}',

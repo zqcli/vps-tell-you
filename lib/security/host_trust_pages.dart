@@ -67,7 +67,6 @@ class HostTrustPage extends StatelessWidget {
               children: [
                 AppRow(
                   icon: Icons.verified_user_outlined,
-                  iconColor: AppTints.green,
                   title: formatHostPort(pin.host, pin.port),
                   subtitle: l10n.securityHostVerifiedAt(
                     pin.algorithm,
@@ -95,7 +94,6 @@ class HostTrustPage extends StatelessWidget {
                 _CompleteHostKeyRow(text: '${pin.algorithm} ${pin.publicKey}'),
                 AppRow(
                   icon: Icons.refresh_rounded,
-                  iconColor: AppTints.blue,
                   title: l10n.securityReverifyHost,
                   chevron: true,
                   enabled: !security.busy,
@@ -159,7 +157,6 @@ class _CompleteHostKeyRowState extends State<_CompleteHostKeyRow> {
       children: [
         AppRow(
           icon: Icons.vpn_key_outlined,
-          iconColor: AppTints.indigo,
           title: context.l10n.securityCompleteHostKey,
           trailing: Icon(
             expanded
@@ -404,7 +401,7 @@ class _HostVerificationPageState extends State<HostVerificationPage> {
               children: [
                 AppRow(
                   icon: Icons.dns_outlined,
-                  iconColor: changed ? AppTints.red : AppTints.orange,
+                  iconColor: changed ? AppTints.red : AppTints.amber,
                   title: formatHostPort(
                     widget.identity.host,
                     widget.identity.port,

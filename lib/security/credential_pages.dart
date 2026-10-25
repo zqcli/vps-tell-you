@@ -117,7 +117,6 @@ class _CredentialDetailPageState extends State<CredentialDetailPage>
                     children: [
                       AppRow(
                         icon: credentialIcon(c.kind),
-                        iconColor: credentialTint(c.kind),
                         title: c.name,
                         subtitle: l10n.securityCredentialDefaultUsername(
                           credentialKind(c, l10n: l10n),
@@ -139,7 +138,6 @@ class _CredentialDetailPageState extends State<CredentialDetailPage>
                       children: [
                         AppRow(
                           icon: Icons.copy,
-                          iconColor: AppTints.blue,
                           title: l10n.securityCopyFingerprint,
                           onTap: () =>
                               copyFingerprint(context, c.fingerprint ?? ''),
@@ -184,7 +182,6 @@ class _CredentialDetailPageState extends State<CredentialDetailPage>
                     children: [
                       AppRow(
                         icon: Icons.edit_outlined,
-                        iconColor: AppTints.indigo,
                         title: l10n.securityEditCredential,
                         chevron: true,
                         enabled: !security.busy,
@@ -283,7 +280,6 @@ class _CredentialDeletePageState extends State<CredentialDeletePage> {
           value: '',
           title: l10n.securityUnlinkAll,
           icon: Icons.link_off,
-          iconColor: AppTints.orange,
         ),
         for (final c in security.credentials.where(
           (c) => c.id != widget.credential.id,
@@ -292,7 +288,6 @@ class _CredentialDeletePageState extends State<CredentialDeletePage> {
             value: c.id,
             title: l10n.securityReplaceWith(c.name),
             icon: credentialIcon(c.kind),
-            iconColor: credentialTint(c.kind),
           ),
       ],
     );
@@ -322,7 +317,6 @@ class _CredentialDeletePageState extends State<CredentialDeletePage> {
             children: [
               AppRow(
                 icon: credentialIcon(widget.credential.kind),
-                iconColor: credentialTint(widget.credential.kind),
                 title: widget.credential.name,
                 subtitle: credentialKind(widget.credential, l10n: l10n),
               ),

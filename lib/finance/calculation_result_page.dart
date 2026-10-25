@@ -330,14 +330,12 @@ class _CalculationResultPageState extends State<CalculationResultPage> {
             AppRow(
               key: const ValueKey('result-edit'),
               icon: Icons.edit_outlined,
-              iconColor: AppTints.slate,
               title: l10n.financeEditInputs,
               onTap: () => Navigator.pop(context),
             ),
             AppRow(
               key: const ValueKey('result-copy'),
               icon: Icons.copy_outlined,
-              iconColor: AppTints.teal,
               title: l10n.financeCopyResult,
               onTap: copy,
             ),
