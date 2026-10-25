@@ -1,9 +1,35 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app_palette.dart';
 import 'app_list.dart';
 
-/// One button revealed by swiping an [AppSwipeRow].
+/// Black-ish or white, whichever reads better (≥ 4.5:1 where possible) on a
+/// solid action [background].
+Color swipeForegroundFor(Color background) {
+  double lum(Color c) {
+    double ch(double v) =>
+        v <= .03928 ? v / 12.92 : math.pow((v + .055) / 1.055, 2.4).toDouble();
+    return .2126 * ch(c.r) + .7152 * ch(c.g) + .0722 * ch(c.b);
+  }
+
+  const ink = Color(0xFF071233);
+  double ratio(Color a, Color b) {
+    final x = lum(a), y = lum(b);
+    return (math.max(x, y) + .05) / (math.min(x, y) + .05);
+  }
+
+  return ratio(Colors.white, background) >= ratio(ink, background)
+      ? Colors.white
+      : ink;
+}
+
+/// One button revealed by swiping an [AppSwipeRow]. Use `palette.primary`
+/// for the main action (SSH, rename), `amberSolid` for favourite, `red` for
+/// destructive and `text2` for quiet actions such as duplicate; the label
+/// colour is picked for contrast.
 class AppSwipeAction {
   const AppSwipeAction({
     this.key,
@@ -105,47 +131,51 @@ class _AppSwipeRowState extends State<AppSwipeRow> {
     super.dispose();
   }
 
-  Widget _button(AppSwipeAction action) => SizedBox(
-    width: _buttonWidth,
-    child: Opacity(
-      opacity: action.onTap == null ? .45 : 1,
-      child: Material(
-        color: action.color,
-        child: InkWell(
-          key: action.key,
-          onTap: action.onTap == null
-              ? null
-              : () {
-                  _close();
-                  action.onTap!();
-                },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(action.icon, size: 22, color: Colors.white),
-                const SizedBox(height: 3),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    action.label,
-                    maxLines: 1,
-                    textScaler: TextScaler.noScaling,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+  Widget _button(AppSwipeAction action) {
+    final fg = swipeForegroundFor(action.color);
+    return SizedBox(
+      width: _buttonWidth,
+      child: Opacity(
+        opacity: action.onTap == null ? .45 : 1,
+        child: Material(
+          color: action.color,
+          child: InkWell(
+            key: action.key,
+            onTap: action.onTap == null
+                ? null
+                : () {
+                    HapticFeedback.lightImpact();
+                    _close();
+                    action.onTap!();
+                  },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(action.icon, size: 22, color: fg),
+                  const SizedBox(height: 3),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      action.label,
+                      maxLines: 1,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: fg,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _actionsLayer({
     required AlignmentGeometry alignment,

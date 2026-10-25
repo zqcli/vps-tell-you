@@ -333,13 +333,13 @@ class _ServerListState extends State<ServerList> {
                 AppMetric(
                   label: l10n.serverExpired,
                   value: '$overdue',
-                  valueColor: context.palette.red,
+                  valueColor: overdue > 0 ? p.red : null,
                   onTap: () => c.updateFilters(category: ServerFilter.pending),
                 ),
                 AppMetric(
                   label: l10n.uiServersDueSoon,
                   value: '${pending.length - overdue}',
-                  valueColor: context.palette.amber,
+                  valueColor: pending.length - overdue > 0 ? p.amber : null,
                   onTap: () => c.updateFilters(category: ServerFilter.pending),
                 ),
                 AppMetric(

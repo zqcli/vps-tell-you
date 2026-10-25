@@ -472,13 +472,7 @@ class ServerDetail extends StatelessWidget {
           controller.today,
         );
         final days = controller.dueIn(s);
-        final tone = days == null
-            ? AppTone.neutral
-            : days < 0
-            ? AppTone.red
-            : days < 30
-            ? AppTone.amber
-            : AppTone.neutral;
+        final tone = expiryTone(days);
         final start = s.startDate ?? valuation?.activePeriod.start;
         final elapsed = _elapsedShare(start, s.dueDate);
         final metrics = <AppMetric>[];
@@ -515,11 +509,7 @@ class ServerDetail extends StatelessWidget {
         final amount = amountBlock(
           '${l10n.serverRenewalAmount} · ${l10n.serverMonths(s.cycleMonths)}',
         );
-        final duePill = StatusPill(
-          _dueText(context, days),
-          tone: tone,
-          dot: tone != AppTone.neutral,
-        );
+        final duePill = ExpiryPill(_dueText(context, days), tone: tone);
         final dueLabel = Text(
           l10n.uiDetailDueOn(s.dueDate?.toString() ?? l10n.serverUnknown),
           style: dateStyle,

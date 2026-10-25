@@ -51,6 +51,57 @@ class AppCard extends StatelessWidget {
   }
 }
 
+/// Tone of an expiry label for [days] until due (negative = overdue): red
+/// when overdue, amber when due within 30 days, otherwise neutral.
+AppTone expiryTone(int? days) => days == null
+    ? AppTone.neutral
+    : days < 0
+    ? AppTone.red
+    : days < 30
+    ? AppTone.amber
+    : AppTone.neutral;
+
+/// Due / expiry label. Calm by default: a normal state ([AppTone.neutral]) is
+/// plain secondary text without a pill; due soon ([AppTone.amber]) and overdue
+/// ([AppTone.red]) are soft pills with a dot and an explicit text. All states
+/// share the same height, radius and weight so rows do not jump.
+///
+/// ```dart
+/// ExpiryPill('Due in 12 days', tone: expiryTone(12))
+/// ```
+class ExpiryPill extends StatelessWidget {
+  const ExpiryPill(this.text, {super.key, this.tone = AppTone.neutral});
+
+  final String text;
+  final AppTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    if (tone != AppTone.neutral && tone != AppTone.blue) {
+      return StatusPill(text, tone: tone, dot: true);
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 22),
+      child: Center(
+        widthFactor: 1,
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.end,
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.35,
+            fontWeight: FontWeight.w600,
+            color: context.palette.text2,
+            fontFeatures: kTabularFigures,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Small rounded status label.
 ///
 /// ```dart

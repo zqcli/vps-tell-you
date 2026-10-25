@@ -171,14 +171,7 @@ class _ServerRowState extends State<ServerRow> {
             ? l10n.serverDueToday
             : l10n.serverDueInDays(days),
     };
-    final tone = days == null
-        ? AppTone.neutral
-        : days < 0
-        ? AppTone.red
-        : days < 30
-        ? AppTone.amber
-        : AppTone.neutral;
-    final pill = StatusPill(due, tone: tone, dot: tone != AppTone.neutral);
+    final pill = ExpiryPill(due, tone: expiryTone(days));
     final big = MediaQuery.textScalerOf(context).scale(14) > 20;
     final provider = c.providerFor(s);
     final titleLine = Text.rich(
@@ -301,7 +294,7 @@ class _ServerRowState extends State<ServerRow> {
       trailingKey: const ValueKey('server-swipe-trailing'),
       leading: [
         AppSwipeAction(
-          color: p.green,
+          color: p.text2,
           icon: Icons.copy_rounded,
           label: l10n.r14ServerDuplicate,
           onTap: canDuplicate ? duplicate : null,
