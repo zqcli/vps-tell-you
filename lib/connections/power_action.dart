@@ -4,6 +4,7 @@ import '../l10n/locale_preference.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
+import '../core/ui/app_swipe_row.dart' show swipeForegroundFor;
 import 'ssh_service.dart';
 import 'snippet.dart';
 
