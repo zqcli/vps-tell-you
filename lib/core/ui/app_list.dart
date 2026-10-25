@@ -66,12 +66,16 @@ class AppIconSquare extends StatelessWidget implements AppLeading {
 
   /// Background and glyph colour of the tile for [tint].
   static (Color bg, Color fg) colorsFor(AppPalette p, Color tint) {
-    if (tint == AppTints.red) return (p.redSoft, p.red);
-    if (tint == AppTints.amber) return (p.amberSoft, p.amber);
+    // A touch stronger than the pill / banner soft fills so the tile reads
+    // as an icon well on white rows (glyph keeps >= 3:1 on it).
+    final a = p.isDark ? .26 : .17;
+    Color well(Color c) => Color.alphaBlend(c.withValues(alpha: a), p.surface);
+    if (tint == AppTints.red) return (well(p.red), p.red);
+    if (tint == AppTints.amber) return (well(p.amber), p.amber);
     if (tint == AppTints.neutral) {
       return (Color.alphaBlend(p.fill, p.surface), p.text2);
     }
-    return (p.primarySoft, p.primary);
+    return (well(p.primary), p.primary);
   }
 
   @override

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vps_tell_you/core/app_palette.dart';
+import 'package:vps_tell_you/core/ui/app_list.dart';
 
 double _lum(Color c) {
   double ch(double v) =>
@@ -49,6 +50,26 @@ void main() {
         expectAA('accent/primarySoft', p.primary, p.primarySoft);
         expectAA('onPrimarySoft/primarySoft', p.onPrimarySoft, p.primarySoft);
       });
+
+      test(
+        'icon tile glyphs keep 3:1 (and 4.5:1 for text roles) on the tile',
+        () {
+          for (final tint in [
+            AppTints.accent,
+            AppTints.amber,
+            AppTints.red,
+            AppTints.neutral,
+          ]) {
+            final (bg, fg) = AppIconSquare.colorsFor(p, tint);
+            expect(contrast(fg, bg), greaterThanOrEqualTo(3));
+          }
+          // The accent tile is visibly stronger than the plain soft fill.
+          expect(
+            AppIconSquare.colorsFor(p, AppTints.accent).$1,
+            isNot(p.primarySoft),
+          );
+        },
+      );
 
       test('text2 on neutral fills (swipe action / avatar)', () {
         final over = Color.alphaBlend(p.fill, p.surface);

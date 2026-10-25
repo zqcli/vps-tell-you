@@ -183,9 +183,8 @@ class _SummaryTile extends StatelessWidget {
 }
 
 class _DateBlock extends StatelessWidget implements AppLeading {
-  const _DateBlock({required this.date, required this.color});
+  const _DateBlock({required this.date});
   final LedgerDate date;
-  final Color color;
   @override
   double get leadingExtent => 46;
   @override
@@ -202,7 +201,7 @@ class _DateBlock extends StatelessWidget implements AppLeading {
               fontSize: 19,
               height: 1,
               fontWeight: FontWeight.w700,
-              color: color,
+              color: p.text,
               fontFeatures: kTabularFigures,
             ),
           ),
@@ -246,7 +245,7 @@ class FinanceRenewalRow extends StatelessWidget implements AppSectionItem {
         : convertedAmount(amount, fx, l10n: l10n);
     return AppRow.custom(
       key: ValueKey('finance-renewal-${event.server.id}'),
-      leading: _DateBlock(date: event.date, color: tone),
+      leading: _DateBlock(date: event.date),
       chevron: true,
       onTap: onTap,
       child: LayoutBuilder(

@@ -82,7 +82,10 @@ void main() {
           const Scaffold(body: AppIconSquare(icon: Icons.key)),
           brightness: brightness,
         );
-        expect(tileColor(tester), p.primarySoft);
+        expect(
+          tileColor(tester),
+          AppIconSquare.colorsFor(p, AppTints.accent).$1,
+        );
         final icon = tester.widget<Icon>(find.byIcon(Icons.key));
         expect(icon.color, p.primary);
         expect(icon.color, isNot(Colors.white));
@@ -99,7 +102,7 @@ void main() {
           body: AppIconSquare(icon: Icons.delete, color: AppTints.red),
         ),
       );
-      expect(tileColor(tester), p.redSoft);
+      expect(tileColor(tester), AppIconSquare.colorsFor(p, AppTints.red).$1);
       expect(tester.widget<Icon>(find.byIcon(Icons.delete)).color, p.red);
     });
 
@@ -112,7 +115,10 @@ void main() {
           ),
         ),
       );
-      expect(tileColor(tester), AppPalette.light.primarySoft);
+      expect(
+        tileColor(tester),
+        AppIconSquare.colorsFor(AppPalette.light, AppTints.accent).$1,
+      );
     });
   });
 
