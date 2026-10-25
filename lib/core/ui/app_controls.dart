@@ -10,6 +10,7 @@ import '../app_palette.dart';
 import 'app_metrics.dart';
 import 'app_glass.dart';
 import 'app_press.dart';
+import 'app_swipe_row.dart';
 
 /// iOS search field (grey rounded fill, magnifier, clear button).
 ///
@@ -425,7 +426,9 @@ class AppButton extends StatelessWidget {
     final p = context.palette;
     final (Color fg, Color bg) = switch (kind) {
       AppButtonKind.primary =>
-        destructive ? (Colors.white, p.red) : (p.onPrimary, p.primary),
+        destructive
+            ? (swipeForegroundFor(p.red), p.red)
+            : (p.onPrimary, p.primary),
       AppButtonKind.tonal =>
         destructive ? (p.red, p.redSoft) : (p.onPrimarySoft, p.primarySoft),
       AppButtonKind.plain => (

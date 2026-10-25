@@ -269,6 +269,89 @@ Future<void> main() async {
     await shot(tester, 'sftp-editor');
   });
 
+  // ---- Design audit: pages the README / wiki images do not use -----------
+  // Raw output only (`audit-*.png`); not used by `finish_images.py`.
+  tour('audit', (tester) async {
+    Future<void> visit(
+      String name,
+      Finder row, {
+      Future<void> Function()? extra,
+    }) async {
+      await tap(tester, row, wait: 1100);
+      await shot(tester, 'audit-$name');
+      if (extra != null) await extra();
+      await leave(tester);
+    }
+
+    await tab(tester, 'settings');
+    await visit('groups', find.text(t('分组管理', 'Manage Groups')));
+    await visit('archived', find.text(t('已归档记录', 'Archived Records')));
+    await visit(
+      'security',
+      find.text(t('密钥与安全', 'Keys & Security')),
+      extra: () async {
+        await tap(tester, find.text(t('已信任的主机', 'Trusted Hosts')), wait: 1100);
+        await shot(tester, 'audit-trusted-hosts');
+        await leave(tester);
+      },
+    );
+    await visit('proxies', find.byKey(const ValueKey('settings-proxies')));
+    await visit(
+      'currency',
+      find.text(t('币种与参考汇率', 'Currencies & Reference Rates')),
+    );
+    await visit('appearance', find.text(t('外观', 'Appearance')));
+    await visit('language', find.byKey(const ValueKey('language-setting')));
+    await visit('backup', find.text(t('台账备份与恢复', 'Ledger Backup & Restore')));
+    await visit('privacy', find.byKey(const ValueKey('settings-privacy')));
+    await visit(
+      'providers',
+      find.byKey(const ValueKey('settings-providers')),
+      extra: () async {
+        await tester.drag(
+          find.byType(CustomScrollView).first,
+          const Offset(0, -700),
+        );
+        await settle(tester, 600);
+        await tap(
+          tester,
+          find.byKey(const ValueKey('providers-all')),
+          wait: 1100,
+        );
+        await shot(tester, 'audit-providers-all');
+        await leave(tester);
+      },
+    );
+    await tap(tester, find.byKey(const ValueKey('settings-about')));
+    await visit('changelog', find.byKey(const ValueKey('about-changelog')));
+    await visit('licenses', find.byKey(const ValueKey('about-open-source')));
+    await back(tester);
+
+    await tab(tester, 'tools');
+    await shot(tester, 'audit-tools');
+    await visit('snippets', find.text(t('命令片段', 'Command Snippets')));
+
+    await tab(tester, 'servers');
+    await tap(tester, find.textContaining('hk-01'));
+    await visit('payments', find.byKey(const ValueKey('server-payments')));
+    await tap(
+      tester,
+      find.byKey(const ValueKey('server-quick-payment')),
+      wait: 1500,
+    );
+    await shot(tester, 'audit-renew-sheet');
+    await leave(tester);
+    await back(tester);
+    // Servers: a search that matches nothing.
+    await typeText(
+      tester,
+      find.byType(EditableText).first,
+      'zzzz-no-such-server',
+    );
+    unfocus();
+    await shot(tester, 'audit-servers-no-results');
+  });
+
   // ---- GIFs that change the ledger (last) ---------------------------------
   tour('gif-add-server', (tester) async {
     await record(tester, 'add-server', () async {
@@ -370,6 +453,21 @@ Future<void> record(
     await settle(tester, 900);
   } finally {
     await host('/rec/stop');
+  }
+}
+
+/// Leaves the current page, sheet or modal, whichever is on top.
+Future<void> leave(WidgetTester tester) async {
+  final backButton = find.byKey(const ValueKey('app-nav-back'));
+  final cancel = find.text(t('取消', 'Cancel'));
+  final close = find.byKey(const ValueKey('app-sheet-close'));
+  // A sheet / modal sits above the page that owns the back button.
+  if (close.evaluate().isNotEmpty) {
+    await tap(tester, close, ensure: false);
+  } else if (cancel.evaluate().isNotEmpty) {
+    await tap(tester, cancel.last, ensure: false);
+  } else if (backButton.evaluate().isNotEmpty) {
+    await back(tester);
   }
 }
 

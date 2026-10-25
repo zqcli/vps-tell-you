@@ -156,7 +156,7 @@ class _PowerTargetDialogState extends State<_PowerTargetDialog> {
             key: const ValueKey('power-confirm-submit'),
             style: FilledButton.styleFrom(
               backgroundColor: context.palette.red,
-              foregroundColor: Colors.white,
+              foregroundColor: swipeForegroundFor(context.palette.red),
             ),
             onPressed: current && !_submitted && _input.text == widget.target
                 ? () {

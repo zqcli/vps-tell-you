@@ -624,11 +624,22 @@ class _EditorBar extends StatelessWidget {
             SizedBox(
               height: 44,
               child: NavigationToolbar(
-                leading: leading,
+                leading: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 8),
+                  child: leading,
+                ),
                 middle: stacked ? null : Semantics(header: true, child: name),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: actions,
+                trailing: Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < actions.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        actions[i],
+                      ],
+                    ],
+                  ),
                 ),
                 centerMiddle: true,
                 middleSpacing: 8,

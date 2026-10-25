@@ -158,12 +158,11 @@ class _ProxyListPageState extends State<ProxyListPage> {
             ? securityLoadingChildren
             : [
                 SecurityNotice(controller: security),
-                if (security.proxies.isEmpty)
+                if (security.proxies.isEmpty) ...[
                   AppEmptyState(
                     key: const ValueKey('proxy-empty'),
                     icon: proxyIcon,
                     title: l10n.r13ProxyEmpty,
-                    message: l10n.r13ProxyListFooter,
                     actions: [
                       AppButton(
                         label: l10n.r13ProxyAdd,
@@ -173,8 +172,10 @@ class _ProxyListPageState extends State<ProxyListPage> {
                             : _open,
                       ),
                     ],
-                  )
-                else
+                  ),
+                  const SizedBox(height: 16),
+                  SecurityFootnote(l10n.r13ProxyListFooter),
+                ] else
                   AppSection(
                     header: l10n.r13ProxyCount(security.proxies.length),
                     footer: l10n.r13ProxyListFooter,
