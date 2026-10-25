@@ -149,6 +149,7 @@ class _ProxyListPageState extends State<ProxyListPage> {
           AppNavButton.icon(
             Icons.add,
             key: const ValueKey('proxy-add'),
+            primary: true,
             tooltip: l10n.r13ProxyAdd,
             onPressed: security.busy || security.needsReload ? null : _open,
           ),

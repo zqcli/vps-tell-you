@@ -341,6 +341,7 @@ class _SftpTextEditorPageState extends State<SftpTextEditorPage> {
                             l10n.save,
                             key: const ValueKey('sftp-editor-save'),
                             bold: true,
+                            primary: true,
                             onPressed: dirty ? _save : null,
                           ),
                   ],

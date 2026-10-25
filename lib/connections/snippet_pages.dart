@@ -364,6 +364,7 @@ class _SnippetListPageState extends State<SnippetListPage> {
       AppNavButton.icon(
         Icons.add,
         tooltip: context.l10n.snippetAdd,
+        primary: true,
         onPressed: busy || loading || failed ? null : () => edit(),
       ),
     ],

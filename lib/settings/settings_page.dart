@@ -491,6 +491,7 @@ class GroupsPage extends StatelessWidget {
           AppNavButton.icon(
             Icons.add,
             tooltip: l10n.addGroup,
+            primary: true,
             onPressed: controller.canMutate ? () => edit(context) : null,
           ),
         ],

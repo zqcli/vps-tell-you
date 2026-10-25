@@ -32,6 +32,7 @@ class HostTrustPage extends StatelessWidget {
           AppNavButton.icon(
             Icons.add,
             tooltip: l10n.securityVerifyHostKey,
+            primary: true,
             onPressed: security.busy || security.needsReload
                 ? null
                 : () => Navigator.push<void>(

@@ -200,6 +200,7 @@ class ServerDetail extends StatelessWidget {
           trailing: AppNavButton.icon(
             Icons.add_circle_outline_rounded,
             key: const ValueKey('server-quick-payment'),
+            bare: true,
             tooltip: l10n.uiDetailQuickPayment,
             color: block == null ? null : p.text3,
             onPressed: () {

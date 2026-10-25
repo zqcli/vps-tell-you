@@ -780,13 +780,18 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('push')));
       await tester.pumpAndSettle();
       expect(find.text('detail body'), findsOneWidget);
-      // Back button is labelled with the previous page's title.
+      // iOS 26 back button: a chevron circle without text, still labelled
+      // with the previous page's title for accessibility.
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('app-nav-back')),
           matching: find.text('Servers'),
         ),
-        findsOneWidget,
+        findsNothing,
+      );
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('app-nav-back'))).label,
+        'Servers',
       );
       await tester.tap(find.byKey(const ValueKey('app-nav-back')));
       await tester.pumpAndSettle();

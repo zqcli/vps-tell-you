@@ -158,6 +158,7 @@ class _ServerListState extends State<ServerList> {
           AppNavButton.icon(
             Icons.add_rounded,
             key: const ValueKey('add-server'),
+            primary: true,
             tooltip: l10n.serverAdd,
             onPressed: c.canMutate ? openAdd : null,
           ),

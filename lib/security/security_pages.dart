@@ -84,6 +84,7 @@ class _SecurityPageState extends State<SecurityPage> {
           AppNavButton.icon(
             Icons.add,
             tooltip: l10n.securityAddCredential,
+            primary: true,
             onPressed: security.busy || security.needsReload ? null : add,
           ),
         ],

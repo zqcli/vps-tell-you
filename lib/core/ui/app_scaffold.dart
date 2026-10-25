@@ -54,23 +54,32 @@ class _TitleObserver extends NavigatorObserver {
   }
 }
 
-/// Button for the navigation bar: either a 24 px primary-coloured icon or a
-/// text label.
+/// Button for the navigation bar, following the iOS 26 bar-item rules:
+///
+/// * **Secondary** (default): monochrome – the glyph / label uses the text
+///   colour. Neighbouring secondary buttons of `AppScaffold.actions` are
+///   grouped into ONE capsule (glass on iOS ≥ 26, a subtle fill otherwise).
+/// * **Primary** (`primary: true`): the single prominent action ("+", "Save")
+///   – an accent-tinted capsule with an on-accent glyph. It is never grouped.
+/// * **Bare** (`bare: true`): a plain accent glyph for use inside rows (not in
+///   a bar): no capsule.
 ///
 /// ```dart
 /// AppScaffold(title: l10n.servers, actions: [
-///   AppNavButton.icon(Icons.add, tooltip: l10n.add, onPressed: addServer),
-///   AppNavButton.text(l10n.edit, onPressed: edit),
+///   AppNavButton.icon(Icons.tune, tooltip: l10n.filter, onPressed: filter),
+///   AppNavButton.icon(Icons.add, primary: true, tooltip: l10n.add, onPressed: add),
 /// ], …)
 /// ```
 class AppNavButton extends StatelessWidget {
-  /// Icon button (40 × 40 hit area).
+  /// Icon button (40 × 36 inside its capsule).
   const AppNavButton.icon(
     IconData this.icon, {
     super.key,
     required this.onPressed,
     this.tooltip,
     this.color,
+    this.primary = false,
+    this.bare = false,
   }) : label = null,
        bold = false;
 
@@ -81,63 +90,184 @@ class AppNavButton extends StatelessWidget {
     required this.onPressed,
     this.bold = false,
     this.color,
+    this.primary = false,
+    this.bare = false,
   }) : icon = null,
        tooltip = null;
 
   final IconData? icon;
   final String? label;
 
-  /// `null` renders the disabled (grey) look.
+  /// `null` renders the disabled look.
   final VoidCallback? onPressed;
   final String? tooltip;
   final bool bold;
 
-  /// Overrides the primary colour (e.g. red for a destructive action).
+  /// Overrides the glyph colour (e.g. red for a destructive action, amber for
+  /// an active favourite star).
   final Color? color;
+
+  /// The one prominent, accent-tinted action of a bar.
+  final bool primary;
+
+  /// Plain accent glyph without a capsule (inside rows).
+  final bool bare;
+
+  static const double _height = 36;
+
+  /// Glyph / label colour of this button.
+  Color _foreground(AppPalette p) {
+    if (primary) return onPressed == null ? p.text3 : p.onPrimary;
+    if (onPressed == null) return p.text3;
+    return color ?? (bare ? p.primary : p.text);
+  }
+
+  /// The tappable glyph without any capsule around it.
+  Widget _item(BuildContext context) {
+    final p = context.palette;
+    final fg = _foreground(p);
+    final Widget child = icon != null
+        ? SizedBox(
+            width: primary ? 38 : 40,
+            height: _height,
+            child: Center(child: Icon(icon, size: 22, color: fg)),
+          )
+        : Padding(
+            padding: EdgeInsets.symmetric(horizontal: primary ? 14 : 12),
+            child: SizedBox(
+              height: _height,
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: bold || primary
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                    color: fg,
+                  ),
+                ),
+              ),
+            ),
+          );
+    final button = CupertinoButton(
+      padding: EdgeInsets.zero,
+      minimumSize: const Size(40, _height),
+      onPressed: onPressed,
+      child: child,
+    );
+    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Inside a shared capsule only the glyph is drawn.
+    if (context.getInheritedWidgetOfExactType<_NavGroupScope>() != null) {
+      return _item(context);
+    }
+    if (bare) {
+      final p = context.palette;
+      final fg = _foreground(p);
+      final button = CupertinoButton(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: const Size(40, 40),
+        onPressed: onPressed,
+        child: icon != null
+            ? Icon(icon, size: 24, color: fg)
+            : Text(label!, style: TextStyle(fontSize: 17, color: fg)),
+      );
+      return tooltip == null
+          ? button
+          : Tooltip(message: tooltip!, child: button);
+    }
+    return _NavCapsule(
+      primary: primary,
+      enabled: onPressed != null,
+      children: [_item(context)],
+    );
+  }
+}
+
+/// Marks the subtree of a shared capsule: [AppNavButton]s inside draw only
+/// their glyph (the capsule paints the background).
+class _NavGroupScope extends InheritedWidget {
+  const _NavGroupScope({required super.child});
+
+  @override
+  bool updateShouldNotify(_NavGroupScope old) => false;
+}
+
+/// Capsule that holds one or more bar items (iOS 26 toolbar grouping).
+class _NavCapsule extends StatelessWidget {
+  const _NavCapsule({
+    required this.children,
+    this.primary = false,
+    this.enabled = true,
+  });
+
+  final List<Widget> children;
+  final bool primary;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final fg = onPressed == null ? p.text3 : (color ?? p.primary);
-    final Widget child = icon != null
-        ? Icon(icon, size: 24, color: fg)
-        : Text(
-            label!,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-              color: fg,
-            ),
-          );
-    // iOS 26: the control floats as a small glass capsule / circle.
-    final liquid = context.glassStyle.isLiquid;
-    final button = CupertinoButton(
-      padding: EdgeInsets.symmetric(horizontal: liquid ? 2 : 8),
-      minimumSize: const Size(40, 40),
-      onPressed: onPressed,
-      child: liquid
-          ? AppGlass(
-              kind: AppGlassKind.control,
-              borderRadius: AppGlass.capsule,
-              blur: false,
-              child: icon != null
-                  ? SizedBox(width: 36, height: 36, child: Center(child: child))
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      child: child,
-                    ),
-            )
-          : child,
+    final row = _NavGroupScope(
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
     );
-    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
+    final Widget capsule;
+    if (primary) {
+      capsule = DecoratedBox(
+        decoration: BoxDecoration(
+          color: enabled ? p.primary : Color.alphaBlend(p.fill, p.surface),
+          borderRadius: AppGlass.capsule,
+        ),
+        child: row,
+      );
+    } else {
+      capsule = AppGlass(
+        kind: AppGlassKind.control,
+        borderRadius: AppGlass.capsule,
+        blur: false,
+        frostedFill: p.fill,
+        child: row,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: capsule,
+    );
   }
 }
 
+/// Lays out the `actions:` of a bar: runs of secondary [AppNavButton]s share
+/// one capsule, a primary button stands alone, anything else is kept as is.
+List<Widget> _groupNavActions(List<Widget> actions) {
+  final out = <Widget>[];
+  var run = <Widget>[];
+  void flush() {
+    if (run.isEmpty) return;
+    out.add(run.length == 1 ? run.first : _NavCapsule(children: run));
+    run = <Widget>[];
+  }
+
+  for (final a in actions) {
+    if (a is AppNavButton && !a.primary && !a.bare) {
+      run.add(a);
+    } else {
+      flush();
+      out.add(a);
+    }
+  }
+  flush();
+  return out;
+}
+
+/// iOS 26 back button: a neutral circle with a chevron. The previous page's
+/// title is kept as the accessibility label and tooltip.
 class _BackButton extends StatelessWidget {
   const _BackButton({required this.label});
 
@@ -147,18 +277,6 @@ class _BackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final tooltip = MaterialLocalizations.of(context).backButtonTooltip;
-    final liquid = context.glassStyle.isLiquid;
-    Widget wrap(Widget row) => liquid
-        ? AppGlass(
-            kind: AppGlassKind.control,
-            borderRadius: AppGlass.capsule,
-            blur: false,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(10, 7, 12, 7),
-              child: row,
-            ),
-          )
-        : row;
     return Tooltip(
       message: tooltip,
       child: Semantics(
@@ -168,32 +286,25 @@ class _BackButton extends StatelessWidget {
         onTap: () => Navigator.maybePop(context),
         child: CupertinoButton(
           key: const ValueKey('app-nav-back'),
-          padding: liquid
-              ? const EdgeInsets.symmetric(horizontal: 2)
-              : const EdgeInsetsDirectional.only(end: 8),
+          padding: EdgeInsets.zero,
           minimumSize: const Size(44, 44),
           onPressed: () => Navigator.maybePop(context),
-          child: wrap(
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
+          child: AppGlass(
+            kind: AppGlassKind.control,
+            borderRadius: AppGlass.capsule,
+            blur: false,
+            frostedFill: p.fill,
+            child: SizedBox(
+              width: 36,
+              height: 36,
+              child: Center(
+                child: Icon(
                   Icons.arrow_back_ios_new_rounded,
-                  size: 20,
-                  color: p.primary,
+                  size: 18,
+                  color: p.text,
                   textDirection: Directionality.of(context),
                 ),
-                const SizedBox(width: 2),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 110),
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 17, color: p.primary),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -389,6 +500,13 @@ class _AppScaffoldState extends State<AppScaffold> {
       );
     }
 
+    if (leading != null) {
+      leading = Padding(
+        padding: const EdgeInsetsDirectional.only(start: 8),
+        child: leading,
+      );
+    }
+
     final actions = widget.modal
         ? <Widget>[
             widget.actionBusy
@@ -403,13 +521,26 @@ class _AppScaffoldState extends State<AppScaffold> {
                 : AppNavButton.text(
                     widget.actionLabel ?? l10n.save,
                     bold: true,
+                    primary: true,
                     onPressed: widget.onAction,
                   ),
           ]
         : widget.actions;
-    final trailing = actions.isEmpty
+    final grouped = _groupNavActions(actions);
+    final trailing = grouped.isEmpty
         ? null
-        : Row(mainAxisSize: MainAxisSize.min, children: actions);
+        : Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < grouped.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  grouped[i],
+                ],
+              ],
+            ),
+          );
 
     final bar = widget.largeTitle
         ? CupertinoSliverNavigationBar(

@@ -89,6 +89,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
           AppNavButton.icon(
             Icons.add,
             key: const ValueKey('provider-add'),
+            primary: true,
             tooltip: l10n.providerUiAdd,
             onPressed: canAdd ? add : null,
           ),
@@ -259,6 +260,7 @@ class _AllProvidersPageState extends State<AllProvidersPage> {
           AppNavButton.icon(
             Icons.add,
             key: const ValueKey('provider-add'),
+            primary: true,
             tooltip: l10n.providerUiAdd,
             onPressed: !opening && ledger.canMutate ? add : null,
           ),
