@@ -17,7 +17,7 @@ chips, buttons), `app_widgets` (card, pill, banner, empty state, progress), `app
 * **Colours**: never hardcode hex. `final p = context.palette;` →
   `p.bg, p.surface, p.text, p.text2, p.text3, p.separator, p.fill, p.primary,
   p.primarySoft, p.green/greenSoft, p.amber/amberSoft, p.red/redSoft`.
-  `AppTints.*` are the vivid colours for `AppIconSquare`. `AppColors` (in
+  `AppTints.{accent,amber,red,neutral}` select the `AppIconSquare` tile (soft background + coloured glyph); default = accent, `red` only for destructive rows, `amber` only for attention. Colour roles: accent = interactive/selected, amber = due ≤ 30 days, red = overdue/error/destructive, green = real success/online only, everything else neutral. `AppColors` (in
   `app_theme.dart`) is only for the PNG export renderer – do not use it in UI.
 * **Numbers** (money, days, counters): `TextStyle(fontFeatures: kTabularFigures)`.
   Monospace (host, fingerprint): `kMonoTextStyle`.
@@ -40,20 +40,20 @@ chips, buttons), `app_widgets` (card, pill, banner, empty state, progress), `app
 | `AppScaffold` | `AppScaffold(title: l10n.settings, subtitle: '…', actions: [AppNavButton.icon(Icons.add, tooltip: l10n.add, onPressed: add)], onRefresh: controller.refresh, children: [...])`. Large title that collapses to a centred small one with a blurred bar. Pushed pages get a back button labelled with the previous page's title automatically (`backLabel:` to override). `largeTitle: false` → small title only; `revealTitleOnScroll: true` hides it until the content scrolls (hero headers). `slivers: [...]` instead of `children` for long lists (`SliverList.builder`). `bottomBar:` fixed footer (e.g. a primary `AppButton`). Works inside Material `Scaffold` machinery: SnackBars, `ScaffoldMessenger`, dialogs unchanged; `RefreshFailureNotice` & friends are ordinary children. |
 | `AppScaffold.modal` | Page-sheet form: `AppScaffold.modal(title: l10n.addServer, onAction: valid ? save : null, actionLabel: l10n.save, onCancel: confirmDiscard, actionBusy: saving, children: [...])`. "Cancel" left, bold action right (grey while `onAction == null`). |
 | `showAppModal<T>` | `await showAppModal<bool>(context, builder: (_) => ServerFormPage(...))` – iOS page sheet (slides up, drag to dismiss, page behind scales). Close with `Navigator.pop(context, result)`. |
-| `AppNavButton.icon / .text` | Items for `actions:` (24 px icon or text; `bold` for confirm actions). |
+| `AppNavButton.icon / .text` | Items for `actions:`, iOS 26 rules: secondary buttons are monochrome (`text`) and neighbouring ones share ONE capsule (glass on iOS ≥ 26, subtle fill otherwise); `primary: true` = the single accent-tinted action ("+", "Save", never grouped); `bare: true` = plain accent glyph inside a row. Back = neutral circle with a chevron (label only for accessibility). |
 
 ## Grouped lists
 
 | Component | Usage |
 |---|---|
 | `AppSection` | `AppSection(header: 'Ledger', headerAction: AppLinkButton(label: 'Edit', onPressed: edit), footer: 'Explanatory footnote', children: [rows])` – inset hairlines, radius 14, no border. `footerWidget:` for rich footers. |
-| `AppRow` | `AppRow(icon: Icons.folder_outlined, iconColor: AppTints.orange, title: 'Groups', subtitle: '…', value: '3', chevron: true, onTap: open)`; `leading: ProviderAvatar(...)`; `trailing: StatusPill(...)`; `destructive: true`; `center: true` (blue centred button row); `enabled: false`; `AppRow.custom(child: …)` for special content inside the row chrome. |
+| `AppRow` | `AppRow(icon: Icons.folder_outlined, title: 'Groups', subtitle: '…', value: '3', chevron: true, onTap: open)`; `leading: ProviderAvatar(...)`; `trailing: StatusPill(...)`; `destructive: true`; `center: true` (blue centred button row); `enabled: false`; `AppRow.custom(child: …)` for special content inside the row chrome. |
 | `AppSwitchRow` | `AppSwitchRow(title: 'Notifications', value: on, onChanged: setOn)` (tap anywhere toggles). |
 | `AppFormRow` | `AppFormRow(label: 'Name', required: true, errorText: err, child: AppTextField(controller: c, hint: 'HK-01'))`; `AppFormRow.pick(label: 'Provider', value: name, placeholder: 'Unspecified', onTap: choose)`; `stacked: true` for multi-line notes. |
 | `AppPinnedSearch` + `AppLazySections` | Long searchable lists (hundreds of rows): `AppScaffold(title: …, slivers: [AppPinnedSearch(controller: q, placeholder: …, onChanged: (_) => setState(() {})), AppLazySections(sections: [AppListSection(header: 'Mine', count: n, itemBuilder: (ctx, i) => AppRow(...))])])`. The search field is pinned under the bar (autofocus off by default); sections look like `AppSection` but rows are built lazily; empty sections vanish. `AppListMessage('No matches.')` for an empty result. Matching helpers (accent/case/width-folded, CJK substring, `2 GB` ≙ `2gb`): `lib/core/search_match.dart`. Also used inside `AppScaffold.modal` for full-height pickers. |
 | `AppTextField` | Borderless right-aligned `TextField` wrapper (`textAlign: TextAlign.start` for notes, `label:` = a11y label). |
 | `AppKeyValueRow` | `AppKeyValueRow(label: 'OS', value: 'Debian 12', mono: false, onLongPress: copy)`; empty value shows "—". |
-| `AppIconSquare` | `AppIconSquare(icon: Icons.key, color: AppTints.green)` (30 px; 38 for tool tiles). |
+| `AppIconSquare` | `AppIconSquare(icon: Icons.key)` (30 px; 38 for tool tiles); `color: AppTints.red` for destructive. |
 
 ## Content components
 
@@ -61,7 +61,9 @@ chips, buttons), `app_widgets` (card, pill, banner, empty state, progress), `app
 |---|---|
 | `AppCard` | `AppCard(child: …, onTap: …)` free-form surface (radius 14). `margin: EdgeInsets.zero` when nested. |
 | `StatusPill` | `StatusPill('Expired 2 days', tone: AppTone.red, dot: true)`; tones `neutral, amber, red, green, blue`. |
-| `ProviderAvatar` | `ProviderAvatar(name: provider?.name, mark: 'BWG', size: 42, starred: favorite)`; hashed colour, initials, grey `?` for null. `logo: FileImage(file)` shows a picture on a white tile with a hairline border (both themes; decoded at `size × devicePixelRatio`, initials if it cannot be decoded); the semantics label is the name. In screens use `ProviderLogo(ledger:, provider:)` / `ProviderLogo(ledger:, directoryId:, name:)` (lib/providers/directory_widgets.dart), which finds the cached directory logo, so a provider looks the same everywhere. |
+| `ExpiryPill` | `ExpiryPill(text, tone: expiryTone(days))` – due/expiry label: normal = plain text2 text (no pill), ≤ 30 days amber soft pill, overdue red soft pill; same height/weight. |
+| `AppPressable` | `AppPressable(child: …)` – springy scale on press (used by `AppButton`, `AppChip`, tappable `AppCard`); no motion with Reduce Motion. |
+| `ProviderAvatar` | `ProviderAvatar(name: provider?.name, mark: 'BWG', size: 42, starred: favorite)`; neutral tile with initials (no hashed colour), grey `?` for null. `logo: FileImage(file)` shows a picture on a white tile with a hairline border (both themes; decoded at `size × devicePixelRatio`, initials if it cannot be decoded); the semantics label is the name. In screens use `ProviderLogo(ledger:, provider:)` / `ProviderLogo(ledger:, directoryId:, name:)` (lib/providers/directory_widgets.dart), which finds the cached directory logo, so a provider looks the same everywhere. |
 | `AppSearchField` | `AppSearchField(controller: q, placeholder: l10n.search, onChanged: …)`. |
 | `AppSegmented<T>` | `AppSegmented<String>(options: {'a': 'GiB', 'b': 'TiB'}, value: v, onChanged: set, compact: true)` (compact inside form rows). |
 | `AppStepper` | `AppStepper(value: vcpu, min: 1, max: 128, onChanged: set)`. |
@@ -149,3 +151,6 @@ Use `AppGlass(kind: bar | floating | control, …)` only for chrome over content
 sheet top) – never for rows, cards or content. `context.glassStyle.isLiquid` for the few look differences
 (floating tab bar, glass nav buttons).
 
+## Haptics
+
+`selectionClick` on segment / picker / tab / chip selection changes, `lightImpact` on swipe-action trigger and favourite toggle, `mediumImpact` when a `showAppModal` closes with a result (saved), `heavyImpact` right before a dangerous `showAppConfirm`. Never on plain taps.
