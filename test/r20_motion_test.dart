@@ -233,6 +233,10 @@ void main() {
           x = (x + 14).clamp(start.dx, end.dx);
           await gesture.moveTo(Offset(x, start.dy));
           await tester.pump(const Duration(milliseconds: 16));
+          if (x > start.dx + 40) {
+            // While held the lens follows the finger closely (no 0.4 s lag).
+            expect((lens(tester).center.dx - x).abs(), lessThan(40));
+          }
         }
         expect(barOf(tester).isScrubbing, isTrue);
         expect(haptics, [_selection, _selection, _selection]);
