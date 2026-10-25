@@ -1,5 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../app_palette.dart';
@@ -56,32 +58,92 @@ class AppTabBar extends StatefulWidget {
   State<AppTabBar> createState() => AppTabBarState();
 }
 
-class AppTabBarState extends State<AppTabBar> with TickerProviderStateMixin {
-  // Leading edges move on the fast spring, trailing ones on the slow spring.
-  static final _fast = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 300,
-    ratio: .72,
-  );
-  static final _slow = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 170,
-    ratio: .86,
-  );
-  static final _liftSpring = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 420,
-    ratio: .6,
-  );
+/// Damped spring integrated by hand (a unit-mass oscillator), so the target
+/// can change on every frame – during a scrub – without restarting anything
+/// and with velocity kept.
+class _Spring {
+  _Spring(this.x) : target = x;
+
+  double x;
+  double v = 0;
+  double target;
+  double _k = 200;
+  double _c = 2 * math.sqrt(200);
+
+  void configure(double stiffness, double ratio) {
+    _k = stiffness;
+    _c = 2 * ratio * math.sqrt(stiffness);
+  }
+
+  bool get settled => (x - target).abs() < 1e-3 && v.abs() < 2e-2;
+
+  void snap() {
+    x = target;
+    v = 0;
+  }
+
+  void step(double dt) {
+    // Semi-implicit Euler in small steps: stable for these stiffnesses.
+    var left = dt;
+    while (left > 0) {
+      final h = math.min(left, 1 / 240);
+      v += (-_k * (x - target) - _c * v) * h;
+      x += v * h;
+      left -= h;
+    }
+  }
+}
+
+/// Lens geometry: edges in tab-index units plus the "lift" of a held lens.
+/// Notifies once per animation frame; only the bar's painter and its cells
+/// listen, nothing above it is rebuilt.
+class _LensModel extends ChangeNotifier {
+  _LensModel(double at)
+    : start = _Spring(at),
+      end = _Spring(at),
+      lift = _Spring(0);
+
+  final _Spring start, end, lift;
+
+  double get centre => (start.x + end.x) / 2;
+  bool get settled => start.settled && end.settled && lift.settled;
+
+  void step(double dt) {
+    start.step(dt);
+    end.step(dt);
+    lift.step(dt);
+    if (settled) {
+      start.snap();
+      end.snap();
+      lift.snap();
+    }
+    notifyListeners();
+  }
+
+  void jump() {
+    start.snap();
+    end.snap();
+    lift.snap();
+    notifyListeners();
+  }
+}
+
+class AppTabBarState extends State<AppTabBar>
+    with SingleTickerProviderStateMixin {
+  // Leading edges move on the fast spring, trailing ones on the slow spring:
+  // the lens stretches along the direction of travel, then settles.
+  static const _fastStiffness = 300.0, _fastRatio = .72;
+  static const _slowStiffness = 170.0, _slowRatio = .86;
+  // While the finger holds the lens it follows almost directly.
+  static const _trackLead = 3200.0, _trackTrail = 1500.0, _trackRatio = .8;
+  static const _liftStiffness = 420.0, _liftRatio = .6;
 
   /// Finger travel before a press turns into a scrub.
   static const _scrubSlop = 6.0;
 
-  // Edges of the lens in tab-index units (left edge of the lens = `_start`,
-  // left edge of its last tab = `_end`), unbounded so springs may overshoot.
-  late final AnimationController _start;
-  late final AnimationController _end;
-  late final AnimationController _lift;
+  late final _LensModel _lens;
+  late final Ticker _ticker;
+  Duration _last = Duration.zero;
 
   final _stripKey = GlobalKey();
   Size get _stripSize =>
@@ -96,10 +158,8 @@ class AppTabBarState extends State<AppTabBar> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    final at = widget.selected.toDouble();
-    _start = AnimationController.unbounded(vsync: this, value: at);
-    _end = AnimationController.unbounded(vsync: this, value: at);
-    _lift = AnimationController.unbounded(vsync: this, value: 0);
+    _lens = _LensModel(widget.selected.toDouble());
+    _ticker = createTicker(_onTick);
   }
 
   @override
@@ -112,9 +172,8 @@ class AppTabBarState extends State<AppTabBar> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    _start.dispose();
-    _end.dispose();
-    _lift.dispose();
+    _ticker.dispose();
+    _lens.dispose();
     super.dispose();
   }
 
@@ -127,58 +186,78 @@ class AppTabBarState extends State<AppTabBar> with TickerProviderStateMixin {
   Rect get lensRect => _lensRect(
     _stripSize,
     widget.items.length,
-    _start.value,
-    _end.value,
-    _lift.value,
+    _lens.start.x,
+    _lens.end.x,
+    _lens.lift.x,
     Directionality.of(context) == TextDirection.rtl,
   );
 
   /// Whether the lens is raised (finger down).
   @visibleForTesting
-  bool get isLifted => _lift.value > .5;
+  bool get isLifted => _lens.lift.x > .5;
 
   /// Whether a scrub gesture is in progress.
   @visibleForTesting
   bool get isScrubbing => _dragging;
 
+  /// Whether the lens animation is running.
+  @visibleForTesting
+  bool get isAnimating => _ticker.isActive;
+
   // --- motion --------------------------------------------------------------
 
-  void _springTo(double target) {
-    if (_reduceMotion) {
-      _start
-        ..stop()
-        ..value = target;
-      _end
-        ..stop()
-        ..value = target;
-      return;
-    }
-    final centre = (_start.value + _end.value) / 2;
-    final forward = target >= centre;
-    _spring(_end, target, forward ? _fast : _slow);
-    _spring(_start, target, forward ? _slow : _fast);
+  void _onTick(Duration elapsed) {
+    final dt = math.min((elapsed - _last).inMicroseconds / 1e6, .25);
+    _last = elapsed;
+    _lens.step(dt);
+    if (_lens.settled) _ticker.stop();
   }
 
-  void _spring(AnimationController c, double to, SpringDescription spec) {
-    if ((c.value - to).abs() < 1e-4 && c.velocity.abs() < 1e-3) {
-      c
-        ..stop()
-        ..value = to;
-      return;
+  void _run() {
+    if (_ticker.isActive) return;
+    _last = Duration.zero;
+    _ticker.start();
+  }
+
+  void _springTo(double target, {bool tracking = false}) {
+    final centre = _lens.centre;
+    final forward = target >= centre;
+    _lens.end
+      ..target = target
+      ..configure(
+        tracking
+            ? (forward ? _trackLead : _trackTrail)
+            : (forward ? _fastStiffness : _slowStiffness),
+        tracking ? _trackRatio : (forward ? _fastRatio : _slowRatio),
+      );
+    _lens.start
+      ..target = target
+      ..configure(
+        tracking
+            ? (forward ? _trackTrail : _trackLead)
+            : (forward ? _slowStiffness : _fastStiffness),
+        tracking ? _trackRatio : (forward ? _slowRatio : _fastRatio),
+      );
+    if (_reduceMotion) {
+      _ticker.stop();
+      _lens.jump();
+    } else {
+      _run();
     }
-    c.animateWith(SpringSimulation(spec, c.value, to, c.velocity));
   }
 
   void _setLift(double to) {
+    _lens.lift
+      ..target = to
+      ..configure(_liftStiffness, _liftRatio);
     if (_reduceMotion) {
-      _lift
-        ..stop()
-        ..value = 0;
-      return;
+      _lens.lift
+        ..target = 0
+        ..snap();
+      _lens.jump();
+    } else {
+      _run();
     }
-    _lift.animateWith(
-      SpringSimulation(_liftSpring, _lift.value, to, _lift.velocity),
-    );
   }
 
   // --- gestures ------------------------------------------------------------
@@ -230,8 +309,8 @@ class AppTabBarState extends State<AppTabBar> with TickerProviderStateMixin {
       HapticFeedback.selectionClick();
     }
     final target = _centreAt(dx);
-    final current = (_start.value + _end.value) / 2;
-    if ((target - current).abs() > .002) _springTo(target);
+    final current = _lens.centre;
+    if ((target - current).abs() > .002) _springTo(target, tracking: true);
   }
 
   void _onUp(PointerUpEvent e) {
@@ -297,16 +376,13 @@ class AppTabBarState extends State<AppTabBar> with TickerProviderStateMixin {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final idle = p.isDark ? p.text3 : const Color(0xFF8E939E);
     final items = widget.items;
-    final lens = Listenable.merge([_start, _end]);
+    final lens = _lens;
 
     Widget cell(int i) => AnimatedBuilder(
       animation: lens,
       builder: (context, _) {
         // 1 under the centre of the lens, 0 one tab away.
-        final w = (1 - ((_start.value + _end.value) / 2 - i).abs()).clamp(
-          0.0,
-          1.0,
-        );
+        final w = (1 - (_lens.centre - i).abs()).clamp(0.0, 1.0);
         final color = Color.lerp(idle, p.primary, w)!;
         return Padding(
           padding: EdgeInsets.symmetric(
@@ -354,9 +430,7 @@ class AppTabBarState extends State<AppTabBar> with TickerProviderStateMixin {
               child: CustomPaint(
                 key: const ValueKey('tab-lens'),
                 painter: _LensPainter(
-                  start: _start,
-                  end: _end,
-                  lift: _lift,
+                  model: _lens,
                   count: items.length,
                   rtl: rtl,
                   palette: p,
@@ -420,16 +494,14 @@ class AppTabBarState extends State<AppTabBar> with TickerProviderStateMixin {
 /// Paints the lens; repaints on every animation tick without rebuilding.
 class _LensPainter extends CustomPainter {
   _LensPainter({
-    required this.start,
-    required this.end,
-    required this.lift,
+    required this.model,
     required this.count,
     required this.rtl,
     required this.palette,
     required this.liquid,
-  }) : super(repaint: Listenable.merge([start, end, lift]));
+  }) : super(repaint: model);
 
-  final Animation<double> start, end, lift;
+  final _LensModel model;
   final int count;
   final bool rtl;
   final AppPalette palette;
@@ -437,13 +509,13 @@ class _LensPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final lifted = lift.value.clamp(0.0, 1.0);
+    final lifted = model.lift.x.clamp(0.0, 1.0);
     final rect = AppTabBarState._lensRect(
       size,
       count,
-      start.value,
-      end.value,
-      lift.value,
+      model.start.x,
+      model.end.x,
+      model.lift.x,
       rtl,
     );
     if (rect.isEmpty) return;
