@@ -158,26 +158,43 @@ class _ProxyListPageState extends State<ProxyListPage> {
             ? securityLoadingChildren
             : [
                 SecurityNotice(controller: security),
-                AppSection(
-                  header: l10n.r13ProxyCount(security.proxies.length),
-                  footer: l10n.r13ProxyListFooter,
-                  children: [
-                    if (security.proxies.isEmpty)
-                      securityEmptyRow(context, l10n.r13ProxyEmpty),
-                    for (final proxy in security.proxies)
-                      AppRow(
-                        key: ValueKey('proxy-${proxy.id}'),
-                        icon: proxyIcon,
-                        title: proxy.name,
-                        subtitle: proxySummary(proxy),
-                        trailing: StatusPill(
-                          l10n.securityLinkedServerCount(linked[proxy.id] ?? 0),
-                        ),
-                        chevron: true,
-                        onTap: () => _open(proxy),
+                if (security.proxies.isEmpty)
+                  AppEmptyState(
+                    key: const ValueKey('proxy-empty'),
+                    icon: proxyIcon,
+                    title: l10n.r13ProxyEmpty,
+                    message: l10n.r13ProxyListFooter,
+                    actions: [
+                      AppButton(
+                        label: l10n.r13ProxyAdd,
+                        icon: Icons.add_rounded,
+                        onPressed: security.busy || security.needsReload
+                            ? null
+                            : _open,
                       ),
-                  ],
-                ),
+                    ],
+                  )
+                else
+                  AppSection(
+                    header: l10n.r13ProxyCount(security.proxies.length),
+                    footer: l10n.r13ProxyListFooter,
+                    children: [
+                      for (final proxy in security.proxies)
+                        AppRow(
+                          key: ValueKey('proxy-${proxy.id}'),
+                          icon: proxyIcon,
+                          title: proxy.name,
+                          subtitle: proxySummary(proxy),
+                          trailing: StatusPill(
+                            l10n.securityLinkedServerCount(
+                              linked[proxy.id] ?? 0,
+                            ),
+                          ),
+                          chevron: true,
+                          onTap: () => _open(proxy),
+                        ),
+                    ],
+                  ),
               ],
       );
     },

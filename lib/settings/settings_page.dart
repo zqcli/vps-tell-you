@@ -370,20 +370,6 @@ Widget _refreshNotice(LedgerController controller) => Padding(
 );
 
 /// Free-form text row inside a grouped section.
-class _TextRow extends StatelessWidget {
-  const _TextRow(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: TextStyle(color: context.palette.text2),
-    ),
-  );
-}
-
 class GroupsPage extends StatelessWidget {
   const GroupsPage({super.key, required this.controller});
   final LedgerController controller;
@@ -497,28 +483,46 @@ class GroupsPage extends StatelessWidget {
         ],
         children: [
           if (controller.refreshFailed) _refreshNotice(controller),
-          AppSection(
-            footer: l10n.groupsHelp,
-            children: [
-              if (controller.groups.isEmpty) _TextRow(l10n.noGroupsHelp),
-              for (final g in controller.groups)
-                AppRow(
-                  icon: Icons.folder_outlined,
-                  title: g.name,
-                  subtitle: l10n.unarchivedServerCount(count(g.id).toString()),
-                  enabled: controller.canMutate,
-                  onTap: () => openMenu(context, g),
-                  trailing: IconButton(
-                    tooltip: l10n.actionsForGroup(g.name),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: controller.canMutate
-                        ? () => openMenu(context, g)
-                        : null,
-                    icon: Icon(Icons.more_horiz, color: context.palette.text3),
-                  ),
+          if (controller.groups.isEmpty)
+            AppEmptyState(
+              compact: true,
+              icon: Icons.folder_outlined,
+              message: l10n.noGroupsHelp,
+              actions: [
+                AppButton(
+                  label: l10n.addGroup,
+                  icon: Icons.add_rounded,
+                  onPressed: controller.canMutate ? () => edit(context) : null,
                 ),
-            ],
-          ),
+              ],
+            )
+          else
+            AppSection(
+              footer: l10n.groupsHelp,
+              children: [
+                for (final g in controller.groups)
+                  AppRow(
+                    icon: Icons.folder_outlined,
+                    title: g.name,
+                    subtitle: l10n.unarchivedServerCount(
+                      count(g.id).toString(),
+                    ),
+                    enabled: controller.canMutate,
+                    onTap: () => openMenu(context, g),
+                    trailing: IconButton(
+                      tooltip: l10n.actionsForGroup(g.name),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: controller.canMutate
+                          ? () => openMenu(context, g)
+                          : null,
+                      icon: Icon(
+                        Icons.more_horiz,
+                        color: context.palette.text3,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           AppSection(
             children: [
               AppRow(
@@ -560,25 +564,31 @@ class ArchivePage extends StatelessWidget {
         largeTitle: false,
         children: [
           if (controller.refreshFailed) _refreshNotice(controller),
-          AppSection(
-            footer: l10n.archiveHelp,
-            children: [
-              if (controller.archived.isEmpty) _TextRow(l10n.noArchivedRecords),
-              for (final s in controller.archived)
-                AppRow(
-                  icon: Icons.inventory_2_outlined,
-                  title: s.name,
-                  subtitle:
-                      '${serverProviderLabel(context, controller, s)} · ${controller.groupName(s.groupId)}',
-                  trailing: AppLinkButton(
-                    label: l10n.restoreRecord,
-                    onPressed: controller.canMutate
-                        ? () => restore(context, s)
-                        : null,
+          if (controller.archived.isEmpty)
+            AppEmptyState(
+              icon: Icons.inventory_2_outlined,
+              title: l10n.noArchivedRecords,
+              message: l10n.archiveHelp,
+            )
+          else
+            AppSection(
+              footer: l10n.archiveHelp,
+              children: [
+                for (final s in controller.archived)
+                  AppRow(
+                    icon: Icons.inventory_2_outlined,
+                    title: s.name,
+                    subtitle:
+                        '${serverProviderLabel(context, controller, s)} · ${controller.groupName(s.groupId)}',
+                    trailing: AppLinkButton(
+                      label: l10n.restoreRecord,
+                      onPressed: controller.canMutate
+                          ? () => restore(context, s)
+                          : null,
+                    ),
                   ),
-                ),
-            ],
-          ),
+              ],
+            ),
         ],
       );
     },

@@ -321,7 +321,7 @@ class _AllLicensesPageState extends State<AllLicensesPage> {
           onChanged: (_) => setState(() {}),
         ),
         if (failed)
-          AppListMessage(l10n.r11OssLoadFailed)
+          AppListMessage(l10n.r11OssLoadFailed, kind: AppEmptyKind.failed)
         else if (all == null)
           const SliverToBoxAdapter(child: AboutLoading())
         else if (shown.isEmpty)

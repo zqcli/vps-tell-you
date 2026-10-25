@@ -307,7 +307,7 @@ class _SnippetListPageState extends State<SnippetListPage> {
     if (failed) {
       return [
         AppEmptyState(
-          icon: Icons.error_outline_rounded,
+          kind: AppEmptyKind.failed,
           title: l10n.snippetReadFailed,
           actions: [
             AppButton(

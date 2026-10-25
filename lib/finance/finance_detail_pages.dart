@@ -72,7 +72,14 @@ class FinanceDetailPage extends StatelessWidget {
           ),
           AppSection(
             children: [
-              if (records.isEmpty) AppRow(title: l10n.financeNoServersInRange),
+              if (records.isEmpty)
+                AppRow.custom(
+                  child: AppEmptyState(
+                    compact: true,
+                    icon: Icons.dns_outlined,
+                    message: l10n.financeNoServersInRange,
+                  ),
+                ),
               for (final s in records) _detailRow(context, c, scope, s),
             ],
           ),
@@ -239,7 +246,14 @@ class RenewalsPage extends StatelessWidget {
           ),
           AppSection(
             children: [
-              if (events.isEmpty) AppRow(title: l10n.financeNoKnownRenewals),
+              if (events.isEmpty)
+                AppRow.custom(
+                  child: AppEmptyState(
+                    compact: true,
+                    icon: Icons.event_available_outlined,
+                    message: l10n.financeNoKnownRenewals,
+                  ),
+                ),
               for (final e in events)
                 _financeRow(
                   context,

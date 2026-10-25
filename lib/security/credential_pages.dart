@@ -108,6 +108,7 @@ class _CredentialDetailPageState extends State<CredentialDetailPage>
           children: c == null
               ? [
                   AppEmptyState(
+                    kind: AppEmptyKind.failed,
                     icon: Icons.key_off_outlined,
                     title: l10n.securityCredentialDeleted,
                   ),

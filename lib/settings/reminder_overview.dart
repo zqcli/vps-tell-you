@@ -450,14 +450,10 @@ class _ReminderListPageState extends State<ReminderListPage> {
           ),
           if (items.isEmpty)
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(40),
-                child: Center(
-                  child: Text(
-                    l10n.r2TabsEmpty,
-                    style: TextStyle(color: context.palette.text2),
-                  ),
-                ),
+              child: AppEmptyState(
+                compact: true,
+                icon: Icons.notifications_none_rounded,
+                message: l10n.r2TabsEmpty,
               ),
             )
           else
@@ -560,13 +556,10 @@ class _ReminderOverviewBlockState extends State<ReminderOverviewBlock> {
           AppSection(
             topSpacing: 10,
             children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  l10n.r2TabsNoUpcoming,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: context.palette.text2),
-                ),
+              AppEmptyState(
+                compact: true,
+                icon: Icons.notifications_none_rounded,
+                message: l10n.r2TabsNoUpcoming,
               ),
             ],
           ),

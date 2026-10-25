@@ -279,6 +279,7 @@ class _SftpConnectPageState extends State<SftpConnectPage> {
             )
           else ...[
             AppEmptyState(
+              kind: AppEmptyKind.failed,
               icon: Icons.cloud_off_rounded,
               title: l10n.r3SftpConnectFailed,
               message: error.messageFor(l10n),

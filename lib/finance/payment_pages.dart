@@ -576,7 +576,14 @@ class _PaymentListPageState extends State<PaymentListPage> {
           AppSection(
             header: l10n.financePaymentDetails,
             children: [
-              if (rows.isEmpty) AppRow(title: l10n.financeNoPaymentsInRange),
+              if (rows.isEmpty)
+                AppRow.custom(
+                  child: AppEmptyState(
+                    compact: true,
+                    icon: Icons.receipt_long_outlined,
+                    message: l10n.financeNoPaymentsInRange,
+                  ),
+                ),
               for (final pay in rows)
                 AppRow.custom(
                   key: ValueKey('payment-${pay.id}'),

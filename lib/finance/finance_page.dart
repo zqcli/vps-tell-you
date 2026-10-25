@@ -284,7 +284,14 @@ class _FinancePageState extends State<FinancePage> {
       header: l10n.financeUpcomingRenewals,
       footer: l10n.financeRenewalEventNote(events.length),
       children: [
-        if (events.isEmpty) AppRow(title: l10n.financeNoKnownRenewals),
+        if (events.isEmpty)
+          AppRow.custom(
+            child: AppEmptyState(
+              compact: true,
+              icon: Icons.event_available_outlined,
+              message: l10n.financeNoKnownRenewals,
+            ),
+          ),
         for (final e in events)
           FinanceRenewalRow(
             event: e,
@@ -325,12 +332,10 @@ class _FinancePageState extends State<FinancePage> {
           ),
         ),
         if (entries.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-            child: Text(
-              l10n.financeDistributionEmpty,
-              style: TextStyle(fontSize: 14, color: p.text2),
-            ),
+          AppEmptyState(
+            compact: true,
+            icon: Icons.pie_chart_outline_rounded,
+            message: l10n.financeDistributionEmpty,
           )
         else ...[
           Padding(

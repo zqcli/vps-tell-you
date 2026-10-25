@@ -123,6 +123,7 @@ class _SecurityPageState extends State<SecurityPage> {
                       securityEmptyRow(
                         context,
                         l10n.securityNoMatchingCredentials,
+                        kind: AppEmptyKind.noResults,
                       ),
                     for (final c in visible)
                       AppRow(

@@ -135,16 +135,13 @@ const securityLoadingChildren = <Widget>[
   ),
 ];
 
-/// Centred placeholder line inside an otherwise empty list section.
-Widget securityEmptyRow(BuildContext context, String text) => AppRow.custom(
-  child: Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: context.footnoteStyle.copyWith(fontSize: 14),
-    ),
-  ),
+/// Compact empty state inside an otherwise empty list section.
+Widget securityEmptyRow(
+  BuildContext context,
+  String text, {
+  AppEmptyKind kind = AppEmptyKind.nothing,
+}) => AppRow.custom(
+  child: AppEmptyState(kind: kind, compact: true, message: text),
 );
 
 /// A server that uses a credential or proxy: its name and `user @ host:port`.

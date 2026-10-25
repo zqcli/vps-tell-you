@@ -144,6 +144,7 @@ Future<void> showSftpTransfers(
       final items = queue.items;
       if (items.isEmpty) {
         return AppEmptyState(
+          compact: true,
           icon: Icons.swap_vert_rounded,
           title: l10n.r3SftpTransfers,
         );

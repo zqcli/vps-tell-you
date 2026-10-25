@@ -90,7 +90,13 @@ class _CalculatorPageState extends State<CalculatorPage>
               footer: context.l10n.financeReferenceNote,
               children: [
                 if (prepaid.isEmpty)
-                  AppRow(title: context.l10n.financeNoPrepaid),
+                  AppRow.custom(
+                    child: AppEmptyState(
+                      compact: true,
+                      icon: Icons.dns_outlined,
+                      message: context.l10n.financeNoPrepaid,
+                    ),
+                  ),
                 for (final s in prepaid)
                   AppRow(
                     key: ValueKey('calc-reference-${s.id}'),

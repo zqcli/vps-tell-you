@@ -358,35 +358,22 @@ class _ServerListState extends State<ServerList> {
         child: AppHeaderRow(title: sectionTitle, action: sortButton),
       ),
       if (visible.isEmpty)
-        AppCard(
-          padding: const EdgeInsets.fromLTRB(16, 26, 16, 20),
-          child: Column(
-            children: [
-              Icon(Icons.search_off_rounded, size: 32, color: p.text3),
-              const SizedBox(height: 10),
-              Text(
-                all.isEmpty ? l10n.serverNoUnarchived : l10n.serverNoMatches,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16, color: p.text),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                l10n.serverNoMatchesHelp,
-                textAlign: TextAlign.center,
-                style: context.footnoteStyle,
-              ),
-              const SizedBox(height: 14),
-              AppButton(
-                label: l10n.serverClearFilters,
-                kind: AppButtonKind.tonal,
-                compact: true,
-                onPressed: () {
-                  search.clear();
-                  c.resetFilters();
-                },
-              ),
-            ],
-          ),
+        AppEmptyState(
+          compact: true,
+          kind: all.isEmpty ? AppEmptyKind.nothing : AppEmptyKind.noResults,
+          title: all.isEmpty ? l10n.serverNoUnarchived : l10n.serverNoMatches,
+          message: l10n.serverNoMatchesHelp,
+          actions: [
+            AppButton(
+              label: l10n.serverClearFilters,
+              kind: AppButtonKind.tonal,
+              compact: true,
+              onPressed: () {
+                search.clear();
+                c.resetFilters();
+              },
+            ),
+          ],
         ),
     ];
     return [

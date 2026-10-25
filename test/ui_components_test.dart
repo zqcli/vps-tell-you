@@ -277,13 +277,7 @@ class _GalleryState extends State<Gallery> {
           ),
           AppButton(
             label: 'Import from panel account',
-            kind: AppButtonKind.tonal,
-            onPressed: () {},
-          ),
-          AppButton(
-            label: 'Delete everything',
             kind: AppButtonKind.plain,
-            destructive: true,
             onPressed: () {},
           ),
         ],

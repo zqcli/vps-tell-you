@@ -50,16 +50,21 @@ class HostTrustPage extends StatelessWidget {
           ),
           SecurityNotice(controller: security),
           if (security.hostTrusts.isEmpty)
-            AppSection(
-              children: [
-                AppRow.custom(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      l10n.securityNoTrustedHosts,
-                      style: context.footnoteStyle.copyWith(fontSize: 14),
-                    ),
-                  ),
+            AppEmptyState(
+              icon: Icons.verified_user_outlined,
+              message: l10n.securityNoTrustedHosts,
+              actions: [
+                AppButton(
+                  label: l10n.securityVerifyHostKey,
+                  icon: Icons.add_rounded,
+                  onPressed: security.busy || security.needsReload
+                      ? null
+                      : () => Navigator.push<void>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => HostTrustForm(ledger: ledger),
+                          ),
+                        ),
                 ),
               ],
             ),
