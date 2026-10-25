@@ -208,6 +208,26 @@ class AppGlass extends StatelessWidget {
   );
   static final _frostedFilter = ImageFilter.blur(sigmaX: 20, sigmaY: 20);
 
+  /// Backdrop filter of [style] faded in by [amount] (0 = none, 1 = the
+  /// full glass blur). Used by effects that ramp with scroll offset
+  /// ([AppScrollEdge]); a fresh filter per call, so call it sparingly.
+  static ImageFilter backdropFilterFor(AppGlassStyle style, double amount) {
+    final a = amount.clamp(0.0, 1.0);
+    if (!style.isLiquid) {
+      return ImageFilter.blur(sigmaX: 20 * a, sigmaY: 20 * a);
+    }
+    final s = 1 + (_sat - 1) * a;
+    return ImageFilter.compose(
+      outer: ColorFilter.matrix(<double>[
+        .2126 + .7874 * s, .7152 - .7152 * s, .0722 - .0722 * s, 0, 0, //
+        .2126 - .2126 * s, .7152 + .2848 * s, .0722 - .0722 * s, 0, 0, //
+        .2126 - .2126 * s, .7152 - .7152 * s, .0722 + .9278 * s, 0, 0, //
+        0, 0, 0, 1, 0,
+      ]),
+      inner: ImageFilter.blur(sigmaX: 18 * a, sigmaY: 18 * a),
+    );
+  }
+
   // Luminance-preserving saturation (Rec. 709 weights), factor 1.2: glass
   // picks up some colour of what is behind it without shifting greys.
   static const _sat = 1.2;
