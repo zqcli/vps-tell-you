@@ -131,7 +131,7 @@
 
 ## 安装
 
-目前**没有预编译安装包**；最新发布版本是 0.5.0（仅源码），`dev` 分支包含即将发布的 0.6.1（见 [更新记录](CHANGELOG.md)）。需要从源码构建，使用 Flutter 3.47.6（stable）。
+目前**没有预编译安装包**；最新发布版本是 0.5.0（仅源码），`dev` 分支包含即将发布的 0.7.0（见 [更新记录](CHANGELOG.md)）。需要从源码构建，使用 Flutter 3.47.6（stable）。
 
 ```sh
 git clone https://github.com/zqcli/vps-tell-you.git

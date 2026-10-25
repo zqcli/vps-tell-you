@@ -12,6 +12,24 @@ How to add entries (the app shows this file under Settings / About / What’s Ne
 This comment is not shown.
 -->
 
+## 0.7.0 — 2026-10-25
+
+### Changed
+
+- **Calmer colours**: one accent colour (blue, for things you can tap and what is selected) plus a few status colours — amber = due within 30 days, red = overdue / error / delete, green = real success / online. Cards, avatars, icon tiles and expiry labels are neutral grey, and the cost-distribution chart uses shades of one colour instead of a rainbow
+- **Monthly-cost and calculator result cards**: neutral background with a large amount instead of a blue gradient; the shared PNG follows
+- **iOS 26 / 27 style navigation bar**: secondary buttons are monochrome and share one glass capsule, only the single primary action (“+”, “Save”) keeps the accent colour; the back button is a round chevron; the large title collapses continuously into the small one while scrolling, and the top edge blurs in softly as content slides under the bar (no more sudden switch)
+- **Tab bar**: the selected tab sits on a sliding glass “lens” that springs to the new tab and stretches along the way; press and drag across the bar to scrub, with a light tap on every tab you pass and selection on release; tapping the current tab again scrolls to the top; pages switch with a very short fade instead of sliding
+- **Smoother push / pop**: buttons fade in on the page that arrives and out on the page being covered, following your finger on edge-swipe back; the page behind a sheet no longer flickers
+- **Haptics and press feedback**: selection taps for segments / pickers / tabs, a light tap for swipe actions and favourites, a medium tap when a save succeeds, a heavy tap before destructive confirmations; buttons and cards spring slightly when pressed. All motion is switched off with Reduce Motion
+- Empty states share one look: icon, one sentence and one action — also for “no results” and “failed to load”
+- Secondary text has higher contrast (≥ 4.5:1 in light and dark); date numerals are neutral, only “N days left” is coloured by status
+
+### Fixed
+
+- The page underneath no longer briefly grows a back button while a detail page slides in
+- Long titles in sheet toolbars (for example “Currencies & Reference Rates”) are no longer cut off too early
+
 ## 0.6.1 — 2026-10-23
 
 ### Changed
