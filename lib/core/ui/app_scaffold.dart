@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart'
     show
         CupertinoButton,
         CupertinoPageScaffoldBackgroundColor,
+        CupertinoSheetRoute,
         CupertinoSliverRefreshControl,
         showCupertinoSheet;
 import 'package:flutter/material.dart';
@@ -26,6 +27,7 @@ import 'app_scroll_edge.dart';
 abstract final class AppRouteTitles {
   static final _titles = Expando<String>('AppRouteTitles.title');
   static final _previous = Expando<Route<dynamic>>('AppRouteTitles.previous');
+  static final _next = Expando<Route<dynamic>>('AppRouteTitles.next');
 
   /// Creates an observer recording the route stack. Use one per `Navigator`
   /// (`MaterialApp.navigatorObservers`).
@@ -36,6 +38,16 @@ abstract final class AppRouteTitles {
     final previous = _previous[route];
     return previous == null ? null : _titles[previous];
   }
+
+  /// The route most recently pushed on top of [route] (it stays set while
+  /// that route is being popped, so a reversing transition keeps its kind).
+  /// `null` without the observer.
+  static Route<dynamic>? nextOf(Route<dynamic> route) => _next[route];
+
+  /// Whether [route] is covered by a sheet (`showAppModal` /
+  /// `showCupertinoSheet`) rather than by a full-screen page.
+  static bool coveredBySheet(Route<dynamic> route) =>
+      _next[route] is CupertinoSheetRoute;
 
   /// Registers [title] as the title of the route that owns [context].
   static void register(BuildContext context, String title) {
@@ -48,12 +60,15 @@ class _TitleObserver extends NavigatorObserver {
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     AppRouteTitles._previous[route] = previousRoute;
+    if (previousRoute != null) AppRouteTitles._next[previousRoute] = route;
   }
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
     if (newRoute != null && oldRoute != null) {
-      AppRouteTitles._previous[newRoute] = AppRouteTitles._previous[oldRoute];
+      final below = AppRouteTitles._previous[oldRoute];
+      AppRouteTitles._previous[newRoute] = below;
+      if (below != null) AppRouteTitles._next[below] = newRoute;
     }
   }
 }
@@ -137,7 +152,7 @@ class AppNavButton extends StatelessWidget {
             child: Center(child: Icon(icon, size: 22, color: fg)),
           )
         : Padding(
-            padding: EdgeInsets.symmetric(horizontal: primary ? 14 : 12),
+            padding: EdgeInsets.symmetric(horizontal: primary ? 12 : 9),
             child: SizedBox(
               height: _height,
               child: Center(
@@ -159,7 +174,7 @@ class AppNavButton extends StatelessWidget {
           );
     final button = CupertinoButton(
       padding: EdgeInsets.zero,
-      minimumSize: const Size(40, _height),
+      minimumSize: const Size(36, _height),
       onPressed: onPressed,
       child: child,
     );
@@ -719,31 +734,23 @@ class _BarDelegate extends SliverPersistentHeaderDelegate {
       padding: EdgeInsets.only(top: _top),
       child: SizedBox(
         height: 44,
-        child: NavigationToolbar(
+        child: _BarToolbar(
           leading: leading,
+          trailing: trailing,
           middle: Opacity(
             opacity: inlineOpacity,
             child: ExcludeSemantics(
               excluding: inlineOpacity < .5,
               child: Semantics(
                 header: true,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: palette.text,
-                  ),
+                // Bars keep a dynamic-type ceiling, like UIKit's.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.3,
+                  child: _BarTitle(title: title, color: palette.text),
                 ),
               ),
             ),
           ),
-          trailing: trailing,
-          centerMiddle: true,
-          middleSpacing: 8,
-          // Toolbar items ignore text scaling of the page (iOS bars do too).
         ),
       ),
     );
@@ -858,3 +865,120 @@ Future<T?> showAppModal<T>(
     ),
   ),
 );
+
+/// Leading / middle / trailing layout of the bar.
+///
+/// Like `NavigationToolbar(centerMiddle: true)` the title is centred on the
+/// bar – but when it would not fit between asymmetric buttons ("Cancel" vs a
+/// primary "Save") it slides toward the roomier side instead of being
+/// ellipsised early, and only truncates when the space between the buttons is
+/// really used up.
+class _BarToolbar extends StatelessWidget {
+  const _BarToolbar({this.leading, this.middle, this.trailing});
+
+  final Widget? leading, middle, trailing;
+
+  @override
+  Widget build(BuildContext context) => CustomMultiChildLayout(
+    delegate: _BarToolbarLayout(Directionality.of(context)),
+    children: [
+      if (leading != null) LayoutId(id: #leading, child: leading!),
+      if (trailing != null) LayoutId(id: #trailing, child: trailing!),
+      if (middle != null) LayoutId(id: #middle, child: middle!),
+    ],
+  );
+}
+
+class _BarToolbarLayout extends MultiChildLayoutDelegate {
+  _BarToolbarLayout(this.direction);
+
+  final TextDirection direction;
+  static const _gap = 6.0;
+
+  @override
+  void performLayout(Size size) {
+    final rtl = direction == TextDirection.rtl;
+    double place(Symbol id, {required bool atStart}) {
+      if (!hasChild(id)) return 0;
+      final child = layoutChild(id, BoxConstraints.loose(size));
+      final onLeft = atStart != rtl;
+      positionChild(
+        id,
+        Offset(
+          onLeft ? 0 : size.width - child.width,
+          (size.height - child.height) / 2,
+        ),
+      );
+      return child.width;
+    }
+
+    final lead = place(#leading, atStart: true);
+    final trail = place(#trailing, atStart: false);
+    if (!hasChild(#middle)) return;
+    // Space between the buttons, in physical left/right terms.
+    final left = (rtl ? trail : lead) + (lead + trail > 0 ? _gap : 0);
+    final right =
+        size.width - (rtl ? lead : trail) - (lead + trail > 0 ? _gap : 0);
+    final available = (right - left).clamp(0.0, size.width);
+    final title = layoutChild(
+      #middle,
+      BoxConstraints(maxWidth: available, maxHeight: size.height),
+    );
+    final centred = (size.width - title.width) / 2;
+    final x = centred
+        .clamp(left, math.max(left, right - title.width))
+        .toDouble();
+    positionChild(#middle, Offset(x, (size.height - title.height) / 2));
+  }
+
+  @override
+  bool shouldRelayout(_BarToolbarLayout old) => old.direction != direction;
+}
+
+/// Inline bar title. It is 17 pt semibold; when it does not fit between the
+/// bar buttons it first shrinks (down to [minSize], like iOS shrink-to-fit
+/// titles) and only then ends in an ellipsis.
+class _BarTitle extends StatelessWidget {
+  const _BarTitle({required this.title, required this.color});
+
+  final String title;
+  final Color color;
+
+  static const size = 17.0;
+  static const minSize = 14.0;
+
+  /// Font size for a title that measures [naturalWidth] at [size] when
+  /// [available] px are free.
+  @visibleForTesting
+  static double fittedSize(double naturalWidth, double available) =>
+      naturalWidth <= available || naturalWidth <= 0
+      ? size
+      : (size * (available - 1) / naturalWidth).clamp(minSize, size);
+
+  @override
+  Widget build(BuildContext context) {
+    final base = DefaultTextStyle.of(context).style.merge(
+      TextStyle(fontSize: size, fontWeight: FontWeight.w600, color: color),
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: title, style: base),
+          textDirection: direction,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        final fitted = fittedSize(painter.width, constraints.maxWidth);
+        painter.dispose();
+        return Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: base.copyWith(fontSize: fitted),
+        );
+      },
+    );
+  }
+}

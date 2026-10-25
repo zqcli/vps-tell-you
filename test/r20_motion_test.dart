@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -713,6 +714,123 @@ void main() {
             .first,
       );
       expect(transform.transform.getMaxScaleOnAxis(), 1);
+    });
+
+    testWidgets('a page covered by a sheet keeps its toolbar items', (
+      tester,
+    ) async {
+      await mount(
+        tester,
+        Builder(
+          builder: (context) => AppScaffold(
+            title: 'Home',
+            actions: [
+              AppNavButton.icon(
+                Icons.add,
+                key: const ValueKey('home-add'),
+                primary: true,
+                onPressed: () {},
+              ),
+            ],
+            children: [
+              AppRow(
+                key: const ValueKey('sheet'),
+                title: 'Sheet',
+                onTap: () => showAppModal<void>(
+                  context,
+                  builder: (_) => const AppScaffold.modal(title: 'Form'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      double addOpacity() => tester
+          .widget<Opacity>(
+            find
+                .descendant(
+                  of: find
+                      .ancestor(
+                        of: find.byKey(const ValueKey('home-add')),
+                        matching: find.byType(AppBarItemsTransition),
+                      )
+                      .first,
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity;
+      await tester.tap(find.byKey(const ValueKey('sheet')));
+      await tester.pump();
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(addOpacity(), 1, reason: 'no fade behind a rising sheet');
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Form'), findsOneWidget);
+    });
+  });
+
+  group('bar title space', () {
+    // The test font (Ahem) is 1 em per glyph: Cancel = 102 px, Save = 68 px.
+    Future<void> modal(WidgetTester tester, String title) =>
+        mount(tester, AppScaffold.modal(title: title, onAction: () {}));
+
+    RenderParagraph paragraph(WidgetTester tester, String title) =>
+        tester.renderObject<RenderParagraph>(find.text(title));
+
+    testWidgets('a title wider than the centred slot slides, not truncates', (
+      tester,
+    ) async {
+      // 8 glyphs ≈ 138 px: more than the centred slot (≈127 px) but within
+      // the space between the two buttons (≈154 px).
+      await modal(tester, 'AAAAAAAA');
+      final box = paragraph(tester, 'AAAAAAAA');
+      expect(box.didExceedMaxLines, isFalse);
+      expect(box.text.style!.fontSize, 17, reason: 'not shrunk');
+      final title = tester.getRect(find.text('AAAAAAAA'));
+      expect(title.width, greaterThan(130));
+      expect(
+        title.left,
+        greaterThanOrEqualTo(tester.getRect(find.text('Cancel')).right),
+      );
+      expect(
+        title.right,
+        lessThanOrEqualTo(tester.getRect(find.text('Save')).left),
+      );
+      expect(
+        title.center.dx,
+        greaterThan(195),
+        reason: 'Cancel is the wider button: slid toward Save',
+      );
+    });
+
+    testWidgets('a longer title shrinks before it is cut', (tester) async {
+      await modal(tester, 'AAAAAAAAA'); // ≈ 155 px at 17 pt
+      final box = paragraph(tester, 'AAAAAAAAA');
+      expect(box.didExceedMaxLines, isFalse);
+      expect(box.text.style!.fontSize, lessThan(17));
+      expect(box.text.style!.fontSize, greaterThanOrEqualTo(14));
+      final title = tester.getRect(find.text('AAAAAAAAA'));
+      expect(
+        title.left,
+        greaterThanOrEqualTo(tester.getRect(find.text('Cancel')).right),
+      );
+      expect(
+        title.right,
+        lessThanOrEqualTo(tester.getRect(find.text('Save')).left),
+      );
+    });
+
+    testWidgets('only a really long title is ellipsised', (tester) async {
+      await modal(tester, 'A' * 30);
+      expect(paragraph(tester, 'A' * 30).didExceedMaxLines, isTrue);
+    });
+
+    testWidgets('a short title stays centred', (tester) async {
+      await modal(tester, 'Add');
+      final centre = tester.getCenter(find.text('Add')).dx;
+      expect(centre, closeTo(195, .5));
     });
   });
 }
