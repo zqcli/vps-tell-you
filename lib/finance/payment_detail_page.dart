@@ -163,11 +163,7 @@ class PaymentDetailPage extends StatelessWidget {
                           dot: true,
                         )
                       else
-                        StatusPill(
-                          l10n.financeRecordedStatus,
-                          tone: AppTone.green,
-                          dot: true,
-                        ),
+                        StatusPill(l10n.financeRecordedStatus),
                       if (p.serverId == null)
                         StatusPill(l10n.uiFinanceAccountPill),
                     ],

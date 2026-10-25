@@ -419,7 +419,6 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
                         catalog != null
                             ? l10n.r8BadgeCatalog
                             : l10n.r8BadgeCustom,
-                        tone: catalog != null ? AppTone.blue : AppTone.neutral,
                       ),
                     ],
                   ),
