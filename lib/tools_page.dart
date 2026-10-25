@@ -165,7 +165,7 @@ class _ToolTile extends StatelessWidget {
           : EdgeInsets.zero,
       child: Material(
         color: p.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         clipBehavior: Clip.antiAlias,
         child: Semantics(
           button: true,

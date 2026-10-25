@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_palette.dart';
 import 'app_list.dart';
+import 'app_metrics.dart';
 import 'app_overlays.dart';
 import 'app_press.dart';
 
@@ -42,7 +43,9 @@ class AppCard extends StatelessWidget {
     final content = Padding(padding: padding, child: child);
     final card = Material(
       color: color ?? p.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
       clipBehavior: Clip.antiAlias,
       child: onTap == null ? content : InkWell(onTap: onTap, child: content),
     );
@@ -136,10 +139,7 @@ class StatusPill extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 22),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(11),
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: AppRadius.pillShape),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -254,7 +254,9 @@ class AppBanner extends StatelessWidget {
       padding: margin,
       child: Material(
         color: bg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.banner),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -345,8 +347,7 @@ class AppEmptyState extends StatelessWidget {
     this.messageAccessory,
     this.actions = const [],
     this.compact = false,
-  }) : assert(title != null || message != null),
-       assert(actions.length <= 2, 'one primary + one plain action at most');
+  }) : assert(title != null || message != null);
 
   /// Overrides the glyph of [kind].
   final IconData? icon;
@@ -367,6 +368,7 @@ class AppEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    assert(actions.length <= 2, 'one primary + one plain action at most');
     final p = context.palette;
     final failed = kind == AppEmptyKind.failed;
     final well = compact ? 56.0 : 80.0;

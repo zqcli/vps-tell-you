@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_palette.dart';
 import 'app_list.dart';
+import 'app_metrics.dart';
 
 /// Rounded-square provider avatar: a neutral tile with initials (or an
 /// explicit [mark]) – no hashed colour, only real logos bring colour – and an
@@ -87,7 +88,7 @@ class ProviderAvatar extends StatelessWidget implements AppLeading {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: color ?? Color.alphaBlend(p.fill, p.surface),
-        borderRadius: BorderRadius.circular(size * .26),
+        borderRadius: BorderRadius.circular(AppRadius.logoTile(size)),
       ),
       child: Center(
         child: Padding(
@@ -113,7 +114,7 @@ class ProviderAvatar extends StatelessWidget implements AppLeading {
 
   Widget _logoTile(BuildContext context, String label) {
     final p = context.palette;
-    final radius = BorderRadius.circular(size * .26);
+    final radius = BorderRadius.circular(AppRadius.logoTile(size));
     final pixels = (size * MediaQuery.devicePixelRatioOf(context)).ceil();
     return DecoratedBox(
       decoration: BoxDecoration(

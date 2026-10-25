@@ -158,7 +158,9 @@ class _HardwareTile extends StatelessWidget {
     final text = empty ? context.l10n.serverNotEntered : value!;
     return Material(
       color: p.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
         child: Column(

@@ -255,7 +255,7 @@ class CalculationHero extends StatelessWidget {
       child: DecoratedBox(
         key: const ValueKey('calculation-hero'),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           color: p.surface,
         ),
         child: Padding(
@@ -268,7 +268,7 @@ class CalculationHero extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: Color.alphaBlend(p.fill, p.surface),
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: AppRadius.pillShape,
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -311,7 +311,9 @@ class CalculationHero extends StatelessWidget {
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: Color.alphaBlend(p.fill2, p.surface),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(
+                    AppRadius.inner(AppRadius.card, 18),
+                  ),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(12),

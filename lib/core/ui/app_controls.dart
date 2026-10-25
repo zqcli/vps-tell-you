@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_palette.dart';
+import 'app_metrics.dart';
 import 'app_glass.dart';
 import 'app_press.dart';
 
@@ -433,7 +434,9 @@ class AppButton extends StatelessWidget {
       ),
     };
     final active = onPressed != null && !busy;
-    final radius = BorderRadius.circular(compact ? 10 : 14);
+    final radius = BorderRadius.circular(
+      compact ? AppRadius.buttonCompact : AppRadius.button,
+    );
     final button = AppPressable(
       enabled: active,
       child: Opacity(

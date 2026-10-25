@@ -363,7 +363,7 @@ class _ReminderListPageState extends State<ReminderListPage> {
         ),
       );
     }
-    final radius = Radius.circular(14);
+    final radius = Radius.circular(AppRadius.card);
     final row = item.entry != null
         ? ReminderEntryRow(
             entry: item.entry!,

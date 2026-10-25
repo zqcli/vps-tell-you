@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_palette.dart';
 import 'app_glass.dart';
 import 'app_list.dart';
+import 'app_metrics.dart';
 import 'app_widgets.dart';
 import 'app_controls.dart';
 
@@ -153,8 +154,8 @@ class AppGroupedRow extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-            top: Radius.circular(first ? 14 : 0),
-            bottom: Radius.circular(last ? 14 : 0),
+            top: Radius.circular(first ? AppRadius.card : 0),
+            bottom: Radius.circular(last ? AppRadius.card : 0),
           ),
         ),
         child: Column(

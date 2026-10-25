@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_palette.dart';
+import 'app_metrics.dart';
 import 'app_form.dart';
 
 /// Implemented by leading widgets ([AppIconSquare], `ProviderAvatar`) so that
@@ -86,7 +87,7 @@ class AppIconSquare extends StatelessWidget implements AppLeading {
       height: size,
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(size * .27),
+        borderRadius: BorderRadius.circular(AppRadius.iconTile(size)),
       ),
       alignment: Alignment.center,
       child: Icon(icon, size: size * .6, color: fg),
@@ -264,7 +265,7 @@ class AppSection extends StatelessWidget {
           Material(
             color: p.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppRadius.card),
             ),
             clipBehavior: Clip.antiAlias,
             child: Column(

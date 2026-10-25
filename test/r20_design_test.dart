@@ -577,4 +577,197 @@ void main() {
       await gesture.up();
     });
   });
+
+  group('empty state', () {
+    Finder well() => find.descendant(
+      of: find.byType(AppEmptyState),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).shape == BoxShape.circle,
+      ),
+    );
+    Color wellColor(WidgetTester tester) =>
+        ((tester.widget<Container>(well()).decoration!) as BoxDecoration)
+            .color!;
+
+    testWidgets('nothing yet: neutral glyph in a neutral round well', (
+      tester,
+    ) async {
+      final p = AppPalette.light;
+      await pump(
+        tester,
+        const Scaffold(
+          body: AppEmptyState(title: 'No servers', message: 'Add one.'),
+        ),
+      );
+      expect(wellColor(tester), p.fill);
+      final icon = tester.widget<Icon>(
+        find.descendant(of: well(), matching: find.byType(Icon)),
+      );
+      expect(icon.icon, AppEmptyKind.nothing.icon);
+      expect(icon.color, p.text2);
+    });
+
+    testWidgets('no results uses the search glyph, failed is red', (
+      tester,
+    ) async {
+      final p = AppPalette.light;
+      await pump(
+        tester,
+        const Scaffold(
+          body: AppEmptyState(kind: AppEmptyKind.noResults, title: 'None'),
+        ),
+      );
+      expect(
+        tester
+            .widget<Icon>(
+              find.descendant(of: well(), matching: find.byType(Icon)),
+            )
+            .icon,
+        Icons.search_off_rounded,
+      );
+      expect(wellColor(tester), p.fill);
+      await pump(
+        tester,
+        const Scaffold(
+          body: AppEmptyState(kind: AppEmptyKind.failed, title: 'Failed'),
+        ),
+      );
+      expect(wellColor(tester), p.redSoft);
+      expect(
+        tester
+            .widget<Icon>(
+              find.descendant(of: well(), matching: find.byType(Icon)),
+            )
+            .color,
+        p.red,
+      );
+    });
+
+    testWidgets('compact is smaller; message-only is allowed; max 2 actions', (
+      tester,
+    ) async {
+      await pump(tester, const Scaffold(body: AppEmptyState(title: 'Big')));
+      final big = tester.getSize(well()).width;
+      await pump(
+        tester,
+        const Scaffold(body: AppEmptyState(compact: true, message: 'Only')),
+      );
+      expect(tester.getSize(well()).width, lessThan(big));
+      expect(find.text('Only'), findsOneWidget);
+      await pump(
+        tester,
+        Scaffold(
+          body: AppEmptyState(
+            title: 'x',
+            actions: [
+              AppButton(label: 'a', onPressed: () {}),
+              AppButton(label: 'b', onPressed: () {}),
+              AppButton(label: 'c', onPressed: () {}),
+            ],
+          ),
+        ),
+      );
+      expect(tester.takeException(), isAssertionError);
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('fits at 320 px, ${scale}x text', (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: appTheme(),
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: AppEmptyState(
+                  kind: AppEmptyKind.failed,
+                  title: 'Could not connect to the server',
+                  message: 'Check the address and the network, then retry.',
+                  actions: [
+                    AppButton(label: 'Retry', onPressed: () {}),
+                    AppButton(
+                      label: 'Settings',
+                      kind: AppButtonKind.plain,
+                      onPressed: () {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('radius tokens', () {
+    test('inner radius is outer minus padding, never below the minimum', () {
+      expect(AppRadius.inner(16, 4), 12);
+      expect(AppRadius.inner(16, 6), 10);
+      expect(AppRadius.inner(16, 18), AppRadius.innerMin);
+      expect(AppRadius.inner(16, 0), 16);
+      expect(AppRadius.inner(24, 8), 16);
+      // Always smaller than (or equal to) the outer shape.
+      for (var pad = 0.0; pad < 30; pad += 2) {
+        expect(
+          AppRadius.inner(AppRadius.card, pad),
+          lessThanOrEqualTo(AppRadius.card),
+        );
+      }
+    });
+
+    testWidgets('cards, sections and pills use the tokens', (tester) async {
+      await pump(
+        tester,
+        const Scaffold(
+          body: Column(
+            children: [
+              AppCard(child: Text('card')),
+              AppSection(children: [AppRow(title: 'row')]),
+              StatusPill('pill', tone: AppTone.amber),
+            ],
+          ),
+        ),
+      );
+      final shapes = tester
+          .widgetList<Material>(find.byType(Material))
+          .map((m) => m.shape)
+          .whereType<RoundedRectangleBorder>()
+          .map((s) => s.borderRadius)
+          .toSet();
+      expect(shapes, contains(BorderRadius.circular(AppRadius.card)));
+      final pill = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byType(StatusPill),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect(
+        (pill.decoration! as BoxDecoration).borderRadius,
+        AppRadius.pillShape,
+      );
+    });
+
+    testWidgets('avatar and icon tiles derive from their size', (tester) async {
+      expect(AppRadius.iconTile(30), closeTo(8.1, .01));
+      expect(AppRadius.logoTile(42), closeTo(10.92, .01));
+    });
+  });
 }

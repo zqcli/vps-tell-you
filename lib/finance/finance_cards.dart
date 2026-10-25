@@ -35,7 +35,7 @@ class FinanceSummaryCard extends StatelessWidget {
       child: DecoratedBox(
         key: const ValueKey('finance-summary'),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           color: p.surface,
         ),
         child: Material(
@@ -155,8 +155,8 @@ class _SummaryTile extends StatelessWidget {
     final p = context.palette;
     return Material(
       color: Color.alphaBlend(p.fill2, p.surface),
-      // Concentric: card radius 14 − card padding ≈ 10–12.
-      borderRadius: BorderRadius.circular(10),
+      // Concentric with the card (18 px padding → the inner minimum).
+      borderRadius: BorderRadius.circular(AppRadius.inner(AppRadius.card, 18)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
