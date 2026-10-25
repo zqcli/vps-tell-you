@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_palette.dart';
 import 'app_list.dart';
 import 'app_overlays.dart';
+import 'app_press.dart';
 
 /// Rounded surface block (radius 14, no border) for free-form content such as
 /// the cost summary on the detail page. For lists of rows use [AppSection].
@@ -39,14 +40,17 @@ class AppCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final content = Padding(padding: padding, child: child);
+    final card = Material(
+      color: color ?? p.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+    );
     return Padding(
       padding: margin,
-      child: Material(
-        color: color ?? p.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        clipBehavior: Clip.antiAlias,
-        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
-      ),
+      child: onTap == null
+          ? card
+          : AppPressable(pressedScale: .985, child: card),
     );
   }
 }

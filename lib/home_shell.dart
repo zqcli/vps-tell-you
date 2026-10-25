@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'core/ui/ui.dart';
 import 'finance/finance_page.dart';
@@ -45,6 +46,7 @@ class _HomeShellState extends State<HomeShell> {
       }
       return;
     }
+    HapticFeedback.selectionClick();
     setState(() {
       tab = index;
       _visited.add(index);

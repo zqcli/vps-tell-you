@@ -6,7 +6,8 @@ import 'package:flutter/cupertino.dart'
         CupertinoSliverRefreshControl,
         showCupertinoSheet;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter/services.dart'
+    show HapticFeedback, SystemUiOverlayStyle;
 
 import '../../l10n/locale_preference.dart';
 import '../app_palette.dart';
@@ -746,8 +747,17 @@ Future<T?> showAppModal<T>(
 }) => showCupertinoSheet<T>(
   context: context,
   settings: settings,
-  scrollableBuilder: (sheetContext, controller) => PrimaryScrollController(
-    controller: controller,
-    child: Builder(builder: builder),
+  scrollableBuilder: (sheetContext, controller) => PopScope<T>(
+    // A modal closed with a result (`true` after "Save") is a successful
+    // save: confirm it with a medium tap. Cancel / drag-down give none.
+    onPopInvokedWithResult: (didPop, result) {
+      if (didPop && result != null && result != false) {
+        HapticFeedback.mediumImpact();
+      }
+    },
+    child: PrimaryScrollController(
+      controller: controller,
+      child: Builder(builder: builder),
+    ),
   ),
 );

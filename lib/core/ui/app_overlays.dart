@@ -7,6 +7,7 @@ import 'package:flutter/cupertino.dart'
         showCupertinoDialog,
         showCupertinoModalPopup;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../l10n/locale_preference.dart';
 import '../../l10n/localized_message.dart';
@@ -311,6 +312,8 @@ Future<bool> showAppConfirm(
   // Texts are resolved while the overlay builds, so a locale change while it
   // is open re-translates it like the legacy `confirmAction`.
   if (dangerous) {
+    // The one place for a heavy tap: right before a destructive confirmation.
+    HapticFeedback.heavyImpact();
     var confirmed = false;
     await showCupertinoModalPopup<void>(
       context: context,
@@ -427,7 +430,10 @@ Future<T?> showAppPicker<T>(
             trailing: option.value == selected
                 ? Icon(Icons.check_rounded, size: 22, color: p.primary)
                 : null,
-            onTap: () => Navigator.pop(sheetContext, option.value),
+            onTap: () {
+              if (option.value != selected) HapticFeedback.selectionClick();
+              Navigator.pop(sheetContext, option.value);
+            },
           ),
       ],
     );

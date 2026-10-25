@@ -48,6 +48,7 @@ class ServerDetail extends StatelessWidget {
   final SshServiceFactory? sshServiceFactory;
 
   Future<void> _toggleFavorite(BuildContext context, ServerRecord s) async {
+    HapticFeedback.lightImpact();
     try {
       await controller.mutate(
         () => controller.store.setFavorite(s, !s.favorite),

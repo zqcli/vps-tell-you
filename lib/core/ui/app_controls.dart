@@ -4,9 +4,11 @@ import 'package:flutter/cupertino.dart'
         CupertinoSearchTextField,
         CupertinoSlidingSegmentedControl;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app_palette.dart';
 import 'app_glass.dart';
+import 'app_press.dart';
 
 /// iOS search field (grey rounded fill, magnifier, clear button).
 ///
@@ -112,7 +114,9 @@ class AppSegmented<T extends Object> extends StatelessWidget {
       thumbColor: p.segmentThumb,
       padding: const EdgeInsets.all(2),
       onValueChanged: (v) {
-        if (v != null && v != value) onChanged(v);
+        if (v == null || v == value) return;
+        HapticFeedback.selectionClick();
+        onChanged(v);
       },
       children: {
         for (final e in options.entries)
@@ -280,52 +284,63 @@ class AppChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: bg,
-        shape: StadiumBorder(
-          side: outlined && !selected
-              ? BorderSide(color: p.separator)
-              : BorderSide.none,
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 32),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 16, color: fg),
-                    const SizedBox(width: 5),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: fg,
+      child: AppPressable(
+        enabled: onTap != null,
+        child: Material(
+          color: bg,
+          shape: StadiumBorder(
+            side: outlined && !selected
+                ? BorderSide(color: p.separator)
+                : BorderSide.none,
+          ),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap == null
+                ? null
+                : () {
+                    if (!selected && !outlined) HapticFeedback.selectionClick();
+                    onTap!();
+                  },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 32),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 4,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 16, color: fg),
+                      const SizedBox(width: 5),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: fg,
+                        ),
                       ),
                     ),
-                  ),
-                  if (count != null) ...[
-                    const SizedBox(width: 5),
-                    Text(
-                      '$count',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: selected ? fg.withValues(alpha: .7) : p.text2,
-                        fontFeatures: kTabularFigures,
+                    if (count != null) ...[
+                      const SizedBox(width: 5),
+                      Text(
+                        '$count',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: selected ? fg.withValues(alpha: .7) : p.text2,
+                          fontFeatures: kTabularFigures,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -419,48 +434,51 @@ class AppButton extends StatelessWidget {
     };
     final active = onPressed != null && !busy;
     final radius = BorderRadius.circular(compact ? 10 : 14);
-    final button = Opacity(
-      opacity: onPressed == null ? .4 : 1,
-      child: Material(
-        color: bg,
-        shape: RoundedRectangleBorder(borderRadius: radius),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: active ? onPressed : null,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: compact ? 40 : 50),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? 14 : 20,
-                vertical: 8,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (busy)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: CupertinoActivityIndicator(radius: 8, color: fg),
-                    )
-                  else if (icon != null)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: Icon(icon, size: compact ? 18 : 20, color: fg),
-                    ),
-                  Flexible(
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: compact ? 14 : 16,
-                        height: 1.25,
-                        fontWeight: FontWeight.w600,
-                        color: fg,
+    final button = AppPressable(
+      enabled: active,
+      child: Opacity(
+        opacity: onPressed == null ? .4 : 1,
+        child: Material(
+          color: bg,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: active ? onPressed : null,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: compact ? 40 : 50),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 14 : 20,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (busy)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: CupertinoActivityIndicator(radius: 8, color: fg),
+                      )
+                    else if (icon != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: Icon(icon, size: compact ? 18 : 20, color: fg),
+                      ),
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: compact ? 14 : 16,
+                          height: 1.25,
+                          fontWeight: FontWeight.w600,
+                          color: fg,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

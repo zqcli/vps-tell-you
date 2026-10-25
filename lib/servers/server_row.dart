@@ -52,7 +52,9 @@ class _ServerRowState extends State<ServerRow> {
     ),
   );
 
-  Future<void> toggleFavorite() async {
+  /// [haptic] is false for the swipe button, which already gave feedback.
+  Future<void> toggleFavorite({bool haptic = true}) async {
+    if (haptic) HapticFeedback.lightImpact();
     try {
       await c.mutate(() => c.store.setFavorite(s, !s.favorite));
     } catch (error) {
@@ -311,7 +313,7 @@ class _ServerRowState extends State<ServerRow> {
           color: p.amberSolid,
           icon: s.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
           label: s.favorite ? l10n.serverRemoveFavorite : l10n.serverFavorites,
-          onTap: c.canMutate ? toggleFavorite : null,
+          onTap: c.canMutate ? () => toggleFavorite(haptic: false) : null,
         ),
       ],
       child: InkWell(
