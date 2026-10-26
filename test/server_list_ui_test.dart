@@ -111,7 +111,7 @@ void main() {
     expect(ledger.byId(server.id)!.archived, isFalse);
   });
 
-  testWidgets('the archive toast disappears by itself after 8 seconds', (
+  testWidgets('the archive toast disappears by itself after 5 seconds', (
     tester,
   ) async {
     await mount(tester);
@@ -127,8 +127,8 @@ void main() {
 
     await archive();
     expect(find.text('撤销'), findsOneWidget);
-    // Still there just before the 8 s duration, gone shortly after it.
-    await tester.pump(const Duration(seconds: 7));
+    // Still there (and undoable) just before the 5 s duration, gone after it.
+    await tester.pump(const Duration(seconds: 4));
     expect(find.text('撤销'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
