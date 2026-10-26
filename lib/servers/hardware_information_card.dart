@@ -18,12 +18,18 @@ class HardwareInformationCard extends StatelessWidget {
     String bytes(int? value) => value == null
         ? context.l10n.serverNotEntered
         : ServerResources.formatBytes(value);
-    String period(int? months) => switch (months) {
-      1 => context.l10n.resourceMonth,
-      3 => context.l10n.resourceQuarter,
-      12 => context.l10n.resourceYear,
-      _ => context.l10n.resourcePeriodNotSet,
+    // Short period ("1000 GiB/mo") so the tile value stays on one line.
+    String? shortPeriod(int? months) => switch (months) {
+      1 => context.l10n.r20PeriodShortMonth,
+      3 => context.l10n.r20PeriodShortQuarter,
+      12 => context.l10n.r20PeriodShortYear,
+      _ => null,
     };
+    String trafficValue(String quota, int? months, bool known) => !known
+        ? quota
+        : shortPeriod(months) == null
+        ? '$quota / ${context.l10n.resourcePeriodNotSet}'
+        : context.l10n.r20TrafficPerPeriod(quota, shortPeriod(months)!);
     final traffic = data?.trafficUnlimited == true
         ? context.l10n.resourceUnlimitedConfirmed
         : bytes(data?.trafficBytes);
@@ -48,7 +54,7 @@ class HardwareInformationCard extends StatelessWidget {
       _HardwareTile(
         icon: Icons.swap_vert_rounded,
         title: context.l10n.resourceTrafficQuotaLabel,
-        value: '$traffic / ${period(data?.trafficPeriodMonths)}',
+        value: trafficValue(traffic, data?.trafficPeriodMonths, trafficKnown),
         known: trafficKnown,
       ),
       _HardwareTile(
@@ -185,13 +191,16 @@ class _HardwareTile extends StatelessWidget {
               text,
               maxLines: maxLines,
               overflow: TextOverflow.ellipsis,
-              style: (mono ? kMonoTextStyle : const TextStyle()).copyWith(
-                fontSize: mono ? 14 : 16,
-                height: 1.25,
-                fontWeight: unknown ? FontWeight.w400 : FontWeight.w600,
-                color: unknown ? p.text3 : p.text,
-                fontFeatures: kTabularFigures,
-              ),
+              // The "Not entered" placeholder is prose, not an address: keep it
+              // in the proportional font so it fits a narrow tile on one line.
+              style: (mono && !empty ? kMonoTextStyle : const TextStyle())
+                  .copyWith(
+                    fontSize: mono && !empty ? 14 : 16,
+                    height: 1.25,
+                    fontWeight: unknown ? FontWeight.w400 : FontWeight.w600,
+                    color: unknown ? p.text3 : p.text,
+                    fontFeatures: kTabularFigures,
+                  ),
             ),
           ],
         ),

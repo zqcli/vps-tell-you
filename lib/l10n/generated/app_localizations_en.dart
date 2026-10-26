@@ -757,8 +757,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get financeDataUnknown => 'Information unknown';
 
   @override
-  String get financeMissingFxPreserved =>
-      'Exchange rate missing · Original currency retained';
+  String get financeMissingFxPreserved => 'No rate · original kept';
 
   @override
   String get financeMissingFxExcluded =>
@@ -810,13 +809,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get financeDisplayCurrency => 'Currency for totals';
 
   @override
-  String get financeUsdRate => '1 USD = how many CNY';
+  String get financeUsdRate => '1 USD in CNY';
 
   @override
-  String get financeEurRate => '1 EUR = how many CNY';
+  String get financeEurRate => '1 EUR in CNY';
 
   @override
-  String get financeUnknownRateHint => 'Leave blank if the rate is unknown';
+  String get financeUnknownRateHint => 'Blank if unknown';
 
   @override
   String get financeRateError =>
@@ -870,7 +869,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Independent estimate; no server needed. Assumes continuous service before the due date.';
 
   @override
-  String get financeRenewalAmount => 'Renewal price per cycle';
+  String get financeRenewalAmount => 'Renewal price';
 
   @override
   String get financeAmountError =>
@@ -1062,14 +1061,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get financePaidDate => 'Actual payment date';
 
   @override
-  String get financeRenewalCount => 'Number of renewal cycles';
+  String get financeRenewalCount => 'Renewal cycles';
 
   @override
   String get financeNewDue => 'New due date';
 
   @override
-  String get financeNewDueHint =>
-      'Must match the date calculated from the selected cycles';
+  String get financeNewDueHint => 'Must match cycles';
 
   @override
   String get financePaymentRenewalNote =>
@@ -1596,18 +1594,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String financeCycleCountOption(int count, int months) {
     String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count cycles',
-      one: '1 cycle',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
       months,
       locale: localeName,
-      other: '$months months per cycle',
-      one: '1 month per cycle',
+      other: '$months months',
+      one: '1 month',
     );
-    return '$_temp0 · $_temp1';
+    return '$count × $_temp0';
   }
 
   @override
@@ -2351,20 +2343,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resourceHostname => 'Hostname';
 
   @override
-  String get resourceDiskCapacity => 'Disk capacity';
+  String get resourceDiskCapacity => 'Disk';
 
   @override
-  String get resourceTrafficQuotaLabel => 'Traffic quota';
+  String get resourceTrafficQuotaLabel => 'Traffic';
 
   @override
   String get resourceUnlimitedHelp =>
       'Turn on only if the provider states unlimited traffic.';
 
   @override
-  String get resourceMemoryCapacity => 'Memory capacity';
+  String get resourceMemoryCapacity => 'Memory';
 
   @override
-  String get resourceVcpuCount => 'vCPU count';
+  String get resourceVcpuCount => 'vCPUs';
 
   @override
   String get serverFilterTitle => 'Filter Servers';
@@ -2426,8 +2418,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Already have servers? Start by recording them manually.';
 
   @override
-  String get serverSearchHint =>
-      'Search name, address, provider, purpose, or region';
+  String get serverSearchHint => 'Search servers';
 
   @override
   String get serverAll => 'All';
@@ -2478,7 +2469,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Try changing the filters. You can restore archived records in Settings.';
 
   @override
-  String get uiServersDueSoon => 'Due in 30 days';
+  String get uiServersDueSoon => 'Due ≤ 30 days';
 
   @override
   String get uiServersArchive => 'Archive';
@@ -2750,7 +2741,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get uiDetailHostKeyTrusted => 'Verified';
 
   @override
-  String get uiDetailHostKeyFirstUse => 'Verified on first connect';
+  String get uiDetailHostKeyFirstUse => 'Verify on first use';
 
   @override
   String get uiDetailNotConfigured => 'Not set up';
@@ -3159,8 +3150,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionTargetServer => 'Target server';
 
   @override
-  String get connectionTemporaryTarget =>
-      'Temporary target · Settings aren’t saved';
+  String get connectionTemporaryTarget => 'Temporary · not saved';
 
   @override
   String get connectionDemoSuffix => ' · Demo, no connection';
@@ -3170,7 +3160,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Demo servers use reserved addresses and can’t make network connections.';
 
   @override
-  String get connectionAddressHint => 'IPv4 / IPv6 / domain';
+  String get connectionAddressHint => 'IP or domain';
 
   @override
   String get connectionValidHost =>
@@ -3186,7 +3176,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectionValidUsername => 'Enter a valid login username';
 
   @override
-  String get connectionSavedCredentials => 'Saved Login Credentials';
+  String get connectionSavedCredentials => 'Credentials';
 
   @override
   String get connectionChooseCredentials => 'Choose login credentials';
@@ -4267,7 +4257,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Secrets live only in system secure storage; servers just reference credentials.';
 
   @override
-  String get securitySearchCredentials => 'Search name or default username';
+  String get securitySearchCredentials => 'Search credentials';
 
   @override
   String get securityAll => 'All';
@@ -4392,7 +4382,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get securityDefaultLoginUsername => 'Default login username';
 
   @override
-  String get securityOptionalDefaultUsername => 'Default username (optional)';
+  String get securityOptionalDefaultUsername => 'Default username';
 
   @override
   String get securityDefaultUsernameRequired => 'Enter a default username.';
@@ -4414,7 +4404,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get securityLoginPassword => 'Login password';
 
   @override
-  String get securityPrivateKeyContent => 'Private-key content';
+  String get securityPrivateKeyContent => 'Key content';
 
   @override
   String get securityKeepSecretHidden =>
@@ -4428,7 +4418,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose a private-key file or paste the complete private key.';
 
   @override
-  String get securityPrivateKeyPassphrase => 'Private-key passphrase (if any)';
+  String get securityPrivateKeyPassphrase => 'Key passphrase';
 
   @override
   String get securityPrivateKeyPassphraseHelp =>
@@ -4765,7 +4755,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Connection settings and the ledger address are stored separately. Cloud server settings aren’t changed.';
 
   @override
-  String get securityHostHint => 'IPv4 / IPv6 / domain, without a scheme';
+  String get securityHostHint => 'IP or domain';
 
   @override
   String get securityHostRequired => 'Enter a host address.';
@@ -4774,7 +4764,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get securityPortRequired => 'Enter a port from 1 to 65,535.';
 
   @override
-  String get securityConnectionUsername => 'Current connection username';
+  String get securityConnectionUsername => 'Login username';
 
   @override
   String get securityConnectionUsernameRequired =>
@@ -4847,7 +4837,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerUiName => 'Provider name';
 
   @override
-  String get providerUiUnspecified => 'Unspecified provider';
+  String get providerUiUnspecified => 'No provider';
 
   @override
   String get providerUiHierarchyHelp =>
@@ -5319,7 +5309,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get r13ProxyHost => 'Host';
 
   @override
-  String get r13ProxyUsername => 'Username (optional)';
+  String get r13ProxyUsername => 'Username';
 
   @override
   String get r13ProxyPassword => 'Password';
@@ -5552,4 +5542,32 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get r18PrivacyPublicFooter =>
       'The same text is published at the link above.';
+
+  @override
+  String get r20ServersMonthlyCost => 'Monthly cost';
+
+  @override
+  String get r20FxRatesSection => 'Reference rates';
+
+  @override
+  String get r20ToolsTcpTile => 'TCP Test';
+
+  @override
+  String get r20PeriodShortMonth => 'mo';
+
+  @override
+  String get r20PeriodShortQuarter => 'qtr';
+
+  @override
+  String get r20PeriodShortYear => 'yr';
+
+  @override
+  String r20TrafficPerPeriod(String amount, String period) {
+    return '$amount/$period';
+  }
+
+  @override
+  String r20ServerExpiredShort(int p0) {
+    return 'Expired ${p0}d · Check';
+  }
 }

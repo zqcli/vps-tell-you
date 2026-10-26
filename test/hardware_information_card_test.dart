@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
+import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/servers/hardware_information_card.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
 import 'package:vps_tell_you/servers/server_detail.dart';
@@ -170,7 +171,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('1 TiB / 季'), findsOneWidget);
+      expect(find.text('1 TiB/季'), findsOneWidget);
       expect(find.textContaining('API 观测'), findsNothing);
       if (evidence != null) {
         final boundary = tester.renderObject<RenderRepaintBoundary>(
@@ -189,8 +190,10 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: Scaffold(body: HardwareInformationCard(null))),
       );
-      expect(find.text('未填写'), findsNWidgets(6)); // incl. IPv4 and IPv6
-      expect(find.text('未填写 / 周期未设置'), findsOneWidget);
+      // All seven tiles (incl. IPv4, IPv6 and traffic): an unknown quota is
+      // just "未填写", without a dangling period.
+      expect(find.text('未填写'), findsNWidgets(7));
+      expect(find.textContaining('周期未设置'), findsNothing);
     },
   );
 
@@ -245,4 +248,39 @@ void main() {
       expect(canonical.length, 39);
     },
   );
+
+  testWidgets('English tiles use short labels and a compact traffic value', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: appTheme(),
+        home: Scaffold(
+          body: HardwareInformationCard(
+            ServerResources(
+              diskBytes: 21474836480,
+              trafficBytes: 1073741824000,
+              trafficPeriodMonths: 1,
+              ramBytes: 1073741824,
+              vcpu: 2,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final label in ['vCPUs', 'Memory', 'Disk', 'Traffic']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    final value = find.text('1000 GiB/mo');
+    expect(value, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

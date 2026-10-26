@@ -2098,7 +2098,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverManualStartHelp => '已经有机器？手动记录就能开始。';
 
   @override
-  String get serverSearchHint => '搜索名称、地址、厂商、用途或地区';
+  String get serverSearchHint => '搜索服务器';
 
   @override
   String get serverAll => '全部';
@@ -2760,7 +2760,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get connectionDemoBlocked => '演示服务器使用保留地址，不允许建立网络连接。';
 
   @override
-  String get connectionAddressHint => 'IPv4 / IPv6 / 域名';
+  String get connectionAddressHint => 'IP 或域名';
 
   @override
   String get connectionValidHost => '请输入有效主机，不含协议、用户名或端口';
@@ -4908,4 +4908,32 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get r18PrivacyPublicFooter => '同样的内容也公开发布在上面的地址。';
+
+  @override
+  String get r20ServersMonthlyCost => '月费用参考';
+
+  @override
+  String get r20FxRatesSection => '参考汇率';
+
+  @override
+  String get r20ToolsTcpTile => 'TCP 连接测试';
+
+  @override
+  String get r20PeriodShortMonth => '月';
+
+  @override
+  String get r20PeriodShortQuarter => '季';
+
+  @override
+  String get r20PeriodShortYear => '年';
+
+  @override
+  String r20TrafficPerPeriod(String amount, String period) {
+    return '$amount/$period';
+  }
+
+  @override
+  String r20ServerExpiredShort(int p0) {
+    return '已过期 $p0 天 · 待核实';
+  }
 }

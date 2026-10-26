@@ -83,7 +83,7 @@ void main() {
           ledger.byId('unassigned')!,
           l10n: AppLocalizationsEn(),
         ),
-        'Unspecified provider',
+        'No provider',
       );
       expect(ledger.active.map(ledger.providerGroupKey).toSet(), hasLength(4));
       final before = ledger.records.map((s) => s.toMap()).toList();

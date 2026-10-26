@@ -96,7 +96,7 @@ void main() {
     );
     expect(
       convertedAmount(FinanceAmount.money(const Money('EUR', 0)), fx, l10n: en),
-      'Exchange rate missing · Original currency retained',
+      'No rate · original kept',
     );
     expect(
       const FxSettings(usdToCny: '0').validate(l10n: en),

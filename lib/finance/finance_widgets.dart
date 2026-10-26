@@ -288,7 +288,11 @@ class FinanceTotalView extends StatelessWidget {
       children: [
         Text(
           context.l10n.financeTotalAmount(
-            total.covered > 0 ? 'yes' : 'no',
+            // "Approx." only when something was converted into this currency.
+            total.covered > 0 &&
+                    total.originals.keys.any((c) => c != total.currency)
+                ? 'yes'
+                : 'no',
             total.formatted,
             total.currency,
           ),
@@ -333,6 +337,16 @@ class FinanceTotalView extends StatelessWidget {
     );
   }
 }
+
+/// [convertedAmount], or `null` when the amount is already in the display
+/// currency: nothing was converted, so there is no "Approx." line to show.
+String? convertedAmountOrNull(
+  FinanceAmount amount,
+  FxSettings fx, {
+  AppLocalizations? l10n,
+}) => amount.known && amount.currency == fx.displayCurrency
+    ? null
+    : convertedAmount(amount, fx, l10n: l10n);
 
 String convertedAmount(
   FinanceAmount amount,

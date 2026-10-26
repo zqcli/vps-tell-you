@@ -168,7 +168,7 @@ class _ServerRowState extends State<ServerRow> {
         days == null
             ? l10n.serverDueUnknown
             : days < 0
-            ? l10n.serverExpiredDays(-days)
+            ? l10n.r20ServerExpiredShort(-days)
             : days == 0
             ? l10n.serverDueToday
             : l10n.serverDueInDays(days),

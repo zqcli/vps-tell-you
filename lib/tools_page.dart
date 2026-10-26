@@ -40,7 +40,7 @@ class ToolsPage extends StatelessWidget {
           ),
           right: _ToolTile(
             icon: Icons.monitor_heart_outlined,
-            title: l10n.tcpConnectionTest,
+            title: l10n.r20ToolsTcpTile,
             subtitle: l10n.uiTabsTcpTile,
             onTap: () => _open(context, (_) => TcpTestPage(ledger: controller)),
           ),
@@ -151,7 +151,8 @@ class _ToolTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AppIconSquare(icon: icon, color: color, size: 38),
-                  const Spacer(),
+                  // Top-aligned: titles line up across a row whatever the
+                  // subtitle length (EN wraps more than zh).
                   const SizedBox(height: 14),
                   titleText,
                   subtitleText,

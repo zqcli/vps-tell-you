@@ -96,9 +96,17 @@ class AppMetricStrip extends StatelessWidget {
     super.key,
     required this.metrics,
     this.onGradient = false,
+    this.keepRow = false,
   });
 
   final List<AppMetric> metrics;
+
+  /// Always lay the figures out as ONE row of equal columns (2–4 metrics).
+  /// Captions may wrap to two lines and a figure that is too wide scales
+  /// down instead of the grid reflowing. Use it for the page-level summary
+  /// where a re-flowed grid would look broken; the default measures and
+  /// falls back to rows of two / a single column.
+  final bool keepRow;
 
   /// White-on-gradient colours instead of the palette's text colours.
   final bool onGradient;
@@ -173,10 +181,20 @@ class AppMetricStrip extends StatelessWidget {
           if (metrics.length <= 4) metrics.length,
           if (metrics.length > 2) 2,
         };
-        final columns = [
-          for (final c in candidates.toList()..sort((a, b) => b.compareTo(a)))
-            if (fits(c)) c,
-        ].firstOrNull;
+        final columns = keepRow && metrics.length <= 4
+            ? metrics.length
+            : [
+                for (final c
+                    in candidates.toList()..sort((a, b) => b.compareTo(a)))
+                  if (fits(c)) c,
+              ].firstOrNull;
+        // keepRow: captions that do not fit on one line wrap (two lines), and
+        // every column reserves the same caption height so figures align.
+        final cellInner = columns == null
+            ? 0.0
+            : (box.maxWidth - (columns - 1) * .5) / columns - 2 * _cellPad;
+        final wrapsLabel = keepRow && labels.any((w) => w > cellInner);
+        final labelLines = wrapsLabel ? 2 : 1;
 
         Widget hairline(Axis axis) => SizedBox(
           width: axis == Axis.vertical ? .5 : null,
@@ -253,21 +271,39 @@ class AppMetricStrip extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    metrics[index].label,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _labelStyle(p),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: wrapsLabel
+                          ? scaler.scale(_labelSize) * 1.3 * labelLines
+                          : 0,
+                    ),
+                    child: Text(
+                      metrics[index].label,
+                      textAlign: TextAlign.center,
+                      maxLines: labelLines,
+                      overflow: TextOverflow.ellipsis,
+                      style: _labelStyle(p),
+                    ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    metrics[index].value,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _valueStyle(p, metrics[index].valueColor),
-                  ),
+                  if (keepRow)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        metrics[index].value,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: _valueStyle(p, metrics[index].valueColor),
+                      ),
+                    )
+                  else
+                    Text(
+                      metrics[index].value,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _valueStyle(p, metrics[index].valueColor),
+                    ),
                 ],
               ),
             ),

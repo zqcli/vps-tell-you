@@ -80,7 +80,7 @@ class _CalculationResultPageState extends State<CalculationResultPage> {
       localizations: context.l10n,
       amount: v.amount.formatted,
       currency: widget.renewal.currency,
-      converted: convertedAmount(v.amount, fx, l10n: context.l10n),
+      converted: convertedAmountOrNull(v.amount, fx, l10n: context.l10n) ?? '',
       asOf: widget.asOf,
       start: v.activePeriod.start,
       end: v.activePeriod.end,

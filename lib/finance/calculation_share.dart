@@ -199,12 +199,15 @@ Future<Uint8List> renderCalculationPng(CalculationShareData data) async {
     amount = painter(amountText, size: amountSize, bold: true, height: 1.2);
   }
   y += put(amount, contentX, y);
-  y += 4;
-  y += put(
-    painter(data.converted, size: 14, color: AppColors.muted),
-    contentX,
-    y,
-  );
+  if (data.converted.isNotEmpty) {
+    // Empty when the result is already in the display currency.
+    y += 4;
+    y += put(
+      painter(data.converted, size: 14, color: AppColors.muted),
+      contentX,
+      y,
+    );
+  }
   final headerBottom = y + 26;
   y = headerBottom + 26;
 

@@ -306,7 +306,9 @@ class CalculationHero extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(convertedAmount(value.amount, fx, l10n: l10n), style: white),
+              if (convertedAmountOrNull(value.amount, fx, l10n: l10n)
+                  case final converted?)
+                Text(converted, style: white),
               const SizedBox(height: 16),
               DecoratedBox(
                 decoration: BoxDecoration(

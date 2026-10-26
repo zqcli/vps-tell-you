@@ -330,6 +330,7 @@ class _ServerListState extends State<ServerList> {
           padding: const EdgeInsets.only(top: 12),
           child: AppCard(
             child: AppMetricStrip(
+              keepRow: true,
               metrics: [
                 AppMetric(
                   label: l10n.serverExpired,
@@ -344,7 +345,7 @@ class _ServerListState extends State<ServerList> {
                   onTap: () => c.updateFilters(category: ServerFilter.pending),
                 ),
                 AppMetric(
-                  label: l10n.financeMonthlyReference,
+                  label: l10n.r20ServersMonthlyCost,
                   value: monthly.covered > 0 && monthly.missingFx == 0
                       ? monthly.formatted
                       : '—',
