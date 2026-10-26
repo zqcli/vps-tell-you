@@ -249,38 +249,69 @@ void main() {
     },
   );
 
-  testWidgets('English tiles use short labels and a compact traffic value', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 640);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        theme: appTheme(),
-        home: Scaffold(
-          body: HardwareInformationCard(
-            ServerResources(
-              diskBytes: 21474836480,
-              trafficBytes: 1073741824000,
-              trafficPeriodMonths: 1,
-              ramBytes: 1073741824,
-              vcpu: 2,
+  for (final locale in ['en', 'zh']) {
+    for (final width in [390.0, 440.0]) {
+      testWidgets('$locale traffic value is one unbroken line at '
+          '${width.toInt()} pt', (tester) async {
+        // Real glyph metrics (Ahem would make every character 16 px wide).
+        final font =
+            Platform.environment['VPS_I18N_FONT'] ??
+            (File('/Library/Fonts/Arial Unicode.ttf').existsSync()
+                ? '/Library/Fonts/Arial Unicode.ttf'
+                : 'assets/fonts/DejaVuSansMono.ttf');
+        await tester.runAsync(() async {
+          final loader = FontLoader('Tile Font')
+            ..addFont(File(font).readAsBytes().then(ByteData.sublistView));
+          await loader.load();
+        });
+        tester.view.physicalSize = Size(width, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final theme = appTheme();
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: Locale(locale),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: theme.copyWith(
+              textTheme: theme.textTheme.apply(fontFamily: 'Tile Font'),
+            ),
+            home: Scaffold(
+              body: HardwareInformationCard(
+                ServerResources(
+                  diskBytes: 21474836480,
+                  trafficBytes: 1073741824000,
+                  trafficPeriodMonths: 1,
+                  ramBytes: 1073741824,
+                  vcpu: 2,
+                  hostname: 'a-rather-long-hostname.example.com',
+                ),
+              ),
             ),
           ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    for (final label in ['vCPUs', 'Memory', 'Disk', 'Traffic']) {
-      expect(find.text(label), findsOneWidget);
+        );
+        await tester.pumpAndSettle();
+        final en = locale == 'en';
+        for (final label
+            in en
+                ? ['vCPUs', 'Memory', 'Disk', 'Traffic']
+                : ['vCPU 核数', '内存容量', '磁盘容量', '流量额度']) {
+          expect(find.text(label), findsOneWidget);
+        }
+        final value = find.text(en ? '1000 GiB/mo' : '1000 GiB/月');
+        expect(value, findsOneWidget);
+        final render = tester.renderObject<RenderParagraph>(value);
+        // One line (a 16 pt line is ~20 px tall), shrunk but not ellipsized.
+        expect(render.size.height, lessThan(26), reason: 'wrapped');
+        expect(render.didExceedMaxLines, isFalse, reason: 'ellipsized');
+        // A long hostname scales down first, then ellipsizes - never wraps.
+        final host = tester.renderObject<RenderParagraph>(
+          find.text('a-rather-long-hostname.example.com'),
+        );
+        expect(host.size.height, lessThan(26), reason: 'hostname wrapped');
+        expect(tester.takeException(), isNull);
+      });
     }
-    final value = find.text('1000 GiB/mo');
-    expect(value, findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  }
 }

@@ -39,6 +39,7 @@ class ToolsPage extends StatelessWidget {
                 _open(context, (_) => SshConnectPage(ledger: controller)),
           ),
           right: _ToolTile(
+            key: const ValueKey('tools-tcp'),
             icon: Icons.monitor_heart_outlined,
             title: l10n.r20ToolsTcpTile,
             subtitle: l10n.uiTabsTcpTile,
@@ -98,6 +99,7 @@ class _ToolRow extends StatelessWidget {
 /// [wide] tiles span the full width (icon left, chevron right).
 class _ToolTile extends StatelessWidget {
   const _ToolTile({
+    super.key,
     required this.icon,
     this.color = AppTints.accent,
     required this.title,

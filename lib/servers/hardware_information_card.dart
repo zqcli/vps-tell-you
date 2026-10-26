@@ -95,20 +95,21 @@ class HardwareInformationCard extends StatelessWidget {
           rows.add(
             Padding(
               padding: EdgeInsets.only(top: start == 0 ? 0 : 8),
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < columns; i++) ...[
-                      if (i > 0) const SizedBox(width: 8),
-                      Expanded(
-                        child: i < cells.length
-                            ? cells[i]
-                            : const SizedBox.shrink(),
-                      ),
-                    ],
+              // No IntrinsicHeight (the tile's LayoutBuilder cannot answer it):
+              // every tile has the same fixed-height value line, so rows
+              // are even by construction.
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < columns; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: i < cells.length
+                          ? cells[i]
+                          : const SizedBox.shrink(),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           );
@@ -143,7 +144,7 @@ class _HardwareTile extends StatelessWidget {
     required this.value,
     this.known = true,
     this.mono = false,
-    this.maxLines = 2,
+    this.maxLines = 1,
   });
   final IconData icon;
   final String title;
@@ -156,12 +157,71 @@ class _HardwareTile extends StatelessWidget {
   final bool mono;
   final int maxLines;
 
+  /// Single-line tiles never break a value mid-token ("1000 GiB/" + "mo"):
+  /// the value shrinks to fit, down to [_minFit] of its size, and only then
+  /// ellipsizes (long user values such as a hostname). The multi-line IPv6
+  /// tile ([maxLines] > 1) wraps instead.
+  Widget _value(BuildContext context, String text, TextStyle style) {
+    if (maxLines > 1) {
+      return Text(
+        text,
+        maxLines: maxLines,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+    }
+    final lineHeight = MediaQuery.textScalerOf(context).scale(16) * 1.25;
+    return SizedBox(
+      height: lineHeight,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final painter = TextPainter(
+            // Measure with the inherited font / letter spacing the Text will use.
+            text: TextSpan(
+              text: text,
+              style: DefaultTextStyle.of(context).style.merge(style),
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          final natural = painter.width;
+          painter.dispose();
+          final fit = natural <= box.maxWidth || !box.hasBoundedWidth
+              ? 1.0
+              : (box.maxWidth / natural * .99).clamp(_minFit, 1.0);
+          return Text(
+            text,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: fit == 1
+                ? style
+                : style.copyWith(fontSize: style.fontSize! * fit),
+          );
+        },
+      ),
+    );
+  }
+
+  static const _minFit = .7;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final empty = value == null || value!.isEmpty;
     final unknown = empty || !known;
     final text = empty ? context.l10n.serverNotEntered : value!;
+    // The "Not entered" placeholder is prose, not an address: keep it in the
+    // proportional font so it fits a narrow tile on one line.
+    final valueStyle = (mono && !empty ? kMonoTextStyle : const TextStyle())
+        .copyWith(
+          fontSize: mono && !empty ? 14 : 16,
+          height: 1.25,
+          fontWeight: unknown ? FontWeight.w400 : FontWeight.w600,
+          color: unknown ? p.text3 : p.text,
+          fontFeatures: kTabularFigures,
+        );
     return Material(
       color: p.surface,
       shape: RoundedRectangleBorder(
@@ -187,21 +247,7 @@ class _HardwareTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Text(
-              text,
-              maxLines: maxLines,
-              overflow: TextOverflow.ellipsis,
-              // The "Not entered" placeholder is prose, not an address: keep it
-              // in the proportional font so it fits a narrow tile on one line.
-              style: (mono && !empty ? kMonoTextStyle : const TextStyle())
-                  .copyWith(
-                    fontSize: mono && !empty ? 14 : 16,
-                    height: 1.25,
-                    fontWeight: unknown ? FontWeight.w400 : FontWeight.w600,
-                    color: unknown ? p.text3 : p.text,
-                    fontFeatures: kTabularFigures,
-                  ),
-            ),
+            _value(context, text, valueStyle),
           ],
         ),
       ),

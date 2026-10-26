@@ -220,7 +220,7 @@ Future<void> main() async {
 
   tour('tcp', (tester) async {
     await tab(tester, 'tools');
-    await tap(tester, find.text(t('TCP 连接测试', 'TCP Connection Test')));
+    await tap(tester, find.byKey(const ValueKey('tools-tcp')));
     await typeText(tester, find.byKey(const ValueKey('tcp-host')), '127.0.0.1');
     await typeText(tester, find.byKey(const ValueKey('tcp-port')), '$_sshPort');
     unfocus();
