@@ -412,25 +412,46 @@ void main() {
       );
     });
 
-    testWidgets('re-tapping the selected tab scrolls its page to the top', (
-      tester,
-    ) async {
-      await mount(tester, const _Harness());
-      await tester.drag(
-        find
-            .descendant(
-              of: find.byKey(const ValueKey('tab-page-0')),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-        const Offset(0, -400),
+    for (final reduceMotion in [false, true]) {
+      testWidgets(
+        'selected tab returns to top ${reduceMotion ? 'instantly with Reduce Motion' : 'over 300ms'}',
+        (tester) async {
+          await mount(tester, const _Harness(), reduceMotion: reduceMotion);
+          final scrollable = find
+              .descendant(
+                of: find.byKey(const ValueKey('tab-page-0')),
+                matching: find.byType(Scrollable),
+              )
+              .first;
+          await tester.drag(scrollable, const Offset(0, -400));
+          await tester.pumpAndSettle();
+          final position = tester.state<ScrollableState>(scrollable).position;
+          final before = position.pixels;
+          expect(before, greaterThan(300));
+          await tester.tap(find.byKey(const ValueKey('tab-0')));
+          await tester.pump();
+          if (reduceMotion) {
+            expect(position.pixels, 0);
+            expect(
+              position.isScrollingNotifier.value,
+              isFalse,
+              reason: 'Reduce Motion must not start a driven scroll',
+            );
+          } else {
+            expect(position.pixels, before);
+            expect(position.isScrollingNotifier.value, isTrue);
+            await tester.pump(const Duration(milliseconds: 150));
+            expect(position.pixels, greaterThan(0));
+            expect(position.pixels, lessThan(before));
+            await tester.pump(const Duration(milliseconds: 150));
+            expect(position.pixels, 0);
+          }
+          await tester.pumpAndSettle();
+          expect(position.pixels, 0);
+          expect(position.isScrollingNotifier.value, isFalse);
+        },
       );
-      await tester.pumpAndSettle();
-      expect(offsetOf(tester, 0), greaterThan(300));
-      await tester.tap(find.byKey(const ValueKey('tab-0')));
-      await tester.pumpAndSettle();
-      expect(offsetOf(tester, 0), 0);
-    });
+    }
   });
 
   group('HomeShell', () {

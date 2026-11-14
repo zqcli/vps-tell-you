@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 /// * `pageBuilder` is called once per page (until [cacheKey] changes), so
 ///   switching tabs hands the framework identical widget instances and the
 ///   pages are not rebuilt. Page `i` is wrapped in `ValueKey('tab-page-$i')`.
-/// * With Reduce Motion the switch is instant.
+/// * With Reduce Motion switching and returning to the top are instant.
 class AppTabPages extends StatefulWidget {
   const AppTabPages({
     super.key,
@@ -85,15 +85,20 @@ class AppTabPagesState extends State<AppTabPages>
     super.dispose();
   }
 
-  /// Animates page [index] to its top; `false` when there was nothing to do.
+  /// Returns page [index] to its top, instantly with Reduce Motion.
+  /// Returns `false` when there was nothing to do.
   bool scrollToTop(int index) {
     final scroll = _scroll[index];
     if (!scroll.hasClients || scroll.offset <= 0) return false;
-    scroll.animateTo(
-      0,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOutCubic,
-    );
+    if (MediaQuery.disableAnimationsOf(context)) {
+      scroll.jumpTo(0);
+    } else {
+      scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
     return true;
   }
 
