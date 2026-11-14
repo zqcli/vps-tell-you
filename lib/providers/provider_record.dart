@@ -37,3 +37,27 @@ class CatalogProviderRef {
   const CatalogProviderRef({required this.catalogId, required this.name});
   final String catalogId, name;
 }
+
+/// What the server form's provider picker returns. A null route result means
+/// cancelled; [none] is the explicit "no provider".
+class ProviderChoice {
+  const ProviderChoice.none() : local = null, catalog = null, draft = null;
+  const ProviderChoice.local(ProviderRecord this.local)
+    : catalog = null,
+      draft = null;
+  const ProviderChoice.catalog(CatalogProviderRef this.catalog)
+    : local = null,
+      draft = null;
+  const ProviderChoice.draft(ProviderRecord this.draft)
+    : local = null,
+      catalog = null;
+
+  /// An existing local provider.
+  final ProviderRecord? local;
+
+  /// A directory provider that gets its local provider when the server is saved.
+  final CatalogProviderRef? catalog;
+
+  /// A new user provider that is created when the server is saved.
+  final ProviderRecord? draft;
+}

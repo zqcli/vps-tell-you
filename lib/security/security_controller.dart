@@ -45,7 +45,7 @@ class SecurityController extends ChangeNotifier {
 
   /// Compatibility for contextless callers; intentionally fixed Chinese.
   String? get error => errorFor(defaultLocalizations);
-  String? revealedSecret, revealedPassphrase, revealedCredentialId;
+  String? revealedSecret, revealedCredentialId;
   String? revealedProxyPassword, revealedProxyId;
   int _sensitiveEpoch = 0;
   Timer? _revealTimer;
@@ -439,9 +439,7 @@ class SecurityController extends ChangeNotifier {
 
     try {
       guard();
-      final record = (await store.proxies())
-          .where((p) => p.id == id)
-          .firstOrNull;
+      final record = await store.proxyById(id);
       guard();
       if (record == null) {
         throw SecurityFailure(LocalizedText((l10n) => l10n.r13ProxyMissing));
@@ -455,13 +453,9 @@ class SecurityController extends ChangeNotifier {
             LocalizedText((l10n) => l10n.r13ProxyPasswordMissing),
           );
         }
-        final current = (await store.proxies())
-            .where((p) => p.id == id)
-            .firstOrNull;
+        final current = await store.isProxyCurrent(record);
         guard();
-        if (current == null ||
-            current.revision != record.revision ||
-            current.secretRef != record.secretRef) {
+        if (!current) {
           throw SecurityFailure(LocalizedText((l10n) => l10n.r13ProxyChanged));
         }
       }
@@ -503,13 +497,9 @@ class SecurityController extends ChangeNotifier {
       return false;
     }
     return _authenticatedReveal(l10n, (stale) async {
-      final current = (await store.proxies())
-          .where((p) => p.id == record.id)
-          .firstOrNull;
+      final current = await store.isProxyCurrent(record);
       if (stale()) return false;
-      if (current == null ||
-          current.revision != record.revision ||
-          current.secretRef != record.secretRef) {
+      if (!current) {
         throw SecurityFailure(LocalizedText((l10n) => l10n.r13ProxyChanged));
       }
       final password = await _readProxyPassword(record);
@@ -579,9 +569,8 @@ class SecurityController extends ChangeNotifier {
 
     try {
       guard();
-      final records = await store.credentials();
+      final record = await store.credentialById(id);
       guard();
-      final record = records.where((c) => c.id == id).firstOrNull;
       if (record == null) {
         throw SecurityFailure(
           LocalizedText((l10n) => l10n.securityChooseAvailableCredential),
@@ -630,16 +619,8 @@ class SecurityController extends ChangeNotifier {
 
   Future<bool> isCredentialCurrent(CredentialMetadata record) async {
     if (_disposed || needsReload) return false;
-    final current = await store.credentials();
-    return !_disposed &&
-        !needsReload &&
-        current.any(
-          (c) =>
-              c.id == record.id &&
-              c.revision == record.revision &&
-              c.secretRef == record.secretRef &&
-              c.kind == record.kind,
-        );
+    final current = await store.isCredentialCurrent(record);
+    return !_disposed && !needsReload && current;
   }
 
   /// Shows a credential's secret for [revealDuration] after device
@@ -650,16 +631,10 @@ class SecurityController extends ChangeNotifier {
     AppLocalizations? l10n,
   }) async {
     if (busy || needsReload || _disposed) return false;
-    bool sameRecord(List<CredentialMetadata> all) => all.any(
-      (c) =>
-          c.id == record.id &&
-          c.revision == record.revision &&
-          c.secretRef == record.secretRef,
-    );
     return _authenticatedReveal(l10n, (stale) async {
-      final current = await store.credentials();
+      final current = await store.isCredentialCurrent(record);
       if (stale()) return false;
-      if (!sameRecord(current)) {
+      if (!current) {
         throw SecurityFailure(
           LocalizedText((l10n) => l10n.securityCredentialChanged),
         );
@@ -682,15 +657,14 @@ class SecurityController extends ChangeNotifier {
           LocalizedText((l10n) => l10n.securityStoredSecretUnreadable),
         );
       }
-      final latest = await store.credentials();
+      final latest = await store.isCredentialCurrent(record);
       if (stale()) return false;
-      if (!sameRecord(latest)) {
+      if (!latest) {
         throw SecurityFailure(
           LocalizedText((l10n) => l10n.securityCredentialChanged),
         );
       }
       revealedSecret = envelope['secret'] as String;
-      revealedPassphrase = envelope['passphrase'] as String?;
       revealedCredentialId = record.id;
       return true;
     });
@@ -714,11 +688,9 @@ class SecurityController extends ChangeNotifier {
       await _cancelAuthentication;
       if (stale()) return false;
       final attemptLocalizations = l10n ?? defaultLocalizations;
-      final deviceAuth = authenticator;
-      final authenticated = deviceAuth is LocalizedDeviceAuthenticator
-          ? await (deviceAuth as LocalizedDeviceAuthenticator)
-                .authenticateWithLocalizations(attemptLocalizations)
-          : await deviceAuth.authenticate();
+      final authenticated = await authenticator.authenticate(
+        attemptLocalizations,
+      );
       if (!authenticated) {
         if (epoch == _sensitiveEpoch) {
           _error = LocalizedText((l10n) => l10n.securityAuthenticationHidden);
@@ -745,7 +717,6 @@ class SecurityController extends ChangeNotifier {
     _revealTimer?.cancel();
     _revealTimer = null;
     revealedSecret = null;
-    revealedPassphrase = null;
     revealedCredentialId = null;
     revealedProxyPassword = null;
     revealedProxyId = null;

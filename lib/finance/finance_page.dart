@@ -164,14 +164,12 @@ class _FinancePageState extends State<FinancePage> {
     );
     if (picked == null || picked == fx.displayCurrency || !mounted) return;
     try {
-      await c.mutate(
-        () => c.store.saveFx(
-          FxSettings(
-            displayCurrency: picked,
-            usdToCny: fx.usdToCny,
-            eurToCny: fx.eurToCny,
-            rateDate: fx.rateDate,
-          ),
+      await c.saveFx(
+        FxSettings(
+          displayCurrency: picked,
+          usdToCny: fx.usdToCny,
+          eurToCny: fx.eurToCny,
+          rateDate: fx.rateDate,
         ),
       );
     } catch (error) {
@@ -214,59 +212,72 @@ class _FinancePageState extends State<FinancePage> {
                 showFinanceRules(context, groupScoped: groupId != null),
           ),
         ],
-        children: [
-          if (c.refreshFailed)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: RefreshFailureNotice(controller: c),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (c.refreshFailed)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: RefreshFailureNotice(controller: c),
+                  ),
+                AppChipRow(
+                  children: [
+                    AppChip(
+                      key: const ValueKey('finance-scope'),
+                      icon: Icons.folder_outlined,
+                      label: scopeLabel,
+                      onTap: pickScope,
+                    ),
+                    AppChip(
+                      key: const ValueKey('finance-currency'),
+                      label: l10n.uiFinanceDisplayChip(c.fx.displayCurrency),
+                      onTap: pickCurrency,
+                    ),
+                  ],
+                ),
+                FinanceSummaryCard(
+                  monthly: monthly,
+                  values: scope.value,
+                  renewals: scope.renewals,
+                  fx: c.fx,
+                  onMonthly: () => detail(FinanceMetric.monthly),
+                  onValue: () => detail(FinanceMetric.value),
+                  onRenewals: () => open(
+                    (_) => RenewalsPage(controller: c, groupId: groupId),
+                  ),
+                  onFx: openFx,
+                ),
+                if (incomplete > 0 || monthly.missingFx > 0)
+                  AppBanner(
+                    key: const ValueKey('finance-incomplete'),
+                    tone: AppTone.amber,
+                    icon: Icons.warning_amber_rounded,
+                    text: [
+                      if (incomplete > 0)
+                        l10n.financeIncompleteCount(incomplete),
+                      if (monthly.missingFx > 0)
+                        l10n.uiFinanceBannerMissingFx(monthly.missingFx),
+                    ].join(' · '),
+                    onTap: incomplete > 0
+                        ? () => detail(FinanceMetric.incomplete)
+                        : openFx,
+                  ),
+              ],
             ),
-          AppChipRow(
-            children: [
-              AppChip(
-                key: const ValueKey('finance-scope'),
-                icon: Icons.folder_outlined,
-                label: scopeLabel,
-                onTap: pickScope,
-              ),
-              AppChip(
-                key: const ValueKey('finance-currency'),
-                label: l10n.uiFinanceDisplayChip(c.fx.displayCurrency),
-                onTap: pickCurrency,
-              ),
-            ],
           ),
-          FinanceSummaryCard(
-            monthly: monthly,
-            values: scope.value,
-            renewals: scope.renewals,
-            fx: c.fx,
-            onMonthly: () => detail(FinanceMetric.monthly),
-            onValue: () => detail(FinanceMetric.value),
-            onRenewals: () =>
-                open((_) => RenewalsPage(controller: c, groupId: groupId)),
-            onFx: openFx,
-          ),
-          if (incomplete > 0 || monthly.missingFx > 0)
-            AppBanner(
-              key: const ValueKey('finance-incomplete'),
-              tone: AppTone.amber,
-              icon: Icons.warning_amber_rounded,
-              text: [
-                if (incomplete > 0) l10n.financeIncompleteCount(incomplete),
-                if (monthly.missingFx > 0)
-                  l10n.uiFinanceBannerMissingFx(monthly.missingFx),
-              ].join(' · '),
-              onTap: incomplete > 0
-                  ? () => detail(FinanceMetric.incomplete)
-                  : openFx,
-            ),
           _upcoming(context, c, scope.events),
-          _distribution(context, c, scope),
-          _forecast(context, c, scope.forecast),
-          _tools(context, c, scope.payments.length, scope.paid),
-          FinanceNote(
-            l10n.uiFinanceFootnote,
-            padding: const EdgeInsets.fromLTRB(32, 16, 32, 0),
+          SliverList(
+            delegate: SliverChildListDelegate([
+              _distribution(context, c, scope),
+              _forecast(context, c, scope.forecast),
+              _tools(context, c, scope.payments.length, scope.paid),
+              FinanceNote(
+                l10n.uiFinanceFootnote,
+                padding: const EdgeInsets.fromLTRB(32, 16, 32, 0),
+              ),
+            ]),
           ),
         ],
       );
@@ -279,25 +290,35 @@ class _FinancePageState extends State<FinancePage> {
     List<RenewalEvent> events,
   ) {
     final l10n = context.l10n;
-    return AppSection(
+    return AppLazySections(
       key: const ValueKey('finance-upcoming'),
-      header: l10n.financeUpcomingRenewals,
-      footer: l10n.financeRenewalEventNote(events.length),
-      children: [
-        if (events.isEmpty)
-          AppRow.custom(
-            child: AppEmptyState(
-              compact: true,
-              icon: Icons.event_available_outlined,
-              message: l10n.financeNoKnownRenewals,
-            ),
-          ),
-        for (final e in events)
-          FinanceRenewalRow(
-            event: e,
-            controller: c,
-            onTap: () => openServer(e.server.id),
-          ),
+      sections: [
+        AppListSection(
+          header: l10n.financeUpcomingRenewals,
+          footer: l10n.financeRenewalEventNote(events.length),
+          topSpacing: 22,
+          count: events.isEmpty ? 1 : events.length,
+          itemKey: (i) => events.isEmpty
+              ? const ValueKey('upcoming-empty')
+              : ValueKey('upcoming-${events[i].server.id}-${events[i].date}'),
+          itemBuilder: (context, i) {
+            if (events.isEmpty) {
+              return AppRow.custom(
+                child: AppEmptyState(
+                  compact: true,
+                  icon: Icons.event_available_outlined,
+                  message: l10n.financeNoKnownRenewals,
+                ),
+              );
+            }
+            final e = events[i];
+            return FinanceRenewalRow(
+              event: e,
+              controller: c,
+              onTap: () => openServer(e.server.id),
+            );
+          },
+        ),
       ],
     );
   }

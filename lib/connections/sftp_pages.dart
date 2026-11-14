@@ -23,21 +23,18 @@ const _pageSize = 200;
 ///
 /// Used full-screen after a standalone SFTP connection, and as a page sheet on
 /// top of a running terminal ([sheet]), where closing only ends the SFTP
-/// channel. With [ownsSession] the session is closed when the page goes away.
+/// channel. The session is closed when the page goes away.
 class SftpBrowserPage extends StatefulWidget {
   const SftpBrowserPage({
     super.key,
     required this.session,
-    this.ownsSession = true,
     this.sheet = false,
-    this.initialPath,
     this.localFiles = const SystemSftpLocalFiles(),
     this.onClosed,
     this.label,
   });
   final SftpSession session;
-  final bool ownsSession, sheet;
-  final String? initialPath;
+  final bool sheet;
   final SftpLocalFiles localFiles;
 
   /// `user@host:port`, named in the message when the app stayed too long in
@@ -52,7 +49,6 @@ class SftpBrowserPage extends StatefulWidget {
 }
 
 class _SftpBrowserPageState extends State<SftpBrowserPage>
-    with WidgetsBindingObserver
     implements BackgroundSession {
   late final SftpTransferQueue _queue;
   (bool, bool) _queueState = (false, true);
@@ -65,6 +61,8 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
   bool _showHidden = false;
   int _limit = _pageSize, _working = 0, _loadSeq = 0;
   String _requested = '/';
+  _DirectoryLoad? _directoryLoad;
+  bool _displayedDirectoryDirty = false;
   // A system picker or share sheet backgrounds the app on Android; that must
   // not look like the app being left.
   bool _externalUi = false;
@@ -75,10 +73,9 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     // A sheet over a terminal shares the terminal's connection, which the
     // terminal page keeps or closes itself.
-    if (!widget.sheet && widget.ownsSession) {
+    if (!widget.sheet) {
       BackgroundGrace.instance.register(this);
     }
     _queue = SftpTransferQueue(
@@ -91,24 +88,20 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
   }
 
   Future<void> _start() async {
-    var start = widget.initialPath;
-    if (start == null) {
-      try {
-        start = await _session.home();
-      } on SftpException catch (problem) {
-        if (_isLost(problem)) return _markEnded();
-        start = '/';
-      }
+    String start;
+    try {
+      start = await _session.home();
+    } on SftpException catch (problem) {
+      if (_isLost(problem)) return _markEnded();
+      start = '/';
     }
-    if (mounted) await _open(start, initial: true);
+    if (mounted) await _open(start);
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     BackgroundGrace.instance.unregister(this);
     _queue.removeListener(_queueChanged);
-    final owns = widget.ownsSession;
     final onClosed = widget.onClosed;
     final session = _session;
     final queue = _queue;
@@ -116,19 +109,14 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
     // goes away.
     unawaited(
       queue.shutdown().whenComplete(() async {
-        if (owns) {
-          await session.close();
-          await onClosed?.call();
-        }
+        await session.close();
+        await onClosed?.call();
         queue.dispose();
       }),
     );
     _search.dispose();
     super.dispose();
   }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {}
 
   // Kept for the short background grace period (running transfers continue);
   // when it ends the page closes, which cancels transfers and removes their
@@ -175,33 +163,63 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
 
   // ------------------------------------------------------------- loading
 
-  Future<void> _open(String path, {bool initial = false}) async {
-    final seq = ++_loadSeq;
+  Future<void> _open(String path) {
+    final current = _directoryLoad;
+    if (current != null && current.path == path) {
+      current.dirty = true;
+      return current.done;
+    }
+    final request = _DirectoryLoad(path, ++_loadSeq);
+    _directoryLoad = request;
     _requested = path;
-    setState(() => _loading = true);
+    return request.done = _loadDirectory(request);
+  }
+
+  Future<void> _loadDirectory(_DirectoryLoad request) async {
+    final path = request.path;
     try {
-      final list = await _session.list(path);
-      if (!mounted || seq != _loadSeq) return;
-      final scroll = PrimaryScrollController.maybeOf(context);
-      final changed = path != _path;
-      setState(() {
-        _path = path;
-        _entries = list;
-        _loaded = true;
-        _loadError = null;
-        _loading = false;
-        _limit = _pageSize;
-        if (changed) _search.clear();
-      });
-      if (changed && scroll != null && scroll.hasClients) scroll.jumpTo(0);
-    } on SftpException catch (problem) {
-      if (!mounted || seq != _loadSeq) return;
-      if (_isLost(problem)) return _markEnded();
-      setState(() {
-        _loading = false;
-        if (!_loaded) _loadError = problem;
-      });
-      if (_loaded) _toastError(problem);
+      do {
+        request.dirty = false;
+        setState(() => _loading = true);
+        try {
+          final list = await _session.list(path);
+          if (!mounted || request.seq != _loadSeq) return;
+          final scroll = PrimaryScrollController.maybeOf(context);
+          final changed = path != _path;
+          setState(() {
+            _path = path;
+            _entries = list;
+            _loaded = true;
+            _loadError = null;
+            _loading = false;
+            _displayedDirectoryDirty = false;
+            _limit = _pageSize;
+            if (changed) _search.clear();
+          });
+          if (changed && scroll != null && scroll.hasClients) scroll.jumpTo(0);
+        } on SftpException catch (problem) {
+          if (!mounted || request.seq != _loadSeq) return;
+          if (_isLost(problem)) return _markEnded();
+          setState(() {
+            _loading = false;
+            if (!_loaded) _loadError = problem;
+          });
+          if (_loaded) _toastError(problem);
+          if (_displayedDirectoryDirty && path != _path) {
+            _displayedDirectoryDirty = false;
+            await _open(_path);
+            return;
+          }
+        }
+        // Changes during this listing need one follow-up, not another listing
+        // per completed upload. Navigation still supersedes the old request.
+      } while (mounted &&
+          request.seq == _loadSeq &&
+          request.dirty &&
+          !_closing &&
+          !_ended);
+    } finally {
+      if (identical(_directoryLoad, request)) _directoryLoad = null;
     }
   }
 
@@ -423,10 +441,17 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
   void _transferFinished(SftpTransferItem item) {
     if (!mounted) return;
     final l10n = context.l10n;
+    final shownPath = _loading ? _requested : _path;
     if (item.kind == SftpTransferKind.upload &&
-        item.state == SftpTransferState.done &&
-        p.posix.dirname(item.remotePath) == _path) {
-      unawaited(_open(_path));
+        item.state == SftpTransferState.done) {
+      final directory = p.posix.dirname(item.remotePath);
+      if (directory == shownPath) {
+        unawaited(_open(shownPath));
+      } else if (directory == _path) {
+        // Keep navigation in charge; refresh this directory only if the
+        // requested directory fails and the previous listing stays visible.
+        _displayedDirectoryDirty = true;
+      }
     }
     if (item.state == SftpTransferState.done &&
         item.kind == SftpTransferKind.download &&
@@ -882,4 +907,12 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
       ),
     );
   }
+}
+
+class _DirectoryLoad {
+  _DirectoryLoad(this.path, this.seq);
+  final String path;
+  final int seq;
+  late final Future<void> done;
+  bool dirty = false;
 }

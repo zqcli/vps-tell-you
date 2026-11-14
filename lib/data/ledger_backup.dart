@@ -5,7 +5,7 @@ part of 'ledger_store.dart';
 /// emits version 2 (adds providers and each server's provider link); the reader
 /// also accepts version 1, which has neither. Package fields written by app
 /// versions 6–8 into version 2 files are ignored.
-class LedgerBackupSnapshot {
+final class LedgerBackupSnapshot {
   LedgerBackupSnapshot._({
     required this.exportedAt,
     required this.providers,
@@ -21,7 +21,6 @@ class LedgerBackupSnapshot {
   static const _supportedVersions = [1, 2];
   static const maxBytes = 10 * 1024 * 1024;
   static const maxRows = 20000;
-  static List<String> get exclusions => exclusionsFor(defaultLocalizations);
   static List<String> exclusionsFor(AppLocalizations l10n) => [
     l10n.backupExcludedSecrets,
     l10n.backupExcludedConnections,
@@ -44,7 +43,9 @@ class LedgerBackupSnapshot {
     'service_periods': servicePeriods.length,
   });
 
-  String encode() => jsonEncode({
+  String encode() => _encoded;
+
+  late final String _encoded = jsonEncode({
     'format': format,
     'version': version,
     'exported_at': exportedAt,
@@ -454,56 +455,51 @@ class LedgerRestorePreview {
     : _conflicts = List.unmodifiable(conflicts);
   final LedgerBackupSnapshot snapshot;
   final List<LocalizedText> _conflicts;
-  List<String> get conflicts => conflictsFor(defaultLocalizations);
   List<String> conflictsFor(AppLocalizations l10n) => [
     for (final conflict in _conflicts) conflict.messageFor(l10n),
   ];
   Map<String, int> get counts => snapshot.counts;
-  List<String> get exclusions => LedgerBackupSnapshot.exclusions;
-  bool get canRestore => conflicts.isEmpty;
+  bool get canRestore => _conflicts.isEmpty;
 }
 
 extension LedgerBackupStore on LedgerStore {
-  Future<LedgerBackupSnapshot> exportLedgerBackup() => _db.transaction((
-    txn,
-  ) async {
-    Future<List<Map<String, Object?>>> rows(
-      String table,
-      List<String> columns,
-    ) async => (await txn.query(
-      table,
-      columns: columns,
-      orderBy: 'id',
-    )).map((r) => Map<String, Object?>.from(r)).toList();
-    final serverRows = await rows('servers', _backupServerColumnsV2);
-    // Preserve the existing v1 nonempty-label contract without writing a
-    // business provider or fabricating any restored authorization. The local
-    // unspecified/blank field itself is never changed by export.
-    for (final server in serverRows) {
-      if ((server['vendor'] as String).trim().isEmpty) {
-        server['vendor'] = legacyUnknownVendor;
+  Future<LedgerBackupSnapshot> exportLedgerBackup() async {
+    final data = await _db.transaction((txn) async {
+      Future<List<Map<String, Object?>>> rows(
+        String table,
+        List<String> columns,
+      ) async => (await txn.query(
+        table,
+        columns: columns,
+        orderBy: 'id',
+      )).map((r) => Map<String, Object?>.from(r)).toList();
+      final serverRows = await rows('servers', _backupServerColumnsV2);
+      // Keep the v1 nonempty-label contract without changing the local ledger.
+      for (final server in serverRows) {
+        if ((server['vendor'] as String).trim().isEmpty) {
+          server['vendor'] = legacyUnknownVendor;
+        }
       }
-    }
-    final snapshot = LedgerBackupSnapshot._validated({
-      'format': LedgerBackupSnapshot.format,
-      'version': LedgerBackupSnapshot.version,
-      'exported_at': clock().toUtc().toIso8601String(),
-      'providers': await rows('providers', _backupProviderColumns),
-      'groups': await rows('server_groups', _backupGroupColumns),
-      'servers': serverRows,
-      'payments': await rows('payments', _backupPaymentColumns),
-      'service_periods': await rows('service_periods', _backupPeriodColumns),
-      'fx': (await txn.query(
-        'finance_settings',
-        columns: _backupFxColumns,
-        where: 'id = 1',
-      )).single,
+      return {
+        'format': LedgerBackupSnapshot.format,
+        'version': LedgerBackupSnapshot.version,
+        'exported_at': clock().toUtc().toIso8601String(),
+        'providers': await rows('providers', _backupProviderColumns),
+        'groups': await rows('server_groups', _backupGroupColumns),
+        'servers': serverRows,
+        'payments': await rows('payments', _backupPaymentColumns),
+        'service_periods': await rows('service_periods', _backupPeriodColumns),
+        'fx': (await txn.query(
+          'finance_settings',
+          columns: _backupFxColumns,
+          where: 'id = 1',
+        )).single,
+      };
     });
-    if (utf8.encode(snapshot.encode()).length > LedgerBackupSnapshot.maxBytes) {
-      throw LocalizedFormatException((l10n) => l10n.backupTooLarge);
-    }
+    final snapshot = LedgerBackupSnapshot._validated(data);
+    _checkEncodedBackupSize(snapshot);
     return snapshot;
-  });
+  }
 
   Future<LedgerRestorePreview> previewLedgerRestore(
     LedgerBackupSnapshot snapshot,
@@ -512,68 +508,63 @@ extension LedgerBackupStore on LedgerStore {
     await _backupConflicts(_db, withProviders: snapshot.providers.isNotEmpty),
   );
 
-  Future<void> restoreLedgerBackup(
-    LedgerBackupSnapshot snapshot, {
-    Future<void> Function(int inserted)? afterInsert,
-  }) async {
-    // Re-validate before starting a write transaction. Immutable snapshots prevent
-    // callers from changing the checked data while the transaction is awaited.
-    final checked = LedgerBackupSnapshot.decode(snapshot.encode());
+  Future<void> restoreLedgerBackup(LedgerBackupSnapshot snapshot) async {
+    // Snapshots can only be constructed by the validator and are immutable.
+    // A v1 file can grow when normalized, so check its encoded size as well.
+    _checkEncodedBackupSize(snapshot);
     await _db.transaction((txn) async {
       if ((await _backupConflicts(
         txn,
-        withProviders: checked.providers.isNotEmpty,
+        withProviders: snapshot.providers.isNotEmpty,
       )).isNotEmpty) {
         throw LocalizedStateError((l10n) => l10n.restoreRequiresEmptyLedger);
       }
-      var inserted = 0;
-      Future<void> insert(String table, Map<String, Object?> row) async {
-        await txn.insert(
-          table,
-          row,
-          conflictAlgorithm: ConflictAlgorithm.abort,
-        );
-        await afterInsert?.call(++inserted);
+      final batch = txn.batch();
+      for (final row in snapshot.providers) {
+        batch.insert('providers', {...row, 'revision': 0});
       }
-
-      for (final row in checked.providers) {
-        await insert('providers', {...row, 'revision': 0});
+      for (final row in snapshot.groups) {
+        batch.insert('server_groups', row);
       }
-      for (final row in checked.groups) {
-        await insert('server_groups', row);
-      }
-      for (final row in checked.servers) {
-        await insert('servers', {...row, 'notes': ''});
+      for (final row in snapshot.servers) {
+        batch.insert('servers', {...row, 'notes': ''});
         // Schema 6 creates the ordinary reminder default on every server insert.
         // Imported records must remain silent until explicitly enabled again.
-        await txn.update(
+        batch.update(
           'reminder_rules',
           {'enabled': 0},
           where: 'server_id = ?',
           whereArgs: [row['id']],
         );
       }
-      for (final row in checked.payments) {
-        await insert('payments', {
+      for (final row in snapshot.payments) {
+        batch.insert('payments', {
           ...row,
           'note': '',
           'request_fingerprint': _backupPaymentFingerprint(row),
         });
       }
-      for (final row in checked.servicePeriods) {
-        await insert('service_periods', row);
+      for (final row in snapshot.servicePeriods) {
+        batch.insert('service_periods', row);
       }
+      await batch.commit(noResult: true);
       // FX is one documented singleton; destination app/notification preferences
       // and any unrelated security records are intentionally left alone.
       final updated = await txn.update(
         'finance_settings',
-        checked.fx,
+        snapshot.fx,
         where: 'id = 1',
       );
       if (updated != 1) {
         throw LocalizedStateError((l10n) => l10n.restoreMissingRateSettings);
       }
     });
+  }
+}
+
+void _checkEncodedBackupSize(LedgerBackupSnapshot snapshot) {
+  if (utf8.encode(snapshot.encode()).length > LedgerBackupSnapshot.maxBytes) {
+    throw LocalizedFormatException((l10n) => l10n.backupTooLarge);
   }
 }
 

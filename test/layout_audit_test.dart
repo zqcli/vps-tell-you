@@ -342,6 +342,7 @@ void main() {
       testWidgets('audit $locale ${size.key} SFTP', (tester) async {
         final tag = '$locale-${size.key}';
         final session = FakeSftpSession()
+          ..homePath = '/home/user'
           ..dir('/home')
           ..dir('/home/user')
           ..file('/home/user/notes.txt', 'hello\nworld')
@@ -349,7 +350,7 @@ void main() {
           ..link('/home/user/shortcut');
         await mount(
           tester,
-          SftpBrowserPage(session: session, initialPath: '/home/user'),
+          SftpBrowserPage(session: session),
           locale: locale,
           size: size.value,
         );

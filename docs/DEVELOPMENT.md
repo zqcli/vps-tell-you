@@ -1,8 +1,8 @@
 # VPS Tell You 开发者指南
 
-> 面向使用者的介绍见根目录 [README](../README.md)（[English](../README.en.md)）。本文是从旧 README 迁移而来的开发、数据规则与安全边界说明，对应应用版本 0.5.0。
+> 面向使用者的介绍见根目录 [README](../README.md)（[English](../README.en.md)）。本文记录当前 0.8.0 开发分支的代码结构、数据规则与验证要求。
 
-VPS Tell You 是本地优先的个人 VPS 台账，Flutter 原生应用。最新发布版本 **0.5.0**（`pubspec.yaml` 为 0.7.0+12），`dev` 分支包含即将发布的 **0.7.0**（含 0.6.0、0.6.1 的全部改动）（未发布，见 [CHANGELOG](../CHANGELOG.md)）。界面采用 iOS 风格的统一移动端设计，iOS 与 Android 共用同一套组件和交互，规范见 [MOBILE_UI_REDESIGN](MOBILE_UI_REDESIGN.md)。Android / iOS 工程已生成，Linux 用于原生开发与验证。
+VPS Tell You 是本地优先的个人 VPS 台账，Flutter 原生应用。当前集成候选为 **0.8.0+2（未发布）**，结合新版配色、导航和交互与工程组织、性能优化；数据库仍为 schema v14，备份写入 v2 并兼容读取 v1/v2，无新增依赖。界面规范见 [MOBILE_UI_REDESIGN](MOBILE_UI_REDESIGN.md)，更新记录见 [CHANGELOG](../CHANGELOG.md)。Android / iOS 是产品平台，Linux 用于开发与自动验证。
 
 ## 当前可以做什么
 
@@ -89,8 +89,8 @@ flutter run -d <simulator-id>
 ## 代码结构与数据规则
 
 - `lib/core`：主题色板与 `lib/core/ui` 设计组件（用法见 `lib/core/ui/README.md`）、纯 Dart 日期 / Money 值类型
-- `lib/data`：schema v14、真实旧版本的事务迁移、SQLite 事务与平台打开方式
-- `lib/servers`：本地字段模型、ChangeNotifier 控制器、列表 / 表单 / 详情
+- `lib/data`：同一 LedgerStore / 数据库按服务器、财务、安全元数据、片段、设置、备份和迁移拆分实现；schema v14、事务边界与平台打开方式保持
+- `lib/servers`：本地字段模型、台账控制器、独立的 ServerListState 搜索筛选状态、列表 / 表单 / 详情，以及分组与归档管理
 - `lib/finance`：纯 Dart 财务 / FX、付款、计算器、白名单 PNG 导出
 - `lib/security`：凭据元数据与原生存储、密钥校验、设备认证、SSH 配置、已保存代理（`proxy_models.dart` / `proxy_pages.dart`）、完整主机信任
 - `lib/connections`：SSH 服务 / xterm、临时连接、单目标 TCP、片段 / 待发送区与电源确认
@@ -108,7 +108,7 @@ USD / CNY / EUR 金额使用整数分，0 是免费、null 是未知，不跨币
 
 剩余价值逐个已知服务期间按当前续费价折算，未来完整期计整价，历史实付独立。续期以原日期锚点加月，保留月底 / 闰日语义；付款、追加期间与新到期日在同一 SQLite 事务。账户账单只计一次，不分摊至实例。付款记录可随时编辑金额 / 币种 / 日期 / 备注（不改服务期与到期日），带整行版本检查；删除为软删除（保留幂等键，不计入统计）：仅当服务器仍停在该次续费之后才可同时回退到期日与服务期，否则只删记录并保留服务期。后续编辑 / 续期不会被旧回退覆盖新资料。多期记录不允许普通编辑直接更改期限或计费类型。
 
-独立计算器明确假设到期日前连续服务，最多反推 100 年；引用计算器复制已知期间，改变估值日 / 金额不回写台账。手续费折算为显示币种后分摊，奇数分余数归买方。PNG 白名单排除名称、IP、用户、账户、备注、秘密及可选报价。保存优先 Downloads，其次 Documents；平台无法提供这两个目录时保存至应用支持目录并显示实际路径。Android / iOS 可把该白名单 PNG 交给系统分享；选择分享操作不代表对方已收到，取消与未知结果分别显示。Linux 仅本地保存。
+独立计算器明确假设到期日前连续服务，最多反推 100 年；引用计算器复制已知期间，改变估值日 / 金额不回写台账。手续费折算为显示币种后分摊，奇数分余数归买方。PNG 白名单排除名称、IP、用户、账户、备注、秘密及可选报价。桌面保存优先 Downloads，其次 Documents；平台无法提供这两个目录时保存至应用支持目录并显示实际路径。Android / iOS 预览仅提供系统分享，可在分享面板中存储图像或存到文件，不提供独立本地保存按钮；选择分享操作不代表对方已收到，取消与未知结果分别显示。Linux 仅本地保存。
 
 编辑使用版本检查。归档撤销只恢复归档标记；分组删除不会把旧分组复活。写入成功但读取失败会保留成功结果；当前页面显示重读提示，并暂停后续修改直到重读成功，避免重复提交或把已提交写入误判为失败。
 
@@ -151,7 +151,7 @@ dartssh2 的公开核验回调只返回 SHA-256 指纹。本应用仅观察首�
 
 应用进入后台时先保留会话一小段宽限时间（iOS 由系统决定，通常约 30 秒；Android 固定 30 秒，实现见 `lib/core/background_grace.dart`），超时或退出应用则清理连接；后台常驻不受保证，长任务建议远端 tmux / screen。SSH / SFTP / TCP 检测的代理设置见 [SSH_TERMINAL_UX](SSH_TERMINAL_UX.md)。浏览器没有原生 TCP，不提供 SSH 中转后端。Android / iOS 键盘、IME、旋转、切网、后台与真实 VPS 兼容性仍须设备验证。
 
-完整自动测试（约 1390 项，dev 上最近一次全量 1388/1388 通过）需要独立本地 SSH fixture 的 Python 3.10+ 依赖，代理端到端测试也用它；代理 HTTPS 测试需要 `openssl` 命令。它不创建 OS 账户、authorized_keys 或实际访问权限：
+完整自动测试（本候选实际结果见 STATUS，不沿用历史测试数量）需要独立本地 SSH fixture 的 Python 3.10+ 依赖，代理端到端测试也用它；代理 HTTPS 测试需要 `openssl` 命令。它不创建 OS 账户、authorized_keys 或实际访问权限：
 
 ```sh
 python3 -m venv .ssh-test-venv

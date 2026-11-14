@@ -12,7 +12,7 @@ How to add entries (the app shows this file under Settings / About / What’s Ne
 This comment is not shown.
 -->
 
-## 0.7.0 — 2026-10-25
+## 0.8.0 — Unreleased
 
 ### Changed
 
@@ -26,12 +26,20 @@ This comment is not shown.
 - Empty states share one look: icon, one sentence and one action — also for “no results” and “failed to load”
 - Secondary text has higher contrast (≥ 4.5:1 in light and dark); date numerals are neutral, only “N days left” is coloured by status
 
+- Improve responsiveness when searching or changing favorites, appearance, exchange rates and groups, with fewer unrelated data refreshes and reminder reschedules
+- Improve payment history, cost details, renewal and archive lists with many records while keeping the existing layout and interactions
+- Reduce resource use during long SFTP downloads and improve directory refreshes after multiple uploads and progress updates when file size is unknown
+- Improve caret movement in the SFTP text editor and restoration of larger ledger backups while preserving validation and cancellation behavior
+- Separate search and filter notifications into `ServerListState`, cache finance projections and lazily build long finance and archive lists; split `LedgerStore` into server, finance, security and snippet modules and move management pages into their owning modules
+- Recheck credentials and proxies by ID, revision and secret reference before connecting; restore backups with a batch inside one transaction, retaining rollback, cancellation and security regressions. Schema remains v14, backups write v2 and read v1/v2, with no new dependencies
+
 ### Fixed
 
 - The page underneath no longer briefly grows a back button while a detail page slides in
 - Long titles in sheet toolbars (for example “Currencies & Reference Rates”) are no longer cut off too early
 - Search fields now show Cancel while active; Cancel, the keyboard’s Search key or scrolling put the keyboard away, in every search field
-- English layout fixes: the Servers summary stays on one row; shorter search hints, hardware labels and form rows
+- English layout fixes: the Servers summary keeps three columns and hardware values stay on one line; shorter search hints and form rows. Show Approx only for actual currency conversion, not again when the original currency already matches the display currency
+- Tapping empty space around search also dismisses the keyboard; mobile remaining-value PNG previews offer system sharing only, without a separate local-save button
 
 ## 0.6.1 — 2026-10-23
 

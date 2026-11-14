@@ -4,6 +4,7 @@ import '../l10n/locale_preference.dart';
 import '../core/app_theme.dart' show showFailure;
 import '../core/ui/ui.dart';
 import '../core/value_types.dart';
+import '../data/ledger_store.dart';
 import '../servers/ledger_controller.dart';
 import '../servers/refresh_failure_notice.dart';
 import 'finance_models.dart';
@@ -227,7 +228,7 @@ class PaymentDetailPage extends StatelessWidget {
 
 /// Page-sheet form editing the bookkeeping of a payment. It never changes
 /// service periods, the due date or the cycle count; saving is guarded by the
-/// row the form was opened with ([LedgerStore.editPayment]).
+/// row the form was opened with (`LedgerFinance.editPayment`).
 class PaymentEditForm extends StatefulWidget {
   const PaymentEditForm({
     super.key,

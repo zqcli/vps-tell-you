@@ -8,7 +8,7 @@
 
 **A local-first ledger for your personal VPS fleet: costs, renewals, and quick SSH / SFTP.**
 
-[![Version](https://img.shields.io/badge/version-0.5.0-blue)](CHANGELOG.en.md)
+[![Version](https://img.shields.io/badge/version-0.8.0-blue)](CHANGELOG.en.md)
 [![Release](https://img.shields.io/github/v/release/zqcli/vps-tell-you)](https://github.com/zqcli/vps-tell-you/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/zqcli/vps-tell-you/ci.yml?branch=dev&label=CI)](https://github.com/zqcli/vps-tell-you/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -131,7 +131,7 @@ For the full boundaries see the [developer guide](docs/DEVELOPMENT.md) (Chinese)
 
 ## Install
 
-There are **no prebuilt binaries yet**; the latest release is 0.5.0 (source-only), and `dev` contains the upcoming 0.7.0 (see the [changelog](CHANGELOG.en.md)). You build the app from source with Flutter 3.47.6 (stable).
+This branch contains the **0.8.0+2 integration candidate (unreleased)**, combining the redesigned colours, navigation and interactions with data, long-list and SFTP engineering improvements (see the [changelog](CHANGELOG.en.md)). Build from source with Flutter 3.47.6 (stable).
 
 ```sh
 git clone https://github.com/zqcli/vps-tell-you.git
@@ -183,7 +183,7 @@ Issues and pull requests are welcome. Please read the [developer guide](docs/DEV
 ```sh
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze
-VPS_SSH_FIXTURE_PYTHON="$PWD/.ssh-test-venv/bin/python" flutter test   # about 1390 tests
+VPS_SSH_FIXTURE_PYTHON="$PWD/.ssh-test-venv/bin/python" flutter test   # candidate verification: docs/STATUS.md
 python3 tool/build_catalog.py --check
 ```
 

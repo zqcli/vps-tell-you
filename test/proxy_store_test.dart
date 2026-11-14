@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
+import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations_en.dart';
 import 'package:vps_tell_you/security/proxy_models.dart';
 import 'package:vps_tell_you/security/secret_store.dart';
@@ -35,7 +36,7 @@ class FakeAuth implements DeviceAuthenticator {
   bool allowed = true;
   int calls = 0;
   @override
-  Future<bool> authenticate() async {
+  Future<bool> authenticate(AppLocalizations l10n) async {
     calls++;
     return allowed;
   }
@@ -175,6 +176,37 @@ void main() {
     expect(security.proxyById(id)!.secretRef, isNull);
     expect(proxySecrets(), isEmpty);
   });
+
+  test(
+    'proxy lookup handles null references and rejects stale metadata',
+    () async {
+      final id = await add();
+      final original = (await store.proxyById(id))!;
+      expect(original.secretRef, isNull);
+      expect(await store.isProxyCurrent(original), isTrue);
+      expect(await store.proxyById('missing'), isNull);
+
+      expect(
+        await security.saveProxy(
+          existing: original,
+          name: original.name,
+          kind: original.kind,
+          host: original.host,
+          port: original.port,
+          username: 'alice',
+          password: 'replacement-password',
+        ),
+        id,
+      );
+      final updated = (await store.proxyById(id))!;
+      expect(updated.secretRef, isNotNull);
+      expect(await store.isProxyCurrent(original), isFalse);
+      expect(await store.isProxyCurrent(updated), isTrue);
+      expect(await security.deleteProxy(updated), isTrue);
+      expect(await store.proxyById(id), isNull);
+      expect(await store.isProxyCurrent(updated), isFalse);
+    },
+  );
 
   test('validation: nothing is written for bad input', () async {
     Future<void> bad(
