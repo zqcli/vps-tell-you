@@ -88,7 +88,6 @@ class _GalleryState extends State<Gallery> {
           ),
           const AppRow(
             icon: Icons.folder_outlined,
-            iconColor: AppTints.orange,
             title: 'Groups and a very long English setting title',
             subtitle: 'Organise servers by environment',
             value: 'Production',
@@ -278,13 +277,7 @@ class _GalleryState extends State<Gallery> {
           ),
           AppButton(
             label: 'Import from panel account',
-            kind: AppButtonKind.tonal,
-            onPressed: () {},
-          ),
-          AppButton(
-            label: 'Delete everything',
             kind: AppButtonKind.plain,
-            destructive: true,
             onPressed: () {},
           ),
         ],
@@ -781,13 +774,18 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('push')));
       await tester.pumpAndSettle();
       expect(find.text('detail body'), findsOneWidget);
-      // Back button is labelled with the previous page's title.
+      // iOS 26 back button: a chevron circle without text, still labelled
+      // with the previous page's title for accessibility.
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('app-nav-back')),
           matching: find.text('Servers'),
         ),
-        findsOneWidget,
+        findsNothing,
+      );
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('app-nav-back'))).label,
+        'Servers',
       );
       await tester.tap(find.byKey(const ValueKey('app-nav-back')));
       await tester.pumpAndSettle();
@@ -848,11 +846,6 @@ void main() {
   });
 
   test('ProviderAvatar helpers are stable and sensible', () {
-    expect(
-      ProviderAvatar.colorFor('RackNerd'),
-      ProviderAvatar.colorFor(' racknerd '),
-    );
-    expect(ProviderAvatar.colorFor(null), AppTints.grey);
     expect(ProviderAvatar.initialsFor('RackNerd'), 'RN');
     expect(ProviderAvatar.initialsFor('Digital Ocean'), 'DO');
     expect(ProviderAvatar.initialsFor('Hetzner'), 'He');

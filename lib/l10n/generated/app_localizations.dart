@@ -3819,7 +3819,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverSearchHint.
   ///
   /// In zh, this message translates to:
-  /// **'搜索名称、地址、厂商、用途或地区'**
+  /// **'搜索服务器'**
   String get serverSearchHint;
 
   /// No description provided for @serverAll.
@@ -5085,7 +5085,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectionAddressHint.
   ///
   /// In zh, this message translates to:
-  /// **'IPv4 / IPv6 / 域名'**
+  /// **'IP 或域名'**
   String get connectionAddressHint;
 
   /// No description provided for @connectionValidHost.
@@ -9069,6 +9069,54 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'同样的内容也公开发布在上面的地址。'**
   String get r18PrivacyPublicFooter;
+
+  /// No description provided for @r20ServersMonthlyCost.
+  ///
+  /// In zh, this message translates to:
+  /// **'月费用参考'**
+  String get r20ServersMonthlyCost;
+
+  /// No description provided for @r20FxRatesSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'参考汇率'**
+  String get r20FxRatesSection;
+
+  /// No description provided for @r20ToolsTcpTile.
+  ///
+  /// In zh, this message translates to:
+  /// **'TCP 连接测试'**
+  String get r20ToolsTcpTile;
+
+  /// No description provided for @r20PeriodShortMonth.
+  ///
+  /// In zh, this message translates to:
+  /// **'月'**
+  String get r20PeriodShortMonth;
+
+  /// No description provided for @r20PeriodShortQuarter.
+  ///
+  /// In zh, this message translates to:
+  /// **'季'**
+  String get r20PeriodShortQuarter;
+
+  /// No description provided for @r20PeriodShortYear.
+  ///
+  /// In zh, this message translates to:
+  /// **'年'**
+  String get r20PeriodShortYear;
+
+  /// No description provided for @r20TrafficPerPeriod.
+  ///
+  /// In zh, this message translates to:
+  /// **'{amount}/{period}'**
+  String r20TrafficPerPeriod(String amount, String period);
+
+  /// No description provided for @r20ServerExpiredShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'已过期 {p0} 天 · 待核实'**
+  String r20ServerExpiredShort(int p0);
 }
 
 class _AppLocalizationsDelegate

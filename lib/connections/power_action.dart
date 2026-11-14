@@ -4,6 +4,7 @@ import '../l10n/locale_preference.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
+import '../core/ui/app_swipe_row.dart' show swipeForegroundFor;
 import 'ssh_service.dart';
 import 'snippet.dart';
 
@@ -156,7 +157,7 @@ class _PowerTargetDialogState extends State<_PowerTargetDialog> {
             key: const ValueKey('power-confirm-submit'),
             style: FilledButton.styleFrom(
               backgroundColor: context.palette.red,
-              foregroundColor: Colors.white,
+              foregroundColor: swipeForegroundFor(context.palette.red),
             ),
             onPressed: current && !_submitted && _input.text == widget.target
                 ? () {

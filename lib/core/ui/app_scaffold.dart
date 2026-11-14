@@ -1,16 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart'
     show
         CupertinoButton,
         CupertinoPageScaffoldBackgroundColor,
-        CupertinoSliverNavigationBar,
+        CupertinoSheetRoute,
         CupertinoSliverRefreshControl,
         showCupertinoSheet;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter/services.dart'
+    show HapticFeedback, SystemUiOverlayStyle;
 
 import '../../l10n/locale_preference.dart';
 import '../app_palette.dart';
 import 'app_glass.dart';
+import 'app_nav_motion.dart';
+import 'app_scroll_edge.dart';
 
 /// Remembers the title of each page so that a pushed page can label its back
 /// button with the previous page's title ("‹ Servers"), like iOS.
@@ -22,6 +27,7 @@ import 'app_glass.dart';
 abstract final class AppRouteTitles {
   static final _titles = Expando<String>('AppRouteTitles.title');
   static final _previous = Expando<Route<dynamic>>('AppRouteTitles.previous');
+  static final _next = Expando<Route<dynamic>>('AppRouteTitles.next');
 
   /// Creates an observer recording the route stack. Use one per `Navigator`
   /// (`MaterialApp.navigatorObservers`).
@@ -32,6 +38,16 @@ abstract final class AppRouteTitles {
     final previous = _previous[route];
     return previous == null ? null : _titles[previous];
   }
+
+  /// The route most recently pushed on top of [route] (it stays set while
+  /// that route is being popped, so a reversing transition keeps its kind).
+  /// `null` without the observer.
+  static Route<dynamic>? nextOf(Route<dynamic> route) => _next[route];
+
+  /// Whether [route] is covered by a sheet (`showAppModal` /
+  /// `showCupertinoSheet`) rather than by a full-screen page.
+  static bool coveredBySheet(Route<dynamic> route) =>
+      _next[route] is CupertinoSheetRoute;
 
   /// Registers [title] as the title of the route that owns [context].
   static void register(BuildContext context, String title) {
@@ -44,33 +60,45 @@ class _TitleObserver extends NavigatorObserver {
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     AppRouteTitles._previous[route] = previousRoute;
+    if (previousRoute != null) AppRouteTitles._next[previousRoute] = route;
   }
 
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
     if (newRoute != null && oldRoute != null) {
-      AppRouteTitles._previous[newRoute] = AppRouteTitles._previous[oldRoute];
+      final below = AppRouteTitles._previous[oldRoute];
+      AppRouteTitles._previous[newRoute] = below;
+      if (below != null) AppRouteTitles._next[below] = newRoute;
     }
   }
 }
 
-/// Button for the navigation bar: either a 24 px primary-coloured icon or a
-/// text label.
+/// Button for the navigation bar, following the iOS 26 bar-item rules:
+///
+/// * **Secondary** (default): monochrome – the glyph / label uses the text
+///   colour. Neighbouring secondary buttons of `AppScaffold.actions` are
+///   grouped into ONE capsule (glass on iOS ≥ 26, a subtle fill otherwise).
+/// * **Primary** (`primary: true`): the single prominent action ("+", "Save")
+///   – an accent-tinted capsule with an on-accent glyph. It is never grouped.
+/// * **Bare** (`bare: true`): a plain accent glyph for use inside rows (not in
+///   a bar): no capsule.
 ///
 /// ```dart
 /// AppScaffold(title: l10n.servers, actions: [
-///   AppNavButton.icon(Icons.add, tooltip: l10n.add, onPressed: addServer),
-///   AppNavButton.text(l10n.edit, onPressed: edit),
+///   AppNavButton.icon(Icons.tune, tooltip: l10n.filter, onPressed: filter),
+///   AppNavButton.icon(Icons.add, primary: true, tooltip: l10n.add, onPressed: add),
 /// ], …)
 /// ```
 class AppNavButton extends StatelessWidget {
-  /// Icon button (40 × 40 hit area).
+  /// Icon button (40 × 36 inside its capsule).
   const AppNavButton.icon(
     IconData this.icon, {
     super.key,
     required this.onPressed,
     this.tooltip,
     this.color,
+    this.primary = false,
+    this.bare = false,
   }) : label = null,
        bold = false;
 
@@ -81,63 +109,184 @@ class AppNavButton extends StatelessWidget {
     required this.onPressed,
     this.bold = false,
     this.color,
+    this.primary = false,
+    this.bare = false,
   }) : icon = null,
        tooltip = null;
 
   final IconData? icon;
   final String? label;
 
-  /// `null` renders the disabled (grey) look.
+  /// `null` renders the disabled look.
   final VoidCallback? onPressed;
   final String? tooltip;
   final bool bold;
 
-  /// Overrides the primary colour (e.g. red for a destructive action).
+  /// Overrides the glyph colour (e.g. red for a destructive action, amber for
+  /// an active favourite star).
   final Color? color;
+
+  /// The one prominent, accent-tinted action of a bar.
+  final bool primary;
+
+  /// Plain accent glyph without a capsule (inside rows).
+  final bool bare;
+
+  static const double _height = 36;
+
+  /// Glyph / label colour of this button.
+  Color _foreground(AppPalette p) {
+    if (primary) return onPressed == null ? p.text3 : p.onPrimary;
+    if (onPressed == null) return p.text3;
+    return color ?? (bare ? p.primary : p.text);
+  }
+
+  /// The tappable glyph without any capsule around it.
+  Widget _item(BuildContext context) {
+    final p = context.palette;
+    final fg = _foreground(p);
+    final Widget child = icon != null
+        ? SizedBox(
+            width: primary ? 38 : 40,
+            height: _height,
+            child: Center(child: Icon(icon, size: 22, color: fg)),
+          )
+        : Padding(
+            padding: EdgeInsets.symmetric(horizontal: primary ? 12 : 9),
+            child: SizedBox(
+              height: _height,
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: bold || primary
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                    color: fg,
+                  ),
+                ),
+              ),
+            ),
+          );
+    final button = CupertinoButton(
+      padding: EdgeInsets.zero,
+      minimumSize: const Size(36, _height),
+      onPressed: onPressed,
+      child: child,
+    );
+    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Inside a shared capsule only the glyph is drawn.
+    if (context.getInheritedWidgetOfExactType<_NavGroupScope>() != null) {
+      return _item(context);
+    }
+    if (bare) {
+      final p = context.palette;
+      final fg = _foreground(p);
+      final button = CupertinoButton(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: const Size(40, 40),
+        onPressed: onPressed,
+        child: icon != null
+            ? Icon(icon, size: 24, color: fg)
+            : Text(label!, style: TextStyle(fontSize: 17, color: fg)),
+      );
+      return tooltip == null
+          ? button
+          : Tooltip(message: tooltip!, child: button);
+    }
+    return _NavCapsule(
+      primary: primary,
+      enabled: onPressed != null,
+      children: [_item(context)],
+    );
+  }
+}
+
+/// Marks the subtree of a shared capsule: [AppNavButton]s inside draw only
+/// their glyph (the capsule paints the background).
+class _NavGroupScope extends InheritedWidget {
+  const _NavGroupScope({required super.child});
+
+  @override
+  bool updateShouldNotify(_NavGroupScope old) => false;
+}
+
+/// Capsule that holds one or more bar items (iOS 26 toolbar grouping).
+class _NavCapsule extends StatelessWidget {
+  const _NavCapsule({
+    required this.children,
+    this.primary = false,
+    this.enabled = true,
+  });
+
+  final List<Widget> children;
+  final bool primary;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final fg = onPressed == null ? p.text3 : (color ?? p.primary);
-    final Widget child = icon != null
-        ? Icon(icon, size: 24, color: fg)
-        : Text(
-            label!,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-              color: fg,
-            ),
-          );
-    // iOS 26: the control floats as a small glass capsule / circle.
-    final liquid = context.glassStyle.isLiquid;
-    final button = CupertinoButton(
-      padding: EdgeInsets.symmetric(horizontal: liquid ? 2 : 8),
-      minimumSize: const Size(40, 40),
-      onPressed: onPressed,
-      child: liquid
-          ? AppGlass(
-              kind: AppGlassKind.control,
-              borderRadius: AppGlass.capsule,
-              blur: false,
-              child: icon != null
-                  ? SizedBox(width: 36, height: 36, child: Center(child: child))
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      child: child,
-                    ),
-            )
-          : child,
+    final row = _NavGroupScope(
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
     );
-    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
+    final Widget capsule;
+    if (primary) {
+      capsule = DecoratedBox(
+        decoration: BoxDecoration(
+          color: enabled ? p.primary : Color.alphaBlend(p.fill, p.surface),
+          borderRadius: AppGlass.capsule,
+        ),
+        child: row,
+      );
+    } else {
+      capsule = AppGlass(
+        kind: AppGlassKind.control,
+        borderRadius: AppGlass.capsule,
+        blur: false,
+        frostedFill: p.fill,
+        child: row,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: capsule,
+    );
   }
 }
 
+/// Lays out the `actions:` of a bar: runs of secondary [AppNavButton]s share
+/// one capsule, a primary button stands alone, anything else is kept as is.
+List<Widget> _groupNavActions(List<Widget> actions) {
+  final out = <Widget>[];
+  var run = <Widget>[];
+  void flush() {
+    if (run.isEmpty) return;
+    out.add(run.length == 1 ? run.first : _NavCapsule(children: run));
+    run = <Widget>[];
+  }
+
+  for (final a in actions) {
+    if (a is AppNavButton && !a.primary && !a.bare) {
+      run.add(a);
+    } else {
+      flush();
+      out.add(a);
+    }
+  }
+  flush();
+  return out;
+}
+
+/// iOS 26 back button: a neutral circle with a chevron. The previous page's
+/// title is kept as the accessibility label and tooltip.
 class _BackButton extends StatelessWidget {
   const _BackButton({required this.label});
 
@@ -147,18 +296,6 @@ class _BackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final tooltip = MaterialLocalizations.of(context).backButtonTooltip;
-    final liquid = context.glassStyle.isLiquid;
-    Widget wrap(Widget row) => liquid
-        ? AppGlass(
-            kind: AppGlassKind.control,
-            borderRadius: AppGlass.capsule,
-            blur: false,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(10, 7, 12, 7),
-              child: row,
-            ),
-          )
-        : row;
     return Tooltip(
       message: tooltip,
       child: Semantics(
@@ -168,32 +305,25 @@ class _BackButton extends StatelessWidget {
         onTap: () => Navigator.maybePop(context),
         child: CupertinoButton(
           key: const ValueKey('app-nav-back'),
-          padding: liquid
-              ? const EdgeInsets.symmetric(horizontal: 2)
-              : const EdgeInsetsDirectional.only(end: 8),
+          padding: EdgeInsets.zero,
           minimumSize: const Size(44, 44),
           onPressed: () => Navigator.maybePop(context),
-          child: wrap(
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
+          child: AppGlass(
+            kind: AppGlassKind.control,
+            borderRadius: AppGlass.capsule,
+            blur: false,
+            frostedFill: p.fill,
+            child: SizedBox(
+              width: 36,
+              height: 36,
+              child: Center(
+                child: Icon(
                   Icons.arrow_back_ios_new_rounded,
-                  size: 20,
-                  color: p.primary,
+                  size: 18,
+                  color: p.text,
                   textDirection: Directionality.of(context),
                 ),
-                const SizedBox(width: 2),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 110),
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 17, color: p.primary),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -369,9 +499,11 @@ class _AppScaffoldState extends State<AppScaffold> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final l10n = context.l10n;
-    final canPop = Navigator.of(context).canPop();
+    // `isFirst`, not `Navigator.canPop`: a page that gets covered must not
+    // sprout a back button while the next one slides in.
+    final route = ModalRoute.of(context);
+    final canPop = route != null && !route.isFirst;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final liquid = context.glassStyle.isLiquid;
 
     Widget? leading = widget.leading;
     if (widget.modal) {
@@ -380,12 +512,22 @@ class _AppScaffoldState extends State<AppScaffold> {
         onPressed: widget.onCancel ?? () => Navigator.maybePop(context),
       );
     } else if (leading == null && canPop) {
-      final route = ModalRoute.of(context);
       leading = _BackButton(
         label:
             widget.backLabel ??
-            (route == null ? null : AppRouteTitles.previousTitle(route)) ??
+            AppRouteTitles.previousTitle(route) ??
             MaterialLocalizations.of(context).backButtonTooltip,
+      );
+    }
+
+    // Items arrive / leave with the route transition (not for sheets).
+    Widget? wrapItems(Widget? w) =>
+        w == null || widget.modal ? w : AppBarItemsTransition(child: w);
+
+    if (leading != null) {
+      leading = Padding(
+        padding: const EdgeInsetsDirectional.only(start: 8),
+        child: leading,
       );
     }
 
@@ -403,49 +545,56 @@ class _AppScaffoldState extends State<AppScaffold> {
                 : AppNavButton.text(
                     widget.actionLabel ?? l10n.save,
                     bold: true,
+                    primary: true,
                     onPressed: widget.onAction,
                   ),
           ]
         : widget.actions;
-    final trailing = actions.isEmpty
+    final grouped = _groupNavActions(actions);
+    final trailing = grouped.isEmpty
         ? null
-        : Row(mainAxisSize: MainAxisSize.min, children: actions);
-
-    final bar = widget.largeTitle
-        ? CupertinoSliverNavigationBar(
-            largeTitle: Text(widget.title),
-            middle: Text(
-              widget.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            alwaysShowMiddle: false,
-            leading: leading,
-            trailing: trailing,
-            automaticallyImplyLeading: false,
-            automaticallyImplyTitle: false,
-            transitionBetweenRoutes: false,
-            backgroundColor: liquid ? AppGlass.liquidBarTint(p) : p.barBg,
-            padding: const EdgeInsetsDirectional.only(start: 4, end: 4),
-            border: liquid
-                ? null
-                : Border(bottom: BorderSide(color: p.separator, width: .5)),
-          )
-        : SliverPersistentHeader(
-            pinned: true,
-            delegate: _SmallBarDelegate(
-              topInset: MediaQuery.paddingOf(context).top,
-              title: widget.title,
-              leading: leading,
-              trailing: trailing,
-              palette: p,
-              revealTitleOnScroll: widget.revealTitleOnScroll,
-              modal: widget.modal,
+        : Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < grouped.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  grouped[i],
+                ],
+              ],
             ),
           );
 
+    // Large titles keep a line of the (clamped) text scale, like iOS.
+    final largeExtent = widget.largeTitle
+        ? math.max(
+            _kLargeTitleExtent,
+            12 +
+                1.2 *
+                    MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: 1.3)
+                        .scale(_kLargeTitleSize),
+          )
+        : 0.0;
+    final bar = SliverPersistentHeader(
+      pinned: true,
+      delegate: _BarDelegate(
+        topInset: MediaQuery.paddingOf(context).top,
+        title: widget.title,
+        leading: wrapItems(leading),
+        trailing: wrapItems(trailing),
+        palette: p,
+        revealTitleOnScroll: widget.revealTitleOnScroll,
+        modal: widget.modal,
+        largeExtent: largeExtent,
+      ),
+    );
+
     final scroll = CustomScrollView(
       controller: widget.controller,
+      // Dragging the page puts the keyboard away (iOS "interactive" dismiss).
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       physics: const BouncingScrollPhysics(
         parent: AlwaysScrollableScrollPhysics(),
       ),
@@ -482,7 +631,14 @@ class _AppScaffoldState extends State<AppScaffold> {
         child: Scaffold(
           backgroundColor: p.bg,
           resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
-          body: scroll,
+          // A tap on empty page space also puts the keyboard away. The
+          // detector only sees taps no child (row, button, field) claimed,
+          // because the deepest tap recognizer wins the arena.
+          body: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            child: scroll,
+          ),
           bottomNavigationBar: widget.bottomBar == null
               ? null
               : _BottomBar(child: widget.bottomBar!),
@@ -510,10 +666,30 @@ class _BottomBar extends StatelessWidget {
   );
 }
 
-/// Pinned small centred navigation bar. Transparent over the page background
-/// until content scrolls under it, then translucent + blurred with a hairline.
-class _SmallBarDelegate extends SliverPersistentHeaderDelegate {
-  _SmallBarDelegate({
+const double _kLargeTitleExtent = 52;
+const double _kLargeTitleSize = 32;
+
+/// Linear 0…1 ramp of [v] between [from] and [to].
+double _ramp(double v, double from, double to) =>
+    ((v - from) / (to - from)).clamp(0.0, 1.0);
+
+/// Pinned navigation bar of [AppScaffold].
+///
+/// Everything is a continuous function of the scroll offset (no toggles):
+///
+/// * the **large title** lives at the bottom of the header, so it scrolls
+///   with the content; while it slides under the bar it fades and shrinks a
+///   little, anchored at its leading baseline (and stretches slightly on
+///   overscroll);
+/// * the centred **inline title** fades in as the large one disappears;
+/// * the **scroll-edge effect** ([AppScrollEdge]) – blur / tint / soft edge,
+///   or the classic bar fill without glass – grows while content passes under
+///   the bar.
+///
+/// Small-title pages (`largeExtent == 0`, sheets) show the inline title at once
+/// and ramp the scroll-edge effect over the first 24 px of scrolling.
+class _BarDelegate extends SliverPersistentHeaderDelegate {
+  _BarDelegate({
     required this.topInset,
     required this.title,
     required this.leading,
@@ -521,6 +697,7 @@ class _SmallBarDelegate extends SliverPersistentHeaderDelegate {
     required this.palette,
     required this.revealTitleOnScroll,
     required this.modal,
+    required this.largeExtent,
   });
 
   final double topInset;
@@ -528,15 +705,17 @@ class _SmallBarDelegate extends SliverPersistentHeaderDelegate {
   final Widget? leading, trailing;
   final AppPalette palette;
   final bool revealTitleOnScroll, modal;
+  final double largeExtent;
 
   // A page sheet starts below the status bar, so it needs no top inset.
   double get _top => modal ? 0 : topInset;
+  double get _toolbar => _top + 44;
 
   @override
-  double get minExtent => _top + 44;
+  double get minExtent => _toolbar;
 
   @override
-  double get maxExtent => _top + 44;
+  double get maxExtent => _toolbar + largeExtent;
 
   @override
   Widget build(
@@ -546,53 +725,119 @@ class _SmallBarDelegate extends SliverPersistentHeaderDelegate {
   ) {
     // A pinned header whose min and max extent are equal never reports
     // `overlapsContent`; the scroll offset (shrinkOffset) is the reliable signal.
-    final scrolled = overlapsContent || shrinkOffset > 0;
-    final bar = Padding(
+    final s = shrinkOffset;
+    final large = largeExtent;
+
+    final double edge;
+    final double inlineOpacity;
+    if (large > 0) {
+      // Content only reaches the bar once the large title is gone.
+      edge = _ramp(s, large - 8, large + 16);
+      inlineOpacity = _ramp(s, large - 22, large - 2);
+    } else {
+      edge = _ramp(s, 0, 24);
+      inlineOpacity = revealTitleOnScroll ? _ramp(s, 40, 70) : 1;
+    }
+
+    final inline = Padding(
       padding: EdgeInsets.only(top: _top),
       child: SizedBox(
         height: 44,
-        child: NavigationToolbar(
+        child: _BarToolbar(
           leading: leading,
+          trailing: trailing,
           middle: Opacity(
-            opacity:
-                revealTitleOnScroll && !overlapsContent && shrinkOffset < 70
-                ? 0
-                : 1,
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                  color: palette.text,
+            opacity: inlineOpacity,
+            child: ExcludeSemantics(
+              excluding: inlineOpacity < .5,
+              child: Semantics(
+                header: true,
+                // Bars keep a dynamic-type ceiling, like UIKit's.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.3,
+                  child: _BarTitle(title: title, color: palette.text),
                 ),
               ),
             ),
           ),
-          trailing: trailing,
-          centerMiddle: true,
-          middleSpacing: 8,
         ),
       ),
     );
-    if (!scrolled) {
-      return ColoredBox(color: palette.bg, child: bar);
+
+    Widget? largeTitle;
+    if (large > 0) {
+      final slide = _ramp(s, large * .25, large * .85);
+      final stretch = s < 0 ? (-s).clamp(0.0, 90.0) / 90 * .06 : 0.0;
+      final scale = 1 - .06 * slide + stretch;
+      largeTitle = Positioned(
+        left: 0,
+        right: 0,
+        top: _toolbar,
+        bottom: 0,
+        // Clipped at the toolbar: the title slides *under* the bar.
+        child: ClipRect(
+          child: Align(
+            alignment: AlignmentDirectional.bottomStart,
+            child: Opacity(
+              opacity: 1 - slide,
+              child: Transform.scale(
+                scale: scale,
+                alignment: AlignmentDirectional.bottomStart,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: 20,
+                    end: 20,
+                    bottom: 8,
+                  ),
+                  child: ExcludeSemantics(
+                    excluding: inlineOpacity >= .5,
+                    child: Semantics(
+                      header: true,
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.3,
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: _kLargeTitleSize,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: .2,
+                            color: palette.text,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     }
-    return AppGlass(edge: AppGlassEdge.bottom, child: bar);
+
+    return Stack(
+      clipBehavior: Clip.none,
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(child: AppScrollEdge(amount: edge)),
+        ?largeTitle,
+        Positioned(top: 0, left: 0, right: 0, height: _toolbar, child: inline),
+      ],
+    );
   }
 
   @override
-  bool shouldRebuild(_SmallBarDelegate old) =>
+  bool shouldRebuild(_BarDelegate old) =>
       topInset != old.topInset ||
       title != old.title ||
       leading != old.leading ||
       trailing != old.trailing ||
       palette != old.palette ||
       revealTitleOnScroll != old.revealTitleOnScroll ||
-      modal != old.modal;
+      modal != old.modal ||
+      largeExtent != old.largeExtent;
 }
 
 /// Opens [builder] (usually returning an [AppScaffold.modal]) as an iOS page
@@ -615,8 +860,134 @@ Future<T?> showAppModal<T>(
 }) => showCupertinoSheet<T>(
   context: context,
   settings: settings,
-  scrollableBuilder: (sheetContext, controller) => PrimaryScrollController(
-    controller: controller,
-    child: Builder(builder: builder),
+  scrollableBuilder: (sheetContext, controller) => PopScope<T>(
+    // A modal closed with a result (`true` after "Save") is a successful
+    // save: confirm it with a medium tap. Cancel / drag-down give none.
+    onPopInvokedWithResult: (didPop, result) {
+      if (didPop && result != null && result != false) {
+        HapticFeedback.mediumImpact();
+      }
+    },
+    child: PrimaryScrollController(
+      controller: controller,
+      child: Builder(builder: builder),
+    ),
   ),
 );
+
+/// Leading / middle / trailing layout of the bar.
+///
+/// Like `NavigationToolbar(centerMiddle: true)` the title is centred on the
+/// bar – but when it would not fit between asymmetric buttons ("Cancel" vs a
+/// primary "Save") it slides toward the roomier side instead of being
+/// ellipsised early, and only truncates when the space between the buttons is
+/// really used up.
+class _BarToolbar extends StatelessWidget {
+  const _BarToolbar({this.leading, this.middle, this.trailing});
+
+  final Widget? leading, middle, trailing;
+
+  @override
+  Widget build(BuildContext context) => CustomMultiChildLayout(
+    delegate: _BarToolbarLayout(Directionality.of(context)),
+    children: [
+      if (leading != null) LayoutId(id: #leading, child: leading!),
+      if (trailing != null) LayoutId(id: #trailing, child: trailing!),
+      if (middle != null) LayoutId(id: #middle, child: middle!),
+    ],
+  );
+}
+
+class _BarToolbarLayout extends MultiChildLayoutDelegate {
+  _BarToolbarLayout(this.direction);
+
+  final TextDirection direction;
+  static const _gap = 6.0;
+
+  @override
+  void performLayout(Size size) {
+    final rtl = direction == TextDirection.rtl;
+    double place(Symbol id, {required bool atStart}) {
+      if (!hasChild(id)) return 0;
+      final child = layoutChild(id, BoxConstraints.loose(size));
+      final onLeft = atStart != rtl;
+      positionChild(
+        id,
+        Offset(
+          onLeft ? 0 : size.width - child.width,
+          (size.height - child.height) / 2,
+        ),
+      );
+      return child.width;
+    }
+
+    final lead = place(#leading, atStart: true);
+    final trail = place(#trailing, atStart: false);
+    if (!hasChild(#middle)) return;
+    // Space between the buttons, in physical left/right terms.
+    final left = (rtl ? trail : lead) + (lead + trail > 0 ? _gap : 0);
+    final right =
+        size.width - (rtl ? lead : trail) - (lead + trail > 0 ? _gap : 0);
+    final available = (right - left).clamp(0.0, size.width);
+    final title = layoutChild(
+      #middle,
+      BoxConstraints(maxWidth: available, maxHeight: size.height),
+    );
+    final centred = (size.width - title.width) / 2;
+    final x = centred
+        .clamp(left, math.max(left, right - title.width))
+        .toDouble();
+    positionChild(#middle, Offset(x, (size.height - title.height) / 2));
+  }
+
+  @override
+  bool shouldRelayout(_BarToolbarLayout old) => old.direction != direction;
+}
+
+/// Inline bar title. It is 17 pt semibold; when it does not fit between the
+/// bar buttons it first shrinks (down to [minSize], like iOS shrink-to-fit
+/// titles) and only then ends in an ellipsis.
+class _BarTitle extends StatelessWidget {
+  const _BarTitle({required this.title, required this.color});
+
+  final String title;
+  final Color color;
+
+  static const size = 17.0;
+  static const minSize = 14.0;
+
+  /// Font size for a title that measures [naturalWidth] at [size] when
+  /// [available] px are free.
+  @visibleForTesting
+  static double fittedSize(double naturalWidth, double available) =>
+      naturalWidth <= available || naturalWidth <= 0
+      ? size
+      : (size * (available - 1) / naturalWidth).clamp(minSize, size);
+
+  @override
+  Widget build(BuildContext context) {
+    final base = DefaultTextStyle.of(context).style.merge(
+      TextStyle(fontSize: size, fontWeight: FontWeight.w600, color: color),
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: title, style: base),
+          textDirection: direction,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        final fitted = fittedSize(painter.width, constraints.maxWidth);
+        painter.dispose();
+        return Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: base.copyWith(fontSize: fitted),
+        );
+      },
+    );
+  }
+}

@@ -25,7 +25,6 @@ class ToolsPage extends StatelessWidget {
         _ToolTile(
           wide: true,
           icon: Icons.calculate_outlined,
-          color: AppTints.blue,
           title: l10n.remainingValueCalculator,
           subtitle: l10n.uiTabsCalculatorTile,
           onTap: () =>
@@ -34,16 +33,15 @@ class ToolsPage extends StatelessWidget {
         _ToolRow(
           left: _ToolTile(
             icon: Icons.terminal,
-            color: AppTints.slate,
             title: l10n.sshQuickConnect,
             subtitle: l10n.uiTabsSshTile,
             onTap: () =>
                 _open(context, (_) => SshConnectPage(ledger: controller)),
           ),
           right: _ToolTile(
+            key: const ValueKey('tools-tcp'),
             icon: Icons.monitor_heart_outlined,
-            color: AppTints.green,
-            title: l10n.tcpConnectionTest,
+            title: l10n.r20ToolsTcpTile,
             subtitle: l10n.uiTabsTcpTile,
             onTap: () => _open(context, (_) => TcpTestPage(ledger: controller)),
           ),
@@ -51,7 +49,6 @@ class ToolsPage extends StatelessWidget {
         _ToolRow(
           left: _ToolTile(
             icon: Icons.code,
-            color: AppTints.purple,
             title: l10n.commandSnippets,
             subtitle: l10n.uiTabsSnippetsTile,
             onTap: () =>
@@ -102,8 +99,9 @@ class _ToolRow extends StatelessWidget {
 /// [wide] tiles span the full width (icon left, chevron right).
 class _ToolTile extends StatelessWidget {
   const _ToolTile({
+    super.key,
     required this.icon,
-    required this.color,
+    this.color = AppTints.accent,
     required this.title,
     required this.subtitle,
     required this.onTap,
@@ -155,7 +153,8 @@ class _ToolTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AppIconSquare(icon: icon, color: color, size: 38),
-                  const Spacer(),
+                  // Top-aligned: titles line up across a row whatever the
+                  // subtitle length (EN wraps more than zh).
                   const SizedBox(height: 14),
                   titleText,
                   subtitleText,
@@ -169,7 +168,7 @@ class _ToolTile extends StatelessWidget {
           : EdgeInsets.zero,
       child: Material(
         color: p.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         clipBehavior: Clip.antiAlias,
         child: Semantics(
           button: true,

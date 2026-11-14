@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart' show CupertinoSearchTextField;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -235,6 +236,37 @@ void main() {
       expect(top('log.txt'), lessThan(top('notes.txt')));
       expect(top('notes.txt'), lessThan(top('.profile')));
       expect(top('.profile'), lessThan(top('blob.bin')));
+    });
+
+    testWidgets('folder search: Cancel, Search key and scroll put the '
+        'keyboard away', (tester) async {
+      await open(tester);
+      final cancel = find.byKey(const ValueKey('search-cancel'));
+      EditableText editable() =>
+          tester.widget<EditableText>(find.byType(EditableText).first);
+      await tester.tap(find.byType(CupertinoSearchTextField));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText).first, 'NOTE');
+      await tester.pumpAndSettle();
+      expect(cancel, findsOneWidget);
+      expect(entry('blob.bin'), findsNothing);
+
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(editable().focusNode.hasFocus, isFalse);
+      expect(editable().controller.text, 'NOTE');
+
+      await tester.tap(find.byType(CupertinoSearchTextField));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -120));
+      await tester.pumpAndSettle();
+      expect(editable().focusNode.hasFocus, isFalse);
+
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(editable().controller.text, isEmpty);
+      expect(entry('blob.bin'), findsOneWidget);
+      expect(cancel, findsNothing);
     });
 
     testWidgets('pull to refresh reloads the folder', (tester) async {

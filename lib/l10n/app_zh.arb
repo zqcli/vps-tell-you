@@ -1423,7 +1423,7 @@
   "serverLoadDemo": "载入演示",
   "serverViewDemo": "先看看演示数据",
   "serverManualStartHelp": "已经有机器？手动记录就能开始。",
-  "serverSearchHint": "搜索名称、地址、厂商、用途或地区",
+  "serverSearchHint": "搜索服务器",
   "serverAll": "全部",
   "serverFavorites": "常用",
   "serverFilterLabel": "筛选{p0}",
@@ -1744,7 +1744,7 @@
   "connectionTemporaryTarget": "临时目标 · 不保存配置",
   "connectionDemoSuffix": " · 演示，不连接",
   "connectionDemoBlocked": "演示服务器使用保留地址，不允许建立网络连接。",
-  "connectionAddressHint": "IPv4 / IPv6 / 域名",
+  "connectionAddressHint": "IP 或域名",
   "connectionValidHost": "请输入有效主机，不含协议、用户名或端口",
   "connectionPortRange": "端口应为 1–65535",
   "connectionUsername": "登录用户名",
@@ -3528,5 +3528,30 @@
   "r18PrivacyCopyLink": "复制公开链接",
   "r18PrivacyLinkCopied": "已复制隐私政策地址",
   "r18PrivacyUnavailable": "无法加载隐私政策。",
-  "r18PrivacyPublicFooter": "同样的内容也公开发布在上面的地址。"
+  "r18PrivacyPublicFooter": "同样的内容也公开发布在上面的地址。",
+  "r20ServersMonthlyCost": "月费用参考",
+  "r20FxRatesSection": "参考汇率",
+  "r20ToolsTcpTile": "TCP 连接测试",
+  "r20PeriodShortMonth": "月",
+  "r20PeriodShortQuarter": "季",
+  "r20PeriodShortYear": "年",
+  "r20TrafficPerPeriod": "{amount}/{period}",
+  "@r20TrafficPerPeriod": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "r20ServerExpiredShort": "已过期 {p0} 天 · 待核实",
+  "@r20ServerExpiredShort": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -169,10 +169,10 @@ enum FinanceTotalLayout {
   /// Amount with the full coverage explanation (detail pages, lists).
   detail,
 
-  /// Large white amount on the gradient summary card.
+  /// Large tabular amount on the neutral summary card.
   hero,
 
-  /// Small amount inside a translucent tile of the summary card.
+  /// Small amount inside a neutral inner tile of the summary card.
   tile,
 }
 
@@ -206,7 +206,8 @@ class FinanceTotalView extends StatelessWidget {
     final showOriginals =
         total.originals.length > 1 ||
         (total.originals.isNotEmpty && !total.originals.containsKey(display));
-    const white = TextStyle(color: Colors.white, fontSize: 12.5, height: 1.35);
+    final p = context.palette;
+    final white = TextStyle(color: p.text2, fontSize: 12.5, height: 1.35);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -217,8 +218,8 @@ class FinanceTotalView extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: Text(
               total.formatted,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: p.text,
                 fontSize: 38,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -.5,
@@ -244,6 +245,7 @@ class FinanceTotalView extends StatelessWidget {
   }
 
   Widget _tile(BuildContext context) {
+    final p = context.palette;
     final complete = total.covered == total.total;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,8 +257,8 @@ class FinanceTotalView extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Text(
               total.formatted,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: p.text,
                 fontSize: 17,
                 height: 1.3,
                 fontWeight: FontWeight.w600,
@@ -272,11 +274,7 @@ class FinanceTotalView extends StatelessWidget {
               total.total,
               total.missingFx,
             ),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11.5,
-              height: 1.3,
-            ),
+            style: TextStyle(color: p.text2, fontSize: 11.5, height: 1.3),
           ),
       ],
     );
@@ -290,7 +288,11 @@ class FinanceTotalView extends StatelessWidget {
       children: [
         Text(
           context.l10n.financeTotalAmount(
-            total.covered > 0 ? 'yes' : 'no',
+            // "Approx." only when something was converted into this currency.
+            total.covered > 0 &&
+                    total.originals.keys.any((c) => c != total.currency)
+                ? 'yes'
+                : 'no',
             total.formatted,
             total.currency,
           ),
@@ -336,6 +338,16 @@ class FinanceTotalView extends StatelessWidget {
   }
 }
 
+/// [convertedAmount], or `null` when the amount is already in the display
+/// currency: nothing was converted, so there is no "Approx." line to show.
+String? convertedAmountOrNull(
+  FinanceAmount amount,
+  FxSettings fx, {
+  AppLocalizations? l10n,
+}) => amount.known && amount.currency == fx.displayCurrency
+    ? null
+    : convertedAmount(amount, fx, l10n: l10n);
+
 String convertedAmount(
   FinanceAmount amount,
   FxSettings fx, {
@@ -354,15 +366,4 @@ String convertedAmount(
           formatMinor(converted.round(), currency: fx.displayCurrency),
           fx.displayCurrency,
         );
-}
-
-/// Brand gradient of the hero cards (Costs summary, calculation result):
-/// blue to violet, pulled towards the page background in dark mode.
-List<Color> financeHeroColors(AppPalette p) {
-  final stops = [
-    AppTints.blue,
-    Color.lerp(AppTints.blue, AppTints.indigo, .5)!,
-    Color.lerp(AppTints.blue, AppTints.purple, .55)!,
-  ];
-  return p.isDark ? [for (final c in stops) Color.lerp(c, p.bg, .5)!] : stops;
 }

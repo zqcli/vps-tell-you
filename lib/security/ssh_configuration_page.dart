@@ -93,7 +93,6 @@ class _SshConfigurationPageState extends State<SshConfigurationPage> {
           title: l10n.securityUnlinkCurrentCredential,
           subtitle: l10n.securityChooseCredentialLater,
           icon: Icons.link_off,
-          iconColor: AppTints.orange,
         ),
         for (final c in security.credentials)
           AppPickerOption(
@@ -106,7 +105,6 @@ class _SshConfigurationPageState extends State<SshConfigurationPage> {
                   : c.defaultUsername,
             ),
             icon: credentialIcon(c.kind),
-            iconColor: credentialTint(c.kind),
           ),
       ],
       footnote: security.credentials.isEmpty
@@ -311,8 +309,8 @@ class _SshConfigurationPageState extends State<SshConfigurationPage> {
                             ? Icons.key_off_outlined
                             : credentialIcon(credential.kind),
                         iconColor: credential == null
-                            ? AppTints.orange
-                            : credentialTint(credential.kind),
+                            ? AppTints.amber
+                            : AppTints.accent,
                         title:
                             credential?.name ??
                             l10n.securityCredentialNotConfigured,
@@ -327,7 +325,6 @@ class _SshConfigurationPageState extends State<SshConfigurationPage> {
                       ),
                       AppRow(
                         icon: Icons.manage_accounts_outlined,
-                        iconColor: AppTints.indigo,
                         title: l10n.securityManageCredentials,
                         chevron: true,
                         enabled: !saving,
@@ -353,7 +350,6 @@ class _SshConfigurationPageState extends State<SshConfigurationPage> {
                         icon: proxy == null
                             ? Icons.arrow_outward_rounded
                             : proxyIcon,
-                        iconColor: proxy == null ? AppTints.slate : proxyTint,
                         title: proxy?.name ?? l10n.r13ProxyDirect,
                         subtitle: proxy == null
                             ? l10n.r13ProxyDirectSubtitle

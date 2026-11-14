@@ -30,9 +30,6 @@ IconData credentialIcon(CredentialKind kind) => kind == CredentialKind.password
     ? Icons.password_rounded
     : Icons.key_outlined;
 
-Color credentialTint(CredentialKind kind) =>
-    kind == CredentialKind.password ? AppTints.orange : AppTints.green;
-
 /// Footnote paragraph under a group (aligned with the group's inner text).
 class SecurityFootnote extends StatelessWidget {
   const SecurityFootnote(this.text, {super.key});
@@ -138,16 +135,13 @@ const securityLoadingChildren = <Widget>[
   ),
 ];
 
-/// Centred placeholder line inside an otherwise empty list section.
-Widget securityEmptyRow(BuildContext context, String text) => AppRow.custom(
-  child: Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: context.footnoteStyle.copyWith(fontSize: 14),
-    ),
-  ),
+/// Compact empty state inside an otherwise empty list section.
+Widget securityEmptyRow(
+  BuildContext context,
+  String text, {
+  AppEmptyKind kind = AppEmptyKind.nothing,
+}) => AppRow.custom(
+  child: AppEmptyState(kind: kind, compact: true, message: text),
 );
 
 /// A server that uses a credential or proxy: its name and `user @ host:port`.
@@ -158,7 +152,6 @@ Widget sshReferenceRow(
   VoidCallback? onTap,
 }) => AppRow(
   icon: Icons.dns_outlined,
-  iconColor: AppTints.teal,
   title:
       ledger.byId(config.serverId)?.name ?? context.l10n.securityServerFallback,
   subtitle: '${config.username} @ ${formatHostPort(config.host, config.port)}',

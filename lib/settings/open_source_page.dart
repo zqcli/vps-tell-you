@@ -202,7 +202,6 @@ class OpenSourcePage extends StatelessWidget {
                 AppRow(
                   key: const ValueKey('oss-all-licenses'),
                   icon: Icons.list_alt_outlined,
-                  iconColor: AppTints.slate,
                   title: count == null
                       ? l10n.r11OssAllLicensesTitle
                       : l10n.r11OssAllLicenses(count.toString()),
@@ -322,7 +321,7 @@ class _AllLicensesPageState extends State<AllLicensesPage> {
           onChanged: (_) => setState(() {}),
         ),
         if (failed)
-          AppListMessage(l10n.r11OssLoadFailed)
+          AppListMessage(l10n.r11OssLoadFailed, kind: AppEmptyKind.failed)
         else if (all == null)
           const SliverToBoxAdapter(child: AboutLoading())
         else if (shown.isEmpty)

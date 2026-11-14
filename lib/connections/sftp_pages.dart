@@ -651,11 +651,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
       ? Icons.link_rounded
       : Icons.insert_drive_file_outlined;
 
-  Color _tint(SftpEntry e) => e.isDir
-      ? AppTints.blue
-      : e.isLink
-      ? AppTints.teal
-      : AppTints.slate;
+  Color _tint(SftpEntry e) => e.isDir ? AppTints.accent : AppTints.neutral;
 
   Widget _row(SftpEntry e) {
     final l10n = context.l10n;
@@ -733,6 +729,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
     final l10n = context.l10n;
     if (_ended) {
       return AppEmptyState(
+        kind: AppEmptyKind.failed,
         icon: Icons.link_off_rounded,
         title: l10n.r3SftpErrConnectionLost,
         actions: [
@@ -748,6 +745,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
     if (!_loaded) {
       if (_loadError != null) {
         return AppEmptyState(
+          kind: AppEmptyKind.failed,
           icon: Icons.folder_off_outlined,
           title: l10n.r3SftpLoadFailed,
           message: sftpErrorText(l10n, _loadError!),
@@ -773,7 +771,6 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
         AppRow(
           key: const ValueKey('sftp-up'),
           icon: Icons.drive_folder_upload_outlined,
-          iconColor: AppTints.slate,
           title: l10n.r3SftpUp,
           subtitle: SftpPath.parent(_path),
           onTap: () => _open(SftpPath.parent(_path)),
@@ -798,7 +795,13 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
         if (rows.isNotEmpty) AppSection(topSpacing: 12, children: rows),
         if (visible.isEmpty)
           AppEmptyState(
-            icon: Icons.folder_open_rounded,
+            compact: true,
+            kind: _search.text.trim().isEmpty
+                ? AppEmptyKind.nothing
+                : AppEmptyKind.noResults,
+            icon: _search.text.trim().isEmpty
+                ? Icons.folder_open_rounded
+                : null,
             title: _search.text.trim().isEmpty
                 ? l10n.r3SftpEmpty
                 : l10n.r3SftpNoMatch,

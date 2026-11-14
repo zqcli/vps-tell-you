@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_palette.dart';
+import 'app_metrics.dart';
 import 'app_form.dart';
 
 /// Implemented by leading widgets ([AppIconSquare], `ProviderAvatar`) so that
@@ -29,28 +30,33 @@ class AppChevron extends StatelessWidget {
   Widget build(BuildContext context) => Icon(
     Icons.arrow_forward_ios_rounded,
     size: size,
-    color: color ?? context.palette.text3,
+    color: color ?? context.palette.text3.withValues(alpha: .75),
     // Mirrors automatically in right-to-left locales.
     textDirection: Directionality.of(context),
   );
 }
 
-/// Coloured rounded square with a white glyph (settings / tools rows).
+/// Rounded square with a glyph (settings / tools rows).
+///
+/// One calm style: soft accent tile (`primarySoft`) with an accent glyph.
+/// Pass [AppTints.red] for destructive rows and [AppTints.amber] for rows
+/// that need attention; [AppTints.neutral] is a quiet grey tile.
 ///
 /// ```dart
-/// AppIconSquare(icon: Icons.folder_outlined, color: AppTints.orange)
+/// AppIconSquare(icon: Icons.folder_outlined)
+/// AppIconSquare(icon: Icons.delete_outline, color: AppTints.red)
 /// ```
 class AppIconSquare extends StatelessWidget implements AppLeading {
   const AppIconSquare({
     super.key,
     required this.icon,
-    this.color = AppTints.blue,
+    this.color = AppTints.accent,
     this.size = 30,
   });
 
   final IconData icon;
 
-  /// Background; see [AppTints] for the palette used by the demo.
+  /// One of the [AppTints] roles (anything else is treated as the accent).
   final Color color;
 
   /// Edge length. Rows use 30, tool tiles 38.
@@ -59,17 +65,34 @@ class AppIconSquare extends StatelessWidget implements AppLeading {
   @override
   double get leadingExtent => size;
 
+  /// Background and glyph colour of the tile for [tint].
+  static (Color bg, Color fg) colorsFor(AppPalette p, Color tint) {
+    // A touch stronger than the pill / banner soft fills so the tile reads
+    // as an icon well on white rows (glyph keeps >= 3:1 on it).
+    final a = p.isDark ? .26 : .17;
+    Color well(Color c) => Color.alphaBlend(c.withValues(alpha: a), p.surface);
+    if (tint == AppTints.red) return (well(p.red), p.red);
+    if (tint == AppTints.amber) return (well(p.amber), p.amber);
+    if (tint == AppTints.neutral) {
+      return (Color.alphaBlend(p.fill, p.surface), p.text2);
+    }
+    return (well(p.primary), p.primary);
+  }
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(size * .27),
-    ),
-    alignment: Alignment.center,
-    child: Icon(icon, size: size * .6, color: Colors.white),
-  );
+  Widget build(BuildContext context) {
+    final (bg, fg) = colorsFor(context.palette, color);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(AppRadius.iconTile(size)),
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, size: size * .6, color: fg),
+    );
+  }
 }
 
 /// Small text button used for section header actions ("Edit", "All").
@@ -157,7 +180,7 @@ class AppHeaderRow extends StatelessWidget {
 ///   header: l10n.ledger,
 ///   footer: l10n.groupsHelp,
 ///   children: [
-///     AppRow(icon: Icons.folder_outlined, iconColor: AppTints.orange,
+///     AppRow(icon: Icons.folder_outlined,
 ///         title: 'Groups', value: '3', chevron: true, onTap: openGroups),
 ///   ],
 /// )
@@ -242,7 +265,7 @@ class AppSection extends StatelessWidget {
           Material(
             color: p.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(AppRadius.card),
             ),
             clipBehavior: Clip.antiAlias,
             child: Column(
@@ -271,8 +294,7 @@ class AppSection extends StatelessWidget {
 ///
 /// ```dart
 /// AppRow(
-///   icon: Icons.key_outlined, iconColor: AppTints.green,
-///   title: l10n.security, value: '2', chevron: true, onTap: open,
+///   icon: Icons.key_outlined, title: l10n.security, value: '2', chevron: true, onTap: open,
 /// )
 /// AppRow(title: l10n.delete, destructive: true, onTap: remove)
 /// AppRow(title: l10n.addServer, center: true, onTap: add) // blue centered
@@ -282,7 +304,7 @@ class AppRow extends StatelessWidget implements AppSectionItem {
     super.key,
     this.leading,
     this.icon,
-    this.iconColor = AppTints.blue,
+    this.iconColor = AppTints.accent,
     required this.title,
     this.subtitle,
     this.subtitleMaxLines,
@@ -310,7 +332,7 @@ class AppRow extends StatelessWidget implements AppSectionItem {
     this.chevron = false,
     this.trailing,
   }) : icon = null,
-       iconColor = AppTints.blue,
+       iconColor = AppTints.accent,
        title = '',
        subtitle = null,
        subtitleMaxLines = null,
@@ -494,7 +516,7 @@ class AppSwitchRow extends StatelessWidget implements AppSectionItem {
   const AppSwitchRow({
     super.key,
     this.icon,
-    this.iconColor = AppTints.blue,
+    this.iconColor = AppTints.accent,
     required this.title,
     this.subtitle,
     required this.value,

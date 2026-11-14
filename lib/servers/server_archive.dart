@@ -39,7 +39,7 @@ Future<void> confirmAndArchiveServer(
     }
     messenger.showSnackBar(
       SnackBar(
-        duration: const Duration(seconds: 8),
+        duration: const Duration(seconds: 5),
         // Not persistent: in Flutter 3.47 `persist: true` ignores `duration`,
         // so the bar would stay until swiped away. Undo lives in localized
         // content (so an open/queued label can rebuild) and is once-only.

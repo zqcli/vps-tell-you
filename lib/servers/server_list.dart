@@ -158,6 +158,7 @@ class _ServerListState extends State<ServerList> {
           AppNavButton.icon(
             Icons.add_rounded,
             key: const ValueKey('add-server'),
+            primary: true,
             tooltip: l10n.serverAdd,
             onPressed: c.canMutate ? openAdd : null,
           ),
@@ -329,21 +330,22 @@ class _ServerListState extends State<ServerList> {
           padding: const EdgeInsets.only(top: 12),
           child: AppCard(
             child: AppMetricStrip(
+              keepRow: true,
               metrics: [
                 AppMetric(
                   label: l10n.serverExpired,
                   value: '$overdue',
-                  valueColor: context.palette.red,
+                  valueColor: overdue > 0 ? p.red : null,
                   onTap: () => c.updateFilters(category: ServerFilter.pending),
                 ),
                 AppMetric(
                   label: l10n.uiServersDueSoon,
                   value: '${pending.length - overdue}',
-                  valueColor: context.palette.amber,
+                  valueColor: pending.length - overdue > 0 ? p.amber : null,
                   onTap: () => c.updateFilters(category: ServerFilter.pending),
                 ),
                 AppMetric(
-                  label: l10n.financeMonthlyReference,
+                  label: l10n.r20ServersMonthlyCost,
                   value: monthly.covered > 0 && monthly.missingFx == 0
                       ? monthly.formatted
                       : '—',
@@ -357,35 +359,22 @@ class _ServerListState extends State<ServerList> {
         child: AppHeaderRow(title: sectionTitle, action: sortButton),
       ),
       if (visible.isEmpty)
-        AppCard(
-          padding: const EdgeInsets.fromLTRB(16, 26, 16, 20),
-          child: Column(
-            children: [
-              Icon(Icons.search_off_rounded, size: 32, color: p.text3),
-              const SizedBox(height: 10),
-              Text(
-                all.isEmpty ? l10n.serverNoUnarchived : l10n.serverNoMatches,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16, color: p.text),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                l10n.serverNoMatchesHelp,
-                textAlign: TextAlign.center,
-                style: context.footnoteStyle,
-              ),
-              const SizedBox(height: 14),
-              AppButton(
-                label: l10n.serverClearFilters,
-                kind: AppButtonKind.tonal,
-                compact: true,
-                onPressed: () {
-                  search.clear();
-                  c.resetFilters();
-                },
-              ),
-            ],
-          ),
+        AppEmptyState(
+          compact: true,
+          kind: all.isEmpty ? AppEmptyKind.nothing : AppEmptyKind.noResults,
+          title: all.isEmpty ? l10n.serverNoUnarchived : l10n.serverNoMatches,
+          message: l10n.serverNoMatchesHelp,
+          actions: [
+            AppButton(
+              label: l10n.serverClearFilters,
+              kind: AppButtonKind.tonal,
+              compact: true,
+              onPressed: () {
+                search.clear();
+                c.resetFilters();
+              },
+            ),
+          ],
         ),
     ];
     return [

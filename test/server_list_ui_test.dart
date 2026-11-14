@@ -111,7 +111,7 @@ void main() {
     expect(ledger.byId(server.id)!.archived, isFalse);
   });
 
-  testWidgets('the archive toast disappears by itself after 8 seconds', (
+  testWidgets('the archive toast disappears by itself after 5 seconds', (
     tester,
   ) async {
     await mount(tester);
@@ -127,12 +127,78 @@ void main() {
 
     await archive();
     expect(find.text('撤销'), findsOneWidget);
-    // Still there just before the 8 s duration, gone shortly after it.
-    await tester.pump(const Duration(seconds: 7));
+    // Still there (and undoable) just before the 5 s duration, gone after it.
+    await tester.pump(const Duration(seconds: 4));
     expect(find.text('撤销'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.text('撤销'), findsNothing);
     expect(ledger.byId(server.id)!.archived, isTrue);
+  });
+
+  group('search field', () {
+    Finder cancel() => find.byKey(const ValueKey('search-cancel'));
+    EditableText editable(WidgetTester t) =>
+        t.widget<EditableText>(find.byType(EditableText).first);
+
+    Future<void> focusAndType(WidgetTester tester, String text) async {
+      await tester.tap(find.byType(CupertinoSearchTextField));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText).first, text);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Cancel appears on focus; it clears, restores the list and '
+        'puts the keyboard away', (tester) async {
+      await mount(tester);
+      final all = ledger.visible.length;
+      expect(cancel(), findsNothing);
+      await focusAndType(tester, 'zzz-nothing');
+      expect(cancel(), findsOneWidget);
+      expect(find.text('取消'), findsOneWidget);
+      expect(ledger.visible, isEmpty);
+      expect(editable(tester).focusNode.hasFocus, isTrue);
+
+      await tester.tap(cancel());
+      await tester.pumpAndSettle();
+      expect(editable(tester).focusNode.hasFocus, isFalse);
+      expect(editable(tester).controller.text, isEmpty);
+      expect(ledger.visible, hasLength(all));
+      expect(cancel(), findsNothing);
+    });
+
+    testWidgets('the Search key puts the keyboard away and keeps the query', (
+      tester,
+    ) async {
+      await mount(tester);
+      await focusAndType(tester, 'zzz-nothing');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(editable(tester).focusNode.hasFocus, isFalse);
+      expect(editable(tester).controller.text, 'zzz-nothing');
+      expect(ledger.visible, isEmpty);
+      // The query is still there, so Cancel stays available.
+      expect(cancel(), findsOneWidget);
+    });
+
+    testWidgets('dragging the page puts the keyboard away', (tester) async {
+      await mount(tester);
+      await focusAndType(tester, 'a');
+      expect(editable(tester).focusNode.hasFocus, isTrue);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -150));
+      await tester.pumpAndSettle();
+      expect(editable(tester).focusNode.hasFocus, isFalse);
+    });
+
+    testWidgets('tapping empty page space puts the keyboard away', (
+      tester,
+    ) async {
+      await mount(tester);
+      await focusAndType(tester, 'zzz-nothing');
+      // The empty-result block has no tappable child above its blank part.
+      await tester.tapAt(const Offset(10, 820));
+      await tester.pumpAndSettle();
+      expect(editable(tester).focusNode.hasFocus, isFalse);
+    });
   });
 }

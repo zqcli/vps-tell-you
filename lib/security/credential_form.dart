@@ -302,7 +302,6 @@ class _CredentialFormState extends State<CredentialForm>
                 children: [
                   AppRow(
                     icon: Icons.file_open_outlined,
-                    iconColor: AppTints.green,
                     title: picking
                         ? l10n.securityChoosingFile
                         : l10n.securityChoosePrivateKeyFile,
@@ -312,7 +311,6 @@ class _CredentialFormState extends State<CredentialForm>
                   AppRow(
                     key: const ValueKey('credential-paste-key'),
                     icon: Icons.content_paste,
-                    iconColor: AppTints.indigo,
                     title: l10n.securityPasteCompleteKey,
                     enabled: !busy,
                     onTap: pasteKey,

@@ -72,7 +72,14 @@ class FinanceDetailPage extends StatelessWidget {
           ),
           AppSection(
             children: [
-              if (records.isEmpty) AppRow(title: l10n.financeNoServersInRange),
+              if (records.isEmpty)
+                AppRow.custom(
+                  child: AppEmptyState(
+                    compact: true,
+                    icon: Icons.dns_outlined,
+                    message: l10n.financeNoServersInRange,
+                  ),
+                ),
               for (final s in records) _detailRow(context, c, scope, s),
             ],
           ),
@@ -116,7 +123,7 @@ class FinanceDetailPage extends StatelessWidget {
           : amount.status == AmountStatus.notApplicable
           ? l10n.financeExpiredMonthlyExcluded
           : l10n.financeUnknownAmount,
-      converted: convertedAmount(amount, c.fx, l10n: l10n),
+      converted: convertedAmountOrNull(amount, c.fx, l10n: l10n),
       trailing: s.dueDate == null
           ? null
           : l10n.financeDueDateValue(s.dueDate.toString()),
@@ -138,7 +145,7 @@ Widget _financeRow(
   required String name,
   required List<String> captions,
   required String figure,
-  required String converted,
+  required String? converted,
   String? trailing,
   double gap = 0,
   required VoidCallback onTap,
@@ -172,7 +179,7 @@ Widget _financeRow(
               fontFeatures: kTabularFigures,
             ),
           ),
-          Text(converted, style: secondary),
+          if (converted != null) Text(converted, style: secondary),
           if (trailing != null) Text(trailing, style: secondary),
         ],
       ),
@@ -239,7 +246,14 @@ class RenewalsPage extends StatelessWidget {
           ),
           AppSection(
             children: [
-              if (events.isEmpty) AppRow(title: l10n.financeNoKnownRenewals),
+              if (events.isEmpty)
+                AppRow.custom(
+                  child: AppEmptyState(
+                    compact: true,
+                    icon: Icons.event_available_outlined,
+                    message: l10n.financeNoKnownRenewals,
+                  ),
+                ),
               for (final e in events)
                 _financeRow(
                   context,
@@ -251,7 +265,7 @@ class RenewalsPage extends StatelessWidget {
                     ),
                   ],
                   figure: '${e.amount.formatted} ${e.amount.currency}',
-                  converted: convertedAmount(e.amount, c.fx, l10n: l10n),
+                  converted: convertedAmountOrNull(e.amount, c.fx, l10n: l10n),
                   onTap: () => openServer(e.server.id),
                 ),
             ],

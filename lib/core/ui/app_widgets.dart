@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../app_palette.dart';
 import 'app_list.dart';
+import 'app_metrics.dart';
 import 'app_overlays.dart';
+import 'app_press.dart';
 
 /// Rounded surface block (radius 14, no border) for free-form content such as
 /// the cost summary on the detail page. For lists of rows use [AppSection].
@@ -39,13 +41,69 @@ class AppCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final content = Padding(padding: padding, child: child);
+    final card = Material(
+      color: color ?? p.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+    );
     return Padding(
       padding: margin,
-      child: Material(
-        color: color ?? p.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        clipBehavior: Clip.antiAlias,
-        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+      child: onTap == null
+          ? card
+          : AppPressable(pressedScale: .985, child: card),
+    );
+  }
+}
+
+/// Tone of an expiry label for [days] until due (negative = overdue): red
+/// when overdue, amber when due within 30 days, otherwise neutral.
+AppTone expiryTone(int? days) => days == null
+    ? AppTone.neutral
+    : days < 0
+    ? AppTone.red
+    : days < 30
+    ? AppTone.amber
+    : AppTone.neutral;
+
+/// Due / expiry label. Calm by default: a normal state ([AppTone.neutral]) is
+/// plain secondary text without a pill; due soon ([AppTone.amber]) and overdue
+/// ([AppTone.red]) are soft pills with a dot and an explicit text. All states
+/// share the same height, radius and weight so rows do not jump.
+///
+/// ```dart
+/// ExpiryPill('Due in 12 days', tone: expiryTone(12))
+/// ```
+class ExpiryPill extends StatelessWidget {
+  const ExpiryPill(this.text, {super.key, this.tone = AppTone.neutral});
+
+  final String text;
+  final AppTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    if (tone != AppTone.neutral && tone != AppTone.blue) {
+      return StatusPill(text, tone: tone, dot: true);
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 22),
+      child: Center(
+        widthFactor: 1,
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.end,
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.35,
+            fontWeight: FontWeight.w600,
+            color: context.palette.text2,
+            fontFeatures: kTabularFigures,
+          ),
+        ),
       ),
     );
   }
@@ -81,10 +139,7 @@ class StatusPill extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 22),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(11),
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: AppRadius.pillShape),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -199,7 +254,9 @@ class AppBanner extends StatelessWidget {
       padding: margin,
       child: Material(
         color: bg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.banner),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -241,88 +298,144 @@ class AppBanner extends StatelessWidget {
   }
 }
 
-/// Empty / first-run state: tinted icon tile, title, message and stacked
-/// actions (usually [AppButton]s with `expand: true`).
+/// What an [AppEmptyState] reports.
+enum AppEmptyKind {
+  /// "Nothing here yet" – a first-run / empty collection. Offer the action
+  /// that fills it.
+  nothing(Icons.inbox_outlined),
+
+  /// "No results" for a search or filter. Offer to clear the filter.
+  noResults(Icons.search_off_rounded),
+
+  /// Something failed to load or connect. Red glyph, retry as the action.
+  failed(Icons.error_outline_rounded);
+
+  const AppEmptyKind(this.icon);
+
+  /// Default glyph of the kind.
+  final IconData icon;
+}
+
+/// The one empty-state look of the app: a neutral glyph in a soft round well,
+/// a title, ONE sentence and at most two actions – a primary / tonal one and a
+/// plain one.
+///
+/// * [AppEmptyKind.nothing] – nothing yet (neutral glyph).
+/// * [AppEmptyKind.noResults] – a search / filter matched nothing.
+/// * [AppEmptyKind.failed] – a load / connection failed (red glyph).
+///
+/// `compact: true` is the smaller variant for a section or card inside a page
+/// (e.g. under a list header); the default fills a whole page body.
 ///
 /// ```dart
 /// AppEmptyState(
 ///   icon: Icons.dns_outlined,
 ///   title: l10n.firstServerTitle,
 ///   message: l10n.firstServerBody,
-///   actions: [AppButton(label: l10n.addManually, expand: true, onPressed: add)],
+///   actions: [AppButton(label: l10n.addManually, onPressed: add),
+///             AppButton(label: l10n.viewDemo, kind: AppButtonKind.plain, onPressed: demo)],
 /// )
+/// AppEmptyState(kind: AppEmptyKind.noResults, compact: true, title: l10n.noMatches)
 /// ```
 class AppEmptyState extends StatelessWidget {
   const AppEmptyState({
     super.key,
-    required this.icon,
-    required this.title,
+    this.icon,
+    this.kind = AppEmptyKind.nothing,
+    this.title,
     this.message,
     this.messageAccessory,
     this.actions = const [],
-  });
+    this.compact = false,
+  }) : assert(title != null || message != null);
 
-  final IconData icon;
-  final String title;
+  /// Overrides the glyph of [kind].
+  final IconData? icon;
+  final AppEmptyKind kind;
+
+  /// Headline; may be omitted when [message] alone says it (one sentence).
+  final String? title;
   final String? message;
 
   /// Small control after the message (e.g. an ⓘ button, 44 pt).
   final Widget? messageAccessory;
+
+  /// At most two: primary / tonal first, plain second.
   final List<Widget> actions;
+
+  /// Smaller variant for use inside a page section.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    assert(actions.length <= 2, 'one primary + one plain action at most');
     final p = context.palette;
+    final failed = kind == AppEmptyKind.failed;
+    final well = compact ? 56.0 : 80.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(30, 40, 30, 0),
-      child: Column(
-        children: [
-          Container(
-            width: 96,
-            height: 96,
-            decoration: BoxDecoration(
-              color: p.primarySoft,
-              borderRadius: BorderRadius.circular(28),
-            ),
-            child: Icon(icon, size: 46, color: p.primary),
-          ),
-          const SizedBox(height: 22),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 22,
-              height: 1.25,
-              fontWeight: FontWeight.w700,
-              color: p.text,
-            ),
-          ),
-          if (message != null) ...[
-            const SizedBox(height: 8),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
+      padding: EdgeInsets.fromLTRB(30, compact ? 24 : 40, 30, compact ? 16 : 0),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: well,
+                height: well,
+                decoration: BoxDecoration(
+                  color: failed ? p.redSoft : p.fill,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  icon ?? kind.icon,
+                  size: compact ? 26 : 38,
+                  color: failed ? p.red : p.text2,
+                ),
+              ),
+              SizedBox(height: compact ? 12 : 20),
+              if (title != null)
+                Semantics(
+                  header: true,
                   child: Text(
-                    message!,
+                    title!,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 15,
-                      height: 1.55,
-                      color: p.text2,
+                      fontSize: compact ? 17 : 20,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
+                      color: p.text,
                     ),
                   ),
                 ),
-                ?messageAccessory,
+              if (message != null) ...[
+                if (title != null) const SizedBox(height: 6),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        message!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: compact ? 14 : 15,
+                          height: 1.45,
+                          color: title == null ? p.text : p.text2,
+                        ),
+                      ),
+                    ),
+                    ?messageAccessory,
+                  ],
+                ),
               ],
-            ),
-          ],
-          if (actions.isNotEmpty) const SizedBox(height: 26),
-          for (var i = 0; i < actions.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
-            SizedBox(width: double.infinity, child: actions[i]),
-          ],
-        ],
+              if (actions.isNotEmpty) SizedBox(height: compact ? 14 : 24),
+              for (var i = 0; i < actions.length; i++) ...[
+                if (i > 0) const SizedBox(height: 8),
+                SizedBox(width: double.infinity, child: actions[i]),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../app_palette.dart';
 import 'app_list.dart';
+import 'app_metrics.dart';
 
-/// Rounded-square provider avatar with a stable colour derived from the
-/// name, initials (or an explicit [mark]) and an optional favourite star. With
+/// Rounded-square provider avatar: a neutral tile with initials (or an
+/// explicit [mark]) – no hashed colour, only real logos bring colour – and an
+/// optional favourite star. With
 /// a [logo] it shows the picture instead, on a white tile with a hairline
 /// border in both themes (logos are drawn for light backgrounds).
 ///
@@ -47,35 +49,11 @@ class ProviderAvatar extends StatelessWidget implements AppLeading {
   /// Draws the amber favourite badge at the bottom-right corner.
   final bool starred;
 
-  /// Overrides the hashed colour.
+  /// Overrides the neutral tile colour.
   final Color? color;
-
-  static const _colors = <Color>[
-    Color(0xFFF07A2A),
-    Color(0xFF1F7AE0),
-    Color(0xFF22A06B),
-    Color(0xFF6D5AE6),
-    Color(0xFFD6334A),
-    Color(0xFF0E9F9A),
-    Color(0xFFC2410C),
-    Color(0xFF8B5CF6),
-    Color(0xFF0F766E),
-    Color(0xFFDB2777),
-  ];
 
   static final _wordSeparators = RegExp(r'[\s_\-.]+');
   static final _capital = RegExp('[A-Z]');
-
-  /// Stable colour for [name] (FNV-1a hash, independent of the Dart VM).
-  static Color colorFor(String? name) {
-    final text = name?.trim() ?? '';
-    if (text.isEmpty) return AppTints.grey;
-    var hash = 0x811c9dc5;
-    for (final unit in text.toLowerCase().codeUnits) {
-      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
-    }
-    return _colors[hash % _colors.length];
-  }
 
   /// Initials for [name]: CJK → first character; "RackNerd" → "RN";
   /// "Hetzner" → "He"; empty → "?".
@@ -105,35 +83,38 @@ class ProviderAvatar extends StatelessWidget implements AppLeading {
   @override
   double get leadingExtent => size;
 
-  Widget _initials(String label) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: color ?? colorFor(name),
-      borderRadius: BorderRadius.circular(size * .26),
-    ),
-    child: Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            maxLines: 1,
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: size * .31,
-              fontWeight: FontWeight.w700,
-              letterSpacing: .2,
+  Widget _initials(BuildContext context, String label) {
+    final p = context.palette;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color ?? Color.alphaBlend(p.fill, p.surface),
+        borderRadius: BorderRadius.circular(AppRadius.logoTile(size)),
+      ),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: p.text2,
+                fontSize: size * .31,
+                fontWeight: FontWeight.w700,
+                letterSpacing: .2,
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _logoTile(BuildContext context, String label) {
     final p = context.palette;
-    final radius = BorderRadius.circular(size * .26);
+    final radius = BorderRadius.circular(AppRadius.logoTile(size));
     final pixels = (size * MediaQuery.devicePixelRatioOf(context)).ceil();
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -149,7 +130,7 @@ class ProviderAvatar extends StatelessWidget implements AppLeading {
           filterQuality: FilterQuality.medium,
           gaplessPlayback: true,
           excludeFromSemantics: true,
-          errorBuilder: (_, _, _) => _initials(label),
+          errorBuilder: (_, _, _) => _initials(context, label),
         ),
       ),
     );
@@ -175,7 +156,7 @@ class ProviderAvatar extends StatelessWidget implements AppLeading {
           children: [
             Positioned.fill(
               child: logo == null
-                  ? _initials(label)
+                  ? _initials(context, label)
                   : _logoTile(context, label),
             ),
             if (starred)

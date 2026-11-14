@@ -89,6 +89,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
           AppNavButton.icon(
             Icons.add,
             key: const ValueKey('provider-add'),
+            primary: true,
             tooltip: l10n.providerUiAdd,
             onPressed: canAdd ? add : null,
           ),
@@ -96,18 +97,11 @@ class _ProvidersPageState extends State<ProvidersPage> {
         children: [
           ProviderNotices(ledger),
           if (used.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(32, 28, 32, 4),
-              child: Text(
-                l10n.r8NoProvidersInUse,
-                key: const ValueKey('providers-empty'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 1.4,
-                  color: context.palette.text2,
-                ),
-              ),
+            AppEmptyState(
+              key: const ValueKey('providers-empty'),
+              compact: true,
+              icon: Icons.business_outlined,
+              message: l10n.r8NoProvidersInUse,
             )
           else
             AppSection(
@@ -138,7 +132,6 @@ class _ProvidersPageState extends State<ProvidersPage> {
               AppRow(
                 key: const ValueKey('providers-all'),
                 icon: Icons.business_outlined,
-                iconColor: AppTints.slate,
                 title: l10n.r8AllProviders,
                 value: '$total',
                 chevron: true,
@@ -260,6 +253,7 @@ class _AllProvidersPageState extends State<AllProvidersPage> {
           AppNavButton.icon(
             Icons.add,
             key: const ValueKey('provider-add'),
+            primary: true,
             tooltip: l10n.providerUiAdd,
             onPressed: !opening && ledger.canMutate ? add : null,
           ),
@@ -275,6 +269,9 @@ class _AllProvidersPageState extends State<AllProvidersPage> {
             AppListMessage(
               tokens.isEmpty ? l10n.providerUiEmpty : l10n.r8NoMatches,
               key: const ValueKey('providers-no-match'),
+              kind: tokens.isEmpty
+                  ? AppEmptyKind.nothing
+                  : AppEmptyKind.noResults,
             )
           else
             AppLazySections(

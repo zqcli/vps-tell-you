@@ -268,7 +268,7 @@ void main() {
     final actionState = tester.state(find.byType(SnackBarAction));
     // Not persistent (it must expire by itself), but still open mid-window.
     expect(tester.widget<SnackBar>(find.byType(SnackBar)).persist, isFalse);
-    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 3));
     expect(find.byType(SnackBarAction), findsOneWidget);
     await change(tester, 'en');
     expect(find.text(en.serverArchived), findsOneWidget);

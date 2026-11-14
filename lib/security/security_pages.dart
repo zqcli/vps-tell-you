@@ -45,14 +45,12 @@ class _SecurityPageState extends State<SecurityPage> {
           title: context.l10n.securityImportKey,
           subtitle: context.l10n.securityImportKeySubtitle,
           icon: credentialIcon(CredentialKind.privateKey),
-          iconColor: credentialTint(CredentialKind.privateKey),
         ),
         AppPickerOption(
           value: CredentialKind.password,
           title: context.l10n.securitySaveUsernamePassword,
           subtitle: context.l10n.securityReusableCredential,
           icon: credentialIcon(CredentialKind.password),
-          iconColor: credentialTint(CredentialKind.password),
         ),
       ],
     );
@@ -86,6 +84,7 @@ class _SecurityPageState extends State<SecurityPage> {
           AppNavButton.icon(
             Icons.add,
             tooltip: l10n.securityAddCredential,
+            primary: true,
             onPressed: security.busy || security.needsReload ? null : add,
           ),
         ],
@@ -124,11 +123,11 @@ class _SecurityPageState extends State<SecurityPage> {
                       securityEmptyRow(
                         context,
                         l10n.securityNoMatchingCredentials,
+                        kind: AppEmptyKind.noResults,
                       ),
                     for (final c in visible)
                       AppRow(
                         icon: credentialIcon(c.kind),
-                        iconColor: credentialTint(c.kind),
                         title: c.name,
                         subtitle:
                             '${credentialKind(c, l10n: l10n)}${c.defaultUsername.isEmpty ? '' : ' · ${c.defaultUsername}'}',
@@ -146,7 +145,6 @@ class _SecurityPageState extends State<SecurityPage> {
                   children: [
                     AppRow(
                       icon: Icons.verified_user_outlined,
-                      iconColor: AppTints.blue,
                       title: l10n.securityTrustedHosts,
                       subtitle: l10n.securityTrustedHostsSubtitle,
                       chevron: true,
@@ -159,7 +157,6 @@ class _SecurityPageState extends State<SecurityPage> {
                     ),
                     AppRow(
                       icon: Icons.lock_outline,
-                      iconColor: AppTints.indigo,
                       title: l10n.securityCredentialProtection,
                       subtitle: l10n.securityCredentialProtectionSubtitle,
                       chevron: true,
@@ -217,7 +214,6 @@ Future<void> credentialMenu(
         children: [
           AppRow(
             icon: Icons.visibility_outlined,
-            iconColor: AppTints.blue,
             title: l10n.securityViewDetails,
             subtitle: credential.kind == CredentialKind.privateKey
                 ? l10n.securityPrivateKeyDetailsSubtitle
@@ -227,7 +223,6 @@ Future<void> credentialMenu(
           ),
           AppRow(
             icon: Icons.edit_outlined,
-            iconColor: AppTints.indigo,
             title: l10n.securityEditCredential,
             subtitle: l10n.securityKeepSecret,
             chevron: true,
@@ -235,7 +230,6 @@ Future<void> credentialMenu(
           ),
           AppRow(
             icon: Icons.link,
-            iconColor: AppTints.teal,
             title: l10n.securityLinkedServers,
             subtitle: l10n.securityIndependentUsernames,
             chevron: true,

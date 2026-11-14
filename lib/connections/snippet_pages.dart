@@ -307,7 +307,7 @@ class _SnippetListPageState extends State<SnippetListPage> {
     if (failed) {
       return [
         AppEmptyState(
-          icon: Icons.error_outline_rounded,
+          kind: AppEmptyKind.failed,
           title: l10n.snippetReadFailed,
           actions: [
             AppButton(
@@ -364,6 +364,7 @@ class _SnippetListPageState extends State<SnippetListPage> {
       AppNavButton.icon(
         Icons.add,
         tooltip: context.l10n.snippetAdd,
+        primary: true,
         onPressed: busy || loading || failed ? null : () => edit(),
       ),
     ],

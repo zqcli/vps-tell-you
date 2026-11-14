@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
+import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/servers/hardware_information_card.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
 import 'package:vps_tell_you/servers/server_detail.dart';
@@ -170,7 +171,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('1 TiB / 季'), findsOneWidget);
+      expect(find.text('1 TiB/季'), findsOneWidget);
       expect(find.textContaining('API 观测'), findsNothing);
       if (evidence != null) {
         final boundary = tester.renderObject<RenderRepaintBoundary>(
@@ -189,8 +190,10 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: Scaffold(body: HardwareInformationCard(null))),
       );
-      expect(find.text('未填写'), findsNWidgets(6)); // incl. IPv4 and IPv6
-      expect(find.text('未填写 / 周期未设置'), findsOneWidget);
+      // All seven tiles (incl. IPv4, IPv6 and traffic): an unknown quota is
+      // just "未填写", without a dangling period.
+      expect(find.text('未填写'), findsNWidgets(7));
+      expect(find.textContaining('周期未设置'), findsNothing);
     },
   );
 
@@ -245,4 +248,70 @@ void main() {
       expect(canonical.length, 39);
     },
   );
+
+  for (final locale in ['en', 'zh']) {
+    for (final width in [390.0, 440.0]) {
+      testWidgets('$locale traffic value is one unbroken line at '
+          '${width.toInt()} pt', (tester) async {
+        // Real glyph metrics (Ahem would make every character 16 px wide).
+        final font =
+            Platform.environment['VPS_I18N_FONT'] ??
+            (File('/Library/Fonts/Arial Unicode.ttf').existsSync()
+                ? '/Library/Fonts/Arial Unicode.ttf'
+                : 'assets/fonts/DejaVuSansMono.ttf');
+        await tester.runAsync(() async {
+          final loader = FontLoader('Tile Font')
+            ..addFont(File(font).readAsBytes().then(ByteData.sublistView));
+          await loader.load();
+        });
+        tester.view.physicalSize = Size(width, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final theme = appTheme();
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: Locale(locale),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: theme.copyWith(
+              textTheme: theme.textTheme.apply(fontFamily: 'Tile Font'),
+            ),
+            home: Scaffold(
+              body: HardwareInformationCard(
+                ServerResources(
+                  diskBytes: 21474836480,
+                  trafficBytes: 1073741824000,
+                  trafficPeriodMonths: 1,
+                  ramBytes: 1073741824,
+                  vcpu: 2,
+                  hostname: 'a-rather-long-hostname.example.com',
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final en = locale == 'en';
+        for (final label
+            in en
+                ? ['vCPUs', 'Memory', 'Disk', 'Traffic']
+                : ['vCPU 核数', '内存容量', '磁盘容量', '流量额度']) {
+          expect(find.text(label), findsOneWidget);
+        }
+        final value = find.text(en ? '1000 GiB/mo' : '1000 GiB/月');
+        expect(value, findsOneWidget);
+        final render = tester.renderObject<RenderParagraph>(value);
+        // One line (a 16 pt line is ~20 px tall), shrunk but not ellipsized.
+        expect(render.size.height, lessThan(26), reason: 'wrapped');
+        expect(render.didExceedMaxLines, isFalse, reason: 'ellipsized');
+        // A long hostname scales down first, then ellipsizes - never wraps.
+        final host = tester.renderObject<RenderParagraph>(
+          find.text('a-rather-long-hostname.example.com'),
+        );
+        expect(host.size.height, lessThan(26), reason: 'hostname wrapped');
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }

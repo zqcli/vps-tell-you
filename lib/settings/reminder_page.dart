@@ -384,6 +384,7 @@ class _ReminderPageState extends State<ReminderPage> {
               l10n.save,
               key: const ValueKey('reminder-save'),
               bold: true,
+              primary: true,
               onPressed: ready && editable ? save : null,
             ),
           ],

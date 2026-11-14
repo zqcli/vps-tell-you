@@ -276,6 +276,45 @@ void main() {
       expect(find.text('Couldn’t reach GitHub'), findsNothing);
     });
 
+    testWidgets('the list search has Cancel, Search key and drag dismissal', (
+      tester,
+    ) async {
+      final directory = _ScriptedDirectory();
+      await boot(directory);
+      await mount(tester, AllProvidersPage(ledger: ledger));
+      final cancel = find.byKey(const ValueKey('search-cancel'));
+      final field = find.byKey(const ValueKey('list-search'));
+      EditableText editable() => tester.widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      expect(cancel, findsNothing);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+        'zzzzzz',
+      );
+      await tester.pumpAndSettle();
+      expect(cancel, findsOneWidget);
+      // Search key: keyboard away, query kept.
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(editable().focusNode.hasFocus, isFalse);
+      expect(editable().controller.text, 'zzzzzz');
+      // Drag dismisses too.
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      expect(editable().focusNode.hasFocus, isTrue);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -120));
+      await tester.pumpAndSettle();
+      expect(editable().focusNode.hasFocus, isFalse);
+      // Cancel clears the query.
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(editable().controller.text, isEmpty);
+      expect(cancel, findsNothing);
+    });
+
     testWidgets('a failed pull says so', (tester) async {
       final directory = _ScriptedDirectory()..next = DirectoryOutcome.failed;
       await boot(directory);

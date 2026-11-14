@@ -1,6 +1,48 @@
 import 'package:flutter/material.dart';
 
+import 'dart:math' as math;
+
 import '../app_palette.dart';
+
+/// Corner-radius tokens. Nested corners are **concentric**: the radius of a
+/// shape inside another one is the outer radius minus the gap between them
+/// ([inner]); when the gap is bigger than the outer radius the inner shape
+/// keeps a small standalone radius.
+///
+/// ```dart
+/// // a summary tile inside a card with 18 px padding
+/// BorderRadius.circular(AppRadius.inner(AppRadius.card, 18))
+/// ```
+abstract final class AppRadius {
+  /// Grouped sections, cards, summary blocks, tool tiles.
+  static const double card = 16;
+
+  /// Banners and notices (a lighter block than a card).
+  static const double banner = 14;
+
+  /// Standard / compact [AppButton] corners.
+  static const double button = 14;
+  static const double buttonCompact = 10;
+
+  /// Smallest radius of a shape nested in another (never square).
+  static const double innerMin = 10;
+
+  /// Fully rounded: pills, chips, progress bars, bar capsules.
+  static const double pill = 999;
+
+  /// Pill shape.
+  static const BorderRadius pillShape = BorderRadius.all(Radius.circular(pill));
+
+  /// Concentric inner radius for a shape inset by [padding] inside [outer].
+  static double inner(double outer, double padding, {double min = innerMin}) =>
+      math.max(outer - padding, min);
+
+  /// Rounded tile of an icon square of [size] (30 → 8.1).
+  static double iconTile(double size) => size * .27;
+
+  /// Logo / initials tile of a provider avatar of [size] (42 → 10.9).
+  static double logoTile(double size) => size * .26;
+}
 
 /// One figure of an [AppMetricStrip]: a short [label] above a [value].
 class AppMetric {
@@ -54,9 +96,17 @@ class AppMetricStrip extends StatelessWidget {
     super.key,
     required this.metrics,
     this.onGradient = false,
+    this.keepRow = false,
   });
 
   final List<AppMetric> metrics;
+
+  /// Always lay the figures out as ONE row of equal columns (2–4 metrics).
+  /// Captions may wrap to two lines and a figure that is too wide scales
+  /// down instead of the grid reflowing. Use it for the page-level summary
+  /// where a re-flowed grid would look broken; the default measures and
+  /// falls back to rows of two / a single column.
+  final bool keepRow;
 
   /// White-on-gradient colours instead of the palette's text colours.
   final bool onGradient;
@@ -131,10 +181,20 @@ class AppMetricStrip extends StatelessWidget {
           if (metrics.length <= 4) metrics.length,
           if (metrics.length > 2) 2,
         };
-        final columns = [
-          for (final c in candidates.toList()..sort((a, b) => b.compareTo(a)))
-            if (fits(c)) c,
-        ].firstOrNull;
+        final columns = keepRow && metrics.length <= 4
+            ? metrics.length
+            : [
+                for (final c
+                    in candidates.toList()..sort((a, b) => b.compareTo(a)))
+                  if (fits(c)) c,
+              ].firstOrNull;
+        // keepRow: captions that do not fit on one line wrap (two lines), and
+        // every column reserves the same caption height so figures align.
+        final cellInner = columns == null
+            ? 0.0
+            : (box.maxWidth - (columns - 1) * .5) / columns - 2 * _cellPad;
+        final wrapsLabel = keepRow && labels.any((w) => w > cellInner);
+        final labelLines = wrapsLabel ? 2 : 1;
 
         Widget hairline(Axis axis) => SizedBox(
           width: axis == Axis.vertical ? .5 : null,
@@ -211,21 +271,39 @@ class AppMetricStrip extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    metrics[index].label,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _labelStyle(p),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: wrapsLabel
+                          ? scaler.scale(_labelSize) * 1.3 * labelLines
+                          : 0,
+                    ),
+                    child: Text(
+                      metrics[index].label,
+                      textAlign: TextAlign.center,
+                      maxLines: labelLines,
+                      overflow: TextOverflow.ellipsis,
+                      style: _labelStyle(p),
+                    ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    metrics[index].value,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _valueStyle(p, metrics[index].valueColor),
-                  ),
+                  if (keepRow)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        metrics[index].value,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: _valueStyle(p, metrics[index].valueColor),
+                      ),
+                    )
+                  else
+                    Text(
+                      metrics[index].value,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _valueStyle(p, metrics[index].valueColor),
+                    ),
                 ],
               ),
             ),

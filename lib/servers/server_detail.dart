@@ -48,6 +48,7 @@ class ServerDetail extends StatelessWidget {
   final SshServiceFactory? sshServiceFactory;
 
   Future<void> _toggleFavorite(BuildContext context, ServerRecord s) async {
+    HapticFeedback.lightImpact();
     try {
       await controller.mutate(
         () => controller.store.setFavorite(s, !s.favorite),
@@ -196,11 +197,11 @@ class ServerDetail extends StatelessWidget {
         AppRow(
           key: const ValueKey('server-payments'),
           icon: Icons.receipt_long_outlined,
-          iconColor: AppTints.green,
           title: l10n.uiDetailPayments,
           trailing: AppNavButton.icon(
             Icons.add_circle_outline_rounded,
             key: const ValueKey('server-quick-payment'),
+            bare: true,
             tooltip: l10n.uiDetailQuickPayment,
             color: block == null ? null : p.text3,
             onPressed: () {
@@ -223,7 +224,6 @@ class ServerDetail extends StatelessWidget {
         AppRow(
           key: const ValueKey('server-valuation'),
           icon: Icons.calculate_outlined,
-          iconColor: AppTints.blue,
           title: l10n.uiDetailValuation,
           chevron: true,
           enabled: !controller.refreshFailed,
@@ -234,7 +234,6 @@ class ServerDetail extends StatelessWidget {
         AppRow(
           key: const ValueKey('server-reminder'),
           icon: Icons.notifications_none_rounded,
-          iconColor: AppTints.red,
           title: l10n.serverReminderPlan,
           subtitle:
               '${usagePlanLabel(rule.usagePlan, l10n: l10n)} · ${rule.enabled ? '${reminderDaysLabel(rule.leadDays, l10n: l10n)} · ${reminderTime(rule.minuteOfDay)}' : l10n.serverRemindersOff}',
@@ -283,7 +282,6 @@ class ServerDetail extends StatelessWidget {
         child: AppRow(
           key: const ValueKey('server-quick-ssh'),
           icon: Icons.terminal_rounded,
-          iconColor: AppTints.blue,
           title: l10n.uiDetailQuickSsh,
           chevron: true,
           onTap: () => connect(power: false),
@@ -294,7 +292,6 @@ class ServerDetail extends StatelessWidget {
         child: AppRow(
           key: const ValueKey('server-sftp'),
           icon: Icons.folder_open_rounded,
-          iconColor: AppTints.orange,
           title: l10n.r3SftpTitle,
           chevron: true,
           onTap: () {
@@ -319,7 +316,6 @@ class ServerDetail extends StatelessWidget {
         child: AppRow(
           key: const ValueKey('server-quick-tcp'),
           icon: Icons.monitor_heart_outlined,
-          iconColor: AppTints.teal,
           title: l10n.serverTcpTest,
           chevron: true,
           onTap: () {
@@ -422,7 +418,7 @@ class ServerDetail extends StatelessWidget {
         );
         const icon = AppIconSquare(
           icon: Icons.warning_amber_rounded,
-          color: AppTints.orange,
+          color: AppTints.amber,
           size: 38,
         );
         card = AppCard(
@@ -478,13 +474,7 @@ class ServerDetail extends StatelessWidget {
           controller.today,
         );
         final days = controller.dueIn(s);
-        final tone = days == null
-            ? AppTone.neutral
-            : days < 0
-            ? AppTone.red
-            : days < 30
-            ? AppTone.amber
-            : AppTone.neutral;
+        final tone = expiryTone(days);
         final start = s.startDate ?? valuation?.activePeriod.start;
         final elapsed = _elapsedShare(start, s.dueDate);
         final metrics = <AppMetric>[];
@@ -521,11 +511,7 @@ class ServerDetail extends StatelessWidget {
         final amount = amountBlock(
           '${l10n.serverRenewalAmount} · ${l10n.serverMonths(s.cycleMonths)}',
         );
-        final duePill = StatusPill(
-          _dueText(context, days),
-          tone: tone,
-          dot: tone != AppTone.neutral,
-        );
+        final duePill = ExpiryPill(_dueText(context, days), tone: tone);
         final dueLabel = Text(
           l10n.uiDetailDueOn(s.dueDate?.toString() ?? l10n.serverUnknown),
           style: dateStyle,
@@ -646,7 +632,6 @@ class ServerDetail extends StatelessWidget {
         AppRow(
           key: const ValueKey('server-ssh-settings'),
           icon: Icons.terminal_rounded,
-          iconColor: AppTints.slate,
           title: l10n.serverSshSettings,
           subtitle: config == null
               ? l10n.serverSshSettingsDescription
@@ -658,7 +643,6 @@ class ServerDetail extends StatelessWidget {
         AppRow(
           key: const ValueKey('server-host-key'),
           icon: Icons.shield_outlined,
-          iconColor: AppTints.sky,
           title: l10n.uiDetailHostKey,
           value: trusted
               ? l10n.uiDetailHostKeyTrusted

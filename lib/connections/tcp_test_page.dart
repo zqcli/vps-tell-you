@@ -288,9 +288,6 @@ class _TcpTestPageState extends State<TcpTestPage>
                         icon: routeProxy == null
                             ? Icons.arrow_outward_rounded
                             : proxyIcon,
-                        iconColor: routeProxy == null
-                            ? AppTints.slate
-                            : proxyTint,
                         title: routeProxy == null
                             ? l10n.r13ProxyDirect
                             : _proxyId != null

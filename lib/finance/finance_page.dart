@@ -124,14 +124,12 @@ class _FinancePageState extends State<FinancePage> {
           value: '*',
           title: l10n.financeAllGroups,
           icon: Icons.folder_outlined,
-          iconColor: AppTints.grey,
         ),
         AppPickerOption(
           key: const ValueKey('finance-group-none'),
           value: '',
           title: l10n.financeUngrouped,
           icon: Icons.folder_off_outlined,
-          iconColor: AppTints.grey,
         ),
         for (final g in c.groups)
           AppPickerOption(
@@ -139,7 +137,6 @@ class _FinancePageState extends State<FinancePage> {
             value: g.id,
             title: g.name,
             icon: Icons.folder_outlined,
-            iconColor: AppTints.orange,
           ),
       ],
     );
@@ -287,7 +284,14 @@ class _FinancePageState extends State<FinancePage> {
       header: l10n.financeUpcomingRenewals,
       footer: l10n.financeRenewalEventNote(events.length),
       children: [
-        if (events.isEmpty) AppRow(title: l10n.financeNoKnownRenewals),
+        if (events.isEmpty)
+          AppRow.custom(
+            child: AppEmptyState(
+              compact: true,
+              icon: Icons.event_available_outlined,
+              message: l10n.financeNoKnownRenewals,
+            ),
+          ),
         for (final e in events)
           FinanceRenewalRow(
             event: e,
@@ -328,19 +332,19 @@ class _FinancePageState extends State<FinancePage> {
           ),
         ),
         if (entries.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-            child: Text(
-              l10n.financeDistributionEmpty,
-              style: TextStyle(fontSize: 14, color: p.text2),
-            ),
+          AppEmptyState(
+            compact: true,
+            icon: Icons.pie_chart_outline_rounded,
+            message: l10n.financeDistributionEmpty,
           )
         else ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: FinanceStackBar(
               ratios: [for (final e in entries) ratioOf(e.total)],
-              colors: [for (var i = 0; i < entries.length; i++) _sliceColor(i)],
+              colors: [
+                for (var i = 0; i < entries.length; i++) _sliceColor(p, i),
+              ],
             ),
           ),
           for (var i = 0; i < entries.length; i++)
@@ -351,18 +355,17 @@ class _FinancePageState extends State<FinancePage> {
     );
   }
 
-  static Color _sliceColor(int index) => const [
-    AppTints.blue,
-    AppTints.orange,
-    AppTints.green,
-    AppTints.purple,
-    AppTints.red,
-    AppTints.sky,
-    AppTints.teal,
-    AppTints.indigo,
-    AppTints.slate,
-    AppTints.grey,
-  ][index % 10];
+  /// Monochrome ramp: the accent at decreasing strength for the five largest
+  /// slices, grey for the long tail ("other"). Order + labels + percentages
+  /// in the legend carry the rest of the information.
+  static Color _sliceColor(AppPalette p, int index) {
+    const ramp = [1.0, .74, .55, .4, .28];
+    if (index >= ramp.length) return Color.alphaBlend(p.fill, p.surface);
+    return Color.alphaBlend(
+      p.primary.withValues(alpha: ramp[index]),
+      p.surface,
+    );
+  }
 
   Widget _sliceRow(
     BuildContext context,
@@ -406,7 +409,7 @@ class _FinancePageState extends State<FinancePage> {
                     width: 10,
                     height: 10,
                     decoration: BoxDecoration(
-                      color: _sliceColor(index),
+                      color: _sliceColor(p, index),
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
@@ -520,7 +523,6 @@ class _FinancePageState extends State<FinancePage> {
         AppRow(
           key: const ValueKey('finance-recent-payments'),
           icon: Icons.receipt_long_outlined,
-          iconColor: AppTints.green,
           title: l10n.financeRecentPayments,
           subtitle: paymentCount == 0
               ? l10n.financeUnrecordedNotZero
@@ -562,7 +564,6 @@ class _CalculatorEntry extends StatelessWidget implements AppSectionItem {
     child: AppRow(
       key: const ValueKey('finance-calculator-entry'),
       icon: Icons.calculate_outlined,
-      iconColor: AppTints.blue,
       title: context.l10n.remainingValueCalculator,
       subtitle: context.l10n.calculatorDescription,
       chevron: true,

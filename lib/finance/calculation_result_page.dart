@@ -80,7 +80,7 @@ class _CalculationResultPageState extends State<CalculationResultPage> {
       localizations: context.l10n,
       amount: v.amount.formatted,
       currency: widget.renewal.currency,
-      converted: convertedAmount(v.amount, fx, l10n: context.l10n),
+      converted: convertedAmountOrNull(v.amount, fx, l10n: context.l10n) ?? '',
       asOf: widget.asOf,
       start: v.activePeriod.start,
       end: v.activePeriod.end,
@@ -330,14 +330,12 @@ class _CalculationResultPageState extends State<CalculationResultPage> {
             AppRow(
               key: const ValueKey('result-edit'),
               icon: Icons.edit_outlined,
-              iconColor: AppTints.slate,
               title: l10n.financeEditInputs,
               onTap: () => Navigator.pop(context),
             ),
             AppRow(
               key: const ValueKey('result-copy'),
               icon: Icons.copy_outlined,
-              iconColor: AppTints.teal,
               title: l10n.financeCopyResult,
               onTap: copy,
             ),

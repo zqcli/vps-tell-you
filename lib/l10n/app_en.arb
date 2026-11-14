@@ -273,7 +273,7 @@
   "financeValueTitle": "Remaining value · At the current renewal price",
   "financeNotApplicable": "Not applicable / excluded",
   "financeDataUnknown": "Information unknown",
-  "financeMissingFxPreserved": "Exchange rate missing · Original currency retained",
+  "financeMissingFxPreserved": "No rate · original kept",
   "financeMissingFxExcluded": "Only amounts with an exchange rate are totaled. Missing amounts aren’t counted as zero.",
   "financeRemainingDays": "Remaining service days",
   "financeRenewalCycle": "Renewal price / cycle",
@@ -289,9 +289,9 @@
   "financeFxTitle": "Currencies & Reference Rates",
   "financeFxScope": "Affects reference conversions only; no live rates are fetched. Leave blank if unknown.",
   "financeDisplayCurrency": "Currency for totals",
-  "financeUsdRate": "1 USD = how many CNY",
-  "financeEurRate": "1 EUR = how many CNY",
-  "financeUnknownRateHint": "Leave blank if the rate is unknown",
+  "financeUsdRate": "1 USD in CNY",
+  "financeEurRate": "1 EUR in CNY",
+  "financeUnknownRateHint": "Blank if unknown",
   "financeRateError": "Enter a rate greater than 0, with up to 8 decimal places",
   "financeRateDate": "Reference rate date",
   "financePastDateError": "Enter a valid date that is no later than today",
@@ -306,7 +306,7 @@
   "financeReferenceServer": "Use a server",
   "financeIndependentRebuilt": "Switched to an independent estimate. Service periods are recalculated from the due date and cycle.",
   "financeIndependentNote": "Independent estimate; no server needed. Assumes continuous service before the due date.",
-  "financeRenewalAmount": "Renewal price per cycle",
+  "financeRenewalAmount": "Renewal price",
   "financeAmountError": "Enter a valid amount. Use 0 only if the service is known to be free.",
   "financeOriginalCurrency": "Original currency",
   "financeCycle": "Renewal cycle",
@@ -363,9 +363,9 @@
   "financePaidAmount": "Amount paid",
   "financePaidCurrency": "Payment currency",
   "financePaidDate": "Actual payment date",
-  "financeRenewalCount": "Number of renewal cycles",
+  "financeRenewalCount": "Renewal cycles",
   "financeNewDue": "New due date",
-  "financeNewDueHint": "Must match the date calculated from the selected cycles",
+  "financeNewDueHint": "Must match cycles",
   "financePaymentRenewalNote": "The amount paid is saved separately and doesn’t change the renewal price. Whole cycles only.",
   "financeBillStart": "Billing period start (optional)",
   "financeBillEnd": "Billing period end (optional)",
@@ -725,7 +725,7 @@
       }
     }
   },
-  "financeCycleCountOption": "{count, plural, one{1 cycle} other{{count} cycles}} · {months, plural, one{1 month per cycle} other{{months} months per cycle}}",
+  "financeCycleCountOption": "{count} × {months, plural, one{1 month} other{{months} months}}",
   "@financeCycleCountOption": {
     "placeholders": {
       "count": {
@@ -1196,11 +1196,11 @@
   "r6IpIpv4": "IPv4",
   "r6IpIpv6": "IPv6",
   "resourceHostname": "Hostname",
-  "resourceDiskCapacity": "Disk capacity",
-  "resourceTrafficQuotaLabel": "Traffic quota",
+  "resourceDiskCapacity": "Disk",
+  "resourceTrafficQuotaLabel": "Traffic",
   "resourceUnlimitedHelp": "Turn on only if the provider states unlimited traffic.",
-  "resourceMemoryCapacity": "Memory capacity",
-  "resourceVcpuCount": "vCPU count",
+  "resourceMemoryCapacity": "Memory",
+  "resourceVcpuCount": "vCPUs",
   "serverFilterTitle": "Filter Servers",
   "serverGroup": "Group",
   "serverAllGroups": "All groups",
@@ -1219,7 +1219,7 @@
   "serverLoadDemo": "Load Demo",
   "serverViewDemo": "View Demo Data First",
   "serverManualStartHelp": "Already have servers? Start by recording them manually.",
-  "serverSearchHint": "Search name, address, provider, purpose, or region",
+  "serverSearchHint": "Search servers",
   "serverAll": "All",
   "serverFavorites": "Favorites",
   "serverFilterLabel": "Filters{p0}",
@@ -1235,7 +1235,7 @@
   "serverNoUnarchived": "No unarchived servers",
   "serverNoMatches": "No matching records",
   "serverNoMatchesHelp": "Try changing the filters. You can restore archived records in Settings.",
-  "uiServersDueSoon": "Due in 30 days",
+  "uiServersDueSoon": "Due ≤ 30 days",
   "uiServersArchive": "Archive",
   "uiServersReset": "Reset",
   "uiServersShowCount": "{count, plural, one{Show 1 Server} other{Show {count} Servers}}",
@@ -1325,7 +1325,7 @@
   "uiDetailFillIn": "Fill In",
   "uiDetailHostKey": "Host key",
   "uiDetailHostKeyTrusted": "Verified",
-  "uiDetailHostKeyFirstUse": "Verified on first connect",
+  "uiDetailHostKeyFirstUse": "Verify on first use",
   "uiDetailNotConfigured": "Not set up",
   "uiDetailNeedSshTitle": "SSH isn’t set up",
   "uiDetailNeedSshMessage": "Set the address, port, username, and credential for {name} before connecting or using power actions.",
@@ -1457,15 +1457,15 @@
   "connectionWebPreviewWarning": "The web preview doesn’t support native SSH / TCP or accept real login credentials. Use the native app.",
   "connectionReloadDetails": "Reload Connection Details",
   "connectionTargetServer": "Target server",
-  "connectionTemporaryTarget": "Temporary target · Settings aren’t saved",
+  "connectionTemporaryTarget": "Temporary · not saved",
   "connectionDemoSuffix": " · Demo, no connection",
   "connectionDemoBlocked": "Demo servers use reserved addresses and can’t make network connections.",
-  "connectionAddressHint": "IPv4 / IPv6 / domain",
+  "connectionAddressHint": "IP or domain",
   "connectionValidHost": "Enter a valid host without a protocol, username, or port",
   "connectionPortRange": "Enter a port from 1 to 65,535",
   "connectionUsername": "Login username",
   "connectionValidUsername": "Enter a valid login username",
-  "connectionSavedCredentials": "Saved Login Credentials",
+  "connectionSavedCredentials": "Credentials",
   "connectionChooseCredentials": "Choose login credentials",
   "connectionUseDefaultUsername": "Use Default Username: {p0}",
   "connectionManageCredentials": "Manage Credentials",
@@ -2016,7 +2016,7 @@
   "@securityCredentialStorageNotice": {
     "description": "Security: CredentialStorageNotice. App-authored UI text; do not translate user data or protocol tokens."
   },
-  "securitySearchCredentials": "Search name or default username",
+  "securitySearchCredentials": "Search credentials",
   "@securitySearchCredentials": {
     "description": "Security: SearchCredentials. App-authored UI text; do not translate user data or protocol tokens."
   },
@@ -2158,7 +2158,7 @@
   "@securityDefaultLoginUsername": {
     "description": "Security: DefaultLoginUsername. App-authored UI text; do not translate user data or protocol tokens."
   },
-  "securityOptionalDefaultUsername": "Default username (optional)",
+  "securityOptionalDefaultUsername": "Default username",
   "@securityOptionalDefaultUsername": {
     "description": "Security: OptionalDefaultUsername. App-authored UI text; do not translate user data or protocol tokens."
   },
@@ -2186,7 +2186,7 @@
   "@securityLoginPassword": {
     "description": "Security: LoginPassword. App-authored UI text; do not translate user data or protocol tokens."
   },
-  "securityPrivateKeyContent": "Private-key content",
+  "securityPrivateKeyContent": "Key content",
   "@securityPrivateKeyContent": {
     "description": "Security: PrivateKeyContent. App-authored UI text; do not translate user data or protocol tokens."
   },
@@ -2202,7 +2202,7 @@
   "@securityPrivateKeyRequired": {
     "description": "Security: PrivateKeyRequired. App-authored UI text; do not translate user data or protocol tokens."
   },
-  "securityPrivateKeyPassphrase": "Private-key passphrase (if any)",
+  "securityPrivateKeyPassphrase": "Key passphrase",
   "@securityPrivateKeyPassphrase": {
     "description": "Security: PrivateKeyPassphrase. App-authored UI text; do not translate user data or protocol tokens."
   },
@@ -2617,7 +2617,7 @@
   "@securitySshConfigurationNotice": {
     "description": "Security: SshConfigurationNotice. App-authored UI text; do not translate user data or protocol tokens."
   },
-  "securityHostHint": "IPv4 / IPv6 / domain, without a scheme",
+  "securityHostHint": "IP or domain",
   "@securityHostHint": {
     "description": "Security: HostHint. App-authored UI text; do not translate user data or protocol tokens."
   },
@@ -2629,7 +2629,7 @@
   "@securityPortRequired": {
     "description": "Security: PortRequired. App-authored UI text; do not translate user data or protocol tokens."
   },
-  "securityConnectionUsername": "Current connection username",
+  "securityConnectionUsername": "Login username",
   "@securityConnectionUsername": {
     "description": "Security: ConnectionUsername. App-authored UI text; do not translate user data or protocol tokens."
   },
@@ -2722,7 +2722,7 @@
   "@providerUiName": {
     "description": "Provider navigation and ownership UI."
   },
-  "providerUiUnspecified": "Unspecified provider",
+  "providerUiUnspecified": "No provider",
   "@providerUiUnspecified": {
     "description": "Provider navigation and ownership UI."
   },
@@ -3040,7 +3040,7 @@
   "r13ProxyNameHint": "e.g. Office exit",
   "r13ProxyType": "Type",
   "r13ProxyHost": "Host",
-  "r13ProxyUsername": "Username (optional)",
+  "r13ProxyUsername": "Username",
   "r13ProxyPassword": "Password",
   "r13ProxyKeepPassword": "Leave blank to keep the saved password. Clearing the username also removes it.",
   "r13ProxyNameRequired": "Enter a name",
@@ -3151,5 +3151,30 @@
   "r18PrivacyCopyLink": "Copy Public Link",
   "r18PrivacyLinkCopied": "Privacy policy link copied",
   "r18PrivacyUnavailable": "Couldn’t load the privacy policy.",
-  "r18PrivacyPublicFooter": "The same text is published at the link above."
+  "r18PrivacyPublicFooter": "The same text is published at the link above.",
+  "r20ServersMonthlyCost": "Monthly cost",
+  "r20FxRatesSection": "Reference rates",
+  "r20ToolsTcpTile": "TCP Test",
+  "r20PeriodShortMonth": "mo",
+  "r20PeriodShortQuarter": "qtr",
+  "r20PeriodShortYear": "yr",
+  "r20TrafficPerPeriod": "{amount}/{period}",
+  "@r20TrafficPerPeriod": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "r20ServerExpiredShort": "Expired {p0}d · Check",
+  "@r20ServerExpiredShort": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  }
 }

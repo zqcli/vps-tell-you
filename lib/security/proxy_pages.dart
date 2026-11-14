@@ -10,7 +10,6 @@ import 'proxy_models.dart';
 import 'security_controller.dart';
 import 'security_widgets.dart';
 
-const proxyTint = AppTints.indigo;
 const proxyIcon = Icons.alt_route_rounded;
 
 String proxySummary(ProxyRecord proxy) =>
@@ -56,7 +55,6 @@ Future<ProxyChoice?> chooseProxy(
         title: l10n.r13ProxyDirect,
         subtitle: l10n.r13ProxyDirectSubtitle,
         icon: Icons.arrow_outward_rounded,
-        iconColor: AppTints.slate,
       ),
       for (final proxy in security.proxies)
         AppPickerOption(
@@ -65,7 +63,6 @@ Future<ProxyChoice?> chooseProxy(
           title: proxy.name,
           subtitle: proxySummary(proxy),
           icon: proxyIcon,
-          iconColor: proxyTint,
         ),
       if (allowTemporary)
         AppPickerOption(
@@ -73,7 +70,6 @@ Future<ProxyChoice?> chooseProxy(
           value: _temporaryValue,
           title: l10n.r13TcpEnterProxy,
           icon: Icons.edit_outlined,
-          iconColor: AppTints.orange,
         )
       else
         AppPickerOption(
@@ -81,7 +77,6 @@ Future<ProxyChoice?> chooseProxy(
           value: _newValue,
           title: l10n.r13ProxyNew,
           icon: Icons.add_circle_outline,
-          iconColor: AppTints.green,
         ),
     ],
   );
@@ -154,6 +149,7 @@ class _ProxyListPageState extends State<ProxyListPage> {
           AppNavButton.icon(
             Icons.add,
             key: const ValueKey('proxy-add'),
+            primary: true,
             tooltip: l10n.r13ProxyAdd,
             onPressed: security.busy || security.needsReload ? null : _open,
           ),
@@ -162,27 +158,44 @@ class _ProxyListPageState extends State<ProxyListPage> {
             ? securityLoadingChildren
             : [
                 SecurityNotice(controller: security),
-                AppSection(
-                  header: l10n.r13ProxyCount(security.proxies.length),
-                  footer: l10n.r13ProxyListFooter,
-                  children: [
-                    if (security.proxies.isEmpty)
-                      securityEmptyRow(context, l10n.r13ProxyEmpty),
-                    for (final proxy in security.proxies)
-                      AppRow(
-                        key: ValueKey('proxy-${proxy.id}'),
-                        icon: proxyIcon,
-                        iconColor: proxyTint,
-                        title: proxy.name,
-                        subtitle: proxySummary(proxy),
-                        trailing: StatusPill(
-                          l10n.securityLinkedServerCount(linked[proxy.id] ?? 0),
-                        ),
-                        chevron: true,
-                        onTap: () => _open(proxy),
+                if (security.proxies.isEmpty) ...[
+                  AppEmptyState(
+                    key: const ValueKey('proxy-empty'),
+                    icon: proxyIcon,
+                    title: l10n.r13ProxyEmpty,
+                    actions: [
+                      AppButton(
+                        label: l10n.r13ProxyAdd,
+                        icon: Icons.add_rounded,
+                        onPressed: security.busy || security.needsReload
+                            ? null
+                            : _open,
                       ),
-                  ],
-                ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  SecurityFootnote(l10n.r13ProxyListFooter),
+                ] else
+                  AppSection(
+                    header: l10n.r13ProxyCount(security.proxies.length),
+                    footer: l10n.r13ProxyListFooter,
+                    children: [
+                      for (final proxy in security.proxies)
+                        AppRow(
+                          key: ValueKey('proxy-${proxy.id}'),
+                          icon: proxyIcon,
+                          title: proxy.name,
+                          subtitle: proxySummary(proxy),
+                          trailing: StatusPill(
+                            l10n.securityLinkedServerCount(
+                              linked[proxy.id] ?? 0,
+                            ),
+                          ),
+                          chevron: true,
+                          onTap: () => _open(proxy),
+                        ),
+                    ],
+                  ),
               ],
       );
     },

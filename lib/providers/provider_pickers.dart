@@ -209,7 +209,6 @@ class _ProviderPickerPageState extends State<ProviderPickerPage> {
                     itemBuilder: (context, _) => AppRow(
                       key: const ValueKey('picker-provider-new-named'),
                       icon: Icons.add_rounded,
-                      iconColor: AppTints.green,
                       title: l10n.r8NewProviderNamed(typed),
                       onTap: () => _newNamed(typed),
                     ),
@@ -232,7 +231,6 @@ class _ProviderPickerPageState extends State<ProviderPickerPage> {
                     itemBuilder: (context, _) => AppRow(
                       key: const ValueKey('picker-provider-new'),
                       icon: Icons.add_rounded,
-                      iconColor: AppTints.green,
                       title: l10n.r7FormProviderNew,
                       onTap: _newProvider,
                     ),

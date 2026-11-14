@@ -2,7 +2,7 @@
 
 > 面向使用者的介绍见根目录 [README](../README.md)（[English](../README.en.md)）。本文是从旧 README 迁移而来的开发、数据规则与安全边界说明，对应应用版本 0.5.0。
 
-VPS Tell You 是本地优先的个人 VPS 台账，Flutter 原生应用。最新发布版本 **0.5.0**（`pubspec.yaml` 为 0.6.1+8），`dev` 分支包含即将发布的 **0.6.1**（含 0.6.0 的全部改动）（未发布，见 [CHANGELOG](../CHANGELOG.md)）。界面采用 iOS 风格的统一移动端设计，iOS 与 Android 共用同一套组件和交互，规范见 [MOBILE_UI_REDESIGN](MOBILE_UI_REDESIGN.md)。Android / iOS 工程已生成，Linux 用于原生开发与验证。
+VPS Tell You 是本地优先的个人 VPS 台账，Flutter 原生应用。最新发布版本 **0.5.0**（`pubspec.yaml` 为 0.7.0+12），`dev` 分支包含即将发布的 **0.7.0**（含 0.6.0、0.6.1 的全部改动）（未发布，见 [CHANGELOG](../CHANGELOG.md)）。界面采用 iOS 风格的统一移动端设计，iOS 与 Android 共用同一套组件和交互，规范见 [MOBILE_UI_REDESIGN](MOBILE_UI_REDESIGN.md)。Android / iOS 工程已生成，Linux 用于原生开发与验证。
 
 ## 当前可以做什么
 

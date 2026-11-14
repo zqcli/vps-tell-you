@@ -108,6 +108,7 @@ class SftpTransferBar extends StatelessWidget {
                 AppNavButton.icon(
                   active != null ? Icons.close_rounded : Icons.clear_rounded,
                   key: const ValueKey('sftp-transfer-dismiss'),
+                  bare: true,
                   tooltip: active != null
                       ? l10n.cancel
                       : l10n.r3SftpClearFinished,
@@ -143,6 +144,7 @@ Future<void> showSftpTransfers(
       final items = queue.items;
       if (items.isEmpty) {
         return AppEmptyState(
+          compact: true,
           icon: Icons.swap_vert_rounded,
           title: l10n.r3SftpTransfers,
         );
@@ -183,11 +185,9 @@ Future<void> showSftpTransfers(
                   icon: item.kind == SftpTransferKind.upload
                       ? Icons.arrow_upward_rounded
                       : Icons.arrow_downward_rounded,
-                  iconColor: switch (item.state) {
-                    SftpTransferState.failed => AppTints.red,
-                    SftpTransferState.done => AppTints.green,
-                    _ => AppTints.blue,
-                  },
+                  iconColor: item.state == SftpTransferState.failed
+                      ? AppTints.red
+                      : AppTints.accent,
                   title: item.name,
                   subtitle: status(item),
                   trailing: switch (item.state) {
@@ -195,6 +195,7 @@ Future<void> showSftpTransfers(
                     SftpTransferState.running => AppNavButton.icon(
                       Icons.close_rounded,
                       key: ValueKey('sftp-transfer-cancel-${item.id}'),
+                      bare: true,
                       tooltip: l10n.cancel,
                       color: palette.red,
                       onPressed: () => queue.cancel(item),
@@ -203,6 +204,7 @@ Future<void> showSftpTransfers(
                       AppNavButton.icon(
                         Icons.ios_share_rounded,
                         key: ValueKey('sftp-transfer-share-${item.id}'),
+                        bare: true,
                         tooltip: l10n.r3SftpShare,
                         onPressed: () => onShare(File(item.savedPath!)),
                       ),

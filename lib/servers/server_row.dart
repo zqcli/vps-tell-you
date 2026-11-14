@@ -52,7 +52,9 @@ class _ServerRowState extends State<ServerRow> {
     ),
   );
 
-  Future<void> toggleFavorite() async {
+  /// [haptic] is false for the swipe button, which already gave feedback.
+  Future<void> toggleFavorite({bool haptic = true}) async {
+    if (haptic) HapticFeedback.lightImpact();
     try {
       await c.mutate(() => c.store.setFavorite(s, !s.favorite));
     } catch (error) {
@@ -166,19 +168,12 @@ class _ServerRowState extends State<ServerRow> {
         days == null
             ? l10n.serverDueUnknown
             : days < 0
-            ? l10n.serverExpiredDays(-days)
+            ? l10n.r20ServerExpiredShort(-days)
             : days == 0
             ? l10n.serverDueToday
             : l10n.serverDueInDays(days),
     };
-    final tone = days == null
-        ? AppTone.neutral
-        : days < 0
-        ? AppTone.red
-        : days < 30
-        ? AppTone.amber
-        : AppTone.neutral;
-    final pill = StatusPill(due, tone: tone, dot: tone != AppTone.neutral);
+    final pill = ExpiryPill(due, tone: expiryTone(days));
     final big = MediaQuery.textScalerOf(context).scale(14) > 20;
     final provider = c.providerFor(s);
     final titleLine = Text.rich(
@@ -301,7 +296,7 @@ class _ServerRowState extends State<ServerRow> {
       trailingKey: const ValueKey('server-swipe-trailing'),
       leading: [
         AppSwipeAction(
-          color: p.green,
+          color: p.text2,
           icon: Icons.copy_rounded,
           label: l10n.r14ServerDuplicate,
           onTap: canDuplicate ? duplicate : null,
@@ -318,7 +313,7 @@ class _ServerRowState extends State<ServerRow> {
           color: p.amberSolid,
           icon: s.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
           label: s.favorite ? l10n.serverRemoveFavorite : l10n.serverFavorites,
-          onTap: c.canMutate ? toggleFavorite : null,
+          onTap: c.canMutate ? () => toggleFavorite(haptic: false) : null,
         ),
       ],
       child: InkWell(

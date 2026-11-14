@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../app_palette.dart';
 import 'app_glass.dart';
 import 'app_list.dart';
+import 'app_metrics.dart';
+import 'app_widgets.dart';
 import 'app_controls.dart';
 
 /// Search field pinned under the navigation bar of an [AppScaffold] whose body
@@ -152,8 +154,8 @@ class AppGroupedRow extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-            top: Radius.circular(first ? 14 : 0),
-            bottom: Radius.circular(last ? 14 : 0),
+            top: Radius.circular(first ? AppRadius.card : 0),
+            bottom: Radius.circular(last ? AppRadius.card : 0),
           ),
         ),
         child: Column(
@@ -238,24 +240,26 @@ class AppLazySections extends StatelessWidget {
   }
 }
 
-/// Centred grey message for an empty search result or list.
+/// Empty result / empty list message (a compact [AppEmptyState] sliver).
+/// [kind] tells "no matches" (default) from "nothing yet" and "failed".
 class AppListMessage extends StatelessWidget {
-  const AppListMessage(this.text, {super.key});
+  const AppListMessage(
+    this.text, {
+    super.key,
+    this.kind = AppEmptyKind.noResults,
+    this.actions = const [],
+  });
   final String text;
+  final AppEmptyKind kind;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) => SliverToBoxAdapter(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(32, 40, 32, 0),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 15,
-          height: 1.4,
-          color: context.palette.text2,
-        ),
-      ),
+    child: AppEmptyState(
+      kind: kind,
+      compact: true,
+      message: text,
+      actions: actions,
     ),
   );
 }

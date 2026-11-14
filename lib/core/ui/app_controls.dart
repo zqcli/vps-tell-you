@@ -4,17 +4,30 @@ import 'package:flutter/cupertino.dart'
         CupertinoSearchTextField,
         CupertinoSlidingSegmentedControl;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../l10n/locale_preference.dart';
 import '../app_palette.dart';
+import 'app_metrics.dart';
 import 'app_glass.dart';
+import 'app_press.dart';
+import 'app_swipe_row.dart';
 
-/// iOS search field (grey rounded fill, magnifier, clear button).
+/// iOS search field (grey rounded fill, magnifier, clear button) that behaves
+/// like `UISearchBar`:
+///
+/// * while it has focus – or holds a query – a plain accent **Cancel** button
+///   slides / fades in to its right and the field shrinks to make room (only a
+///   fade with Reduce Motion);
+/// * **Cancel** clears the query, reports `onChanged('')` and puts the
+///   keyboard away;
+/// * the keyboard's **Search** key puts the keyboard away and keeps the query.
 ///
 /// ```dart
 /// AppSearchField(controller: query, placeholder: l10n.searchServers,
 ///     onChanged: (_) => setState(() {}))
 /// ```
-class AppSearchField extends StatelessWidget {
+class AppSearchField extends StatefulWidget {
   const AppSearchField({
     super.key,
     this.controller,
@@ -37,17 +50,82 @@ class AppSearchField extends StatelessWidget {
   final EdgeInsetsGeometry margin;
 
   @override
+  State<AppSearchField> createState() => _AppSearchFieldState();
+}
+
+class _AppSearchFieldState extends State<AppSearchField> {
+  TextEditingController? _ownController;
+  FocusNode? _ownFocus;
+
+  TextEditingController get _controller =>
+      widget.controller ?? (_ownController ??= TextEditingController());
+  FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
+
+  bool get _active => _focus.hasFocus || _controller.text.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _attach();
+  }
+
+  @override
+  void didUpdateWidget(AppSearchField old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller ||
+        old.focusNode != widget.focusNode) {
+      _detach(old.controller ?? _ownController, old.focusNode ?? _ownFocus);
+      _attach();
+    }
+  }
+
+  void _attach() {
+    _controller.addListener(_changed);
+    _focus.addListener(_changed);
+  }
+
+  void _detach(TextEditingController? c, FocusNode? f) {
+    c?.removeListener(_changed);
+    f?.removeListener(_changed);
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _detach(_controller, _focus);
+    _ownController?.dispose();
+    _ownFocus?.dispose();
+    super.dispose();
+  }
+
+  void _cancel() {
+    _controller.clear();
+    widget.onChanged?.call('');
+    _focus.unfocus();
+  }
+
+  void _submitted(String value) {
+    // Search key: keep the query, put the keyboard away.
+    _focus.unfocus();
+    widget.onSubmitted?.call(value);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = context.palette;
     // iOS 26: the field is a glass capsule; before that a grey rounded fill.
     final liquid = context.glassStyle.isLiquid;
+    final reduce = MediaQuery.disableAnimationsOf(context);
     final field = CupertinoSearchTextField(
-      controller: controller,
-      focusNode: focusNode,
-      autofocus: autofocus,
-      placeholder: placeholder,
-      onChanged: onChanged,
-      onSubmitted: onSubmitted,
+      controller: _controller,
+      focusNode: _focus,
+      autofocus: widget.autofocus,
+      placeholder: widget.placeholder,
+      onChanged: widget.onChanged,
+      onSubmitted: _submitted,
       backgroundColor: liquid ? Colors.transparent : p.fill,
       borderRadius: liquid ? AppGlass.capsule : BorderRadius.circular(11),
       itemColor: p.text2,
@@ -58,15 +136,97 @@ class AppSearchField extends StatelessWidget {
       style: TextStyle(fontSize: 16, color: p.text),
       placeholderStyle: TextStyle(fontSize: 16, color: p.text2),
     );
-    return Padding(
-      padding: margin,
-      child: liquid
-          ? AppGlass(
-              kind: AppGlassKind.control,
-              borderRadius: AppGlass.capsule,
-              child: field,
+    final glass = liquid
+        ? AppGlass(
+            kind: AppGlassKind.control,
+            borderRadius: AppGlass.capsule,
+            child: field,
+          )
+        : field;
+    final duration = reduce
+        ? const Duration(milliseconds: 120)
+        : const Duration(milliseconds: 260);
+    final switcher = AnimatedSwitcher(
+      duration: duration,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeIn,
+      transitionBuilder: (child, animation) {
+        final fade = FadeTransition(opacity: animation, child: child);
+        if (reduce) return fade;
+        return SlideTransition(
+          position: Tween(
+            begin: const Offset(.4, 0),
+            end: Offset.zero,
+          ).animate(animation),
+          child: fade,
+        );
+      },
+      layoutBuilder: (current, previous) => Stack(
+        alignment: AlignmentDirectional.centerEnd,
+        children: [...previous, ?current],
+      ),
+      child: _active
+          ? _CancelButton(
+              key: const ValueKey('search-cancel'),
+              onPressed: _cancel,
             )
-          : field,
+          : const SizedBox.shrink(key: ValueKey('search-idle')),
+    );
+    return Padding(
+      padding: widget.margin,
+      child: Row(
+        children: [
+          Expanded(child: glass),
+          // The width animates (the field shrinks); with Reduce Motion the
+          // button just fades in.
+          if (reduce)
+            switcher
+          else
+            AnimatedSize(
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              alignment: AlignmentDirectional.centerEnd,
+              child: switcher,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Plain accent "Cancel" text (no capsule), as in `UISearchBar`.
+class _CancelButton extends StatelessWidget {
+  const _CancelButton({super.key, required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final label = context.l10n.cancel;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onPressed,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 120, minHeight: 36),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 12),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 17, color: p.primary),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -112,7 +272,9 @@ class AppSegmented<T extends Object> extends StatelessWidget {
       thumbColor: p.segmentThumb,
       padding: const EdgeInsets.all(2),
       onValueChanged: (v) {
-        if (v != null && v != value) onChanged(v);
+        if (v == null || v == value) return;
+        HapticFeedback.selectionClick();
+        onChanged(v);
       },
       children: {
         for (final e in options.entries)
@@ -280,52 +442,63 @@ class AppChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: bg,
-        shape: StadiumBorder(
-          side: outlined && !selected
-              ? BorderSide(color: p.separator)
-              : BorderSide.none,
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 32),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 16, color: fg),
-                    const SizedBox(width: 5),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: fg,
+      child: AppPressable(
+        enabled: onTap != null,
+        child: Material(
+          color: bg,
+          shape: StadiumBorder(
+            side: outlined && !selected
+                ? BorderSide(color: p.separator)
+                : BorderSide.none,
+          ),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap == null
+                ? null
+                : () {
+                    if (!selected && !outlined) HapticFeedback.selectionClick();
+                    onTap!();
+                  },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 32),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 4,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 16, color: fg),
+                      const SizedBox(width: 5),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: fg,
+                        ),
                       ),
                     ),
-                  ),
-                  if (count != null) ...[
-                    const SizedBox(width: 5),
-                    Text(
-                      '$count',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: selected ? fg.withValues(alpha: .7) : p.text2,
-                        fontFeatures: kTabularFigures,
+                    if (count != null) ...[
+                      const SizedBox(width: 5),
+                      Text(
+                        '$count',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: selected ? fg.withValues(alpha: .7) : p.text2,
+                          fontFeatures: kTabularFigures,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -409,7 +582,9 @@ class AppButton extends StatelessWidget {
     final p = context.palette;
     final (Color fg, Color bg) = switch (kind) {
       AppButtonKind.primary =>
-        destructive ? (Colors.white, p.red) : (p.onPrimary, p.primary),
+        destructive
+            ? (swipeForegroundFor(p.red), p.red)
+            : (p.onPrimary, p.primary),
       AppButtonKind.tonal =>
         destructive ? (p.red, p.redSoft) : (p.onPrimarySoft, p.primarySoft),
       AppButtonKind.plain => (
@@ -418,49 +593,54 @@ class AppButton extends StatelessWidget {
       ),
     };
     final active = onPressed != null && !busy;
-    final radius = BorderRadius.circular(compact ? 10 : 14);
-    final button = Opacity(
-      opacity: onPressed == null ? .4 : 1,
-      child: Material(
-        color: bg,
-        shape: RoundedRectangleBorder(borderRadius: radius),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: active ? onPressed : null,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: compact ? 40 : 50),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: compact ? 14 : 20,
-                vertical: 8,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (busy)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: CupertinoActivityIndicator(radius: 8, color: fg),
-                    )
-                  else if (icon != null)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: Icon(icon, size: compact ? 18 : 20, color: fg),
-                    ),
-                  Flexible(
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: compact ? 14 : 16,
-                        height: 1.25,
-                        fontWeight: FontWeight.w600,
-                        color: fg,
+    final radius = BorderRadius.circular(
+      compact ? AppRadius.buttonCompact : AppRadius.button,
+    );
+    final button = AppPressable(
+      enabled: active,
+      child: Opacity(
+        opacity: onPressed == null ? .4 : 1,
+        child: Material(
+          color: bg,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: active ? onPressed : null,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: compact ? 40 : 50),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 14 : 20,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (busy)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: CupertinoActivityIndicator(radius: 8, color: fg),
+                      )
+                    else if (icon != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: Icon(icon, size: compact ? 18 : 20, color: fg),
+                      ),
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: compact ? 14 : 16,
+                          height: 1.25,
+                          fontWeight: FontWeight.w600,
+                          color: fg,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

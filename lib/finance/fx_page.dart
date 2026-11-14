@@ -102,7 +102,7 @@ class _FxPageState extends State<FxPage> with LocaleRevalidatingForm<FxPage> {
                   ],
                 ),
                 AppSection(
-                  header: l10n.financeFxTitle,
+                  header: l10n.r20FxRatesSection,
                   footer: l10n.financeFxBasis,
                   children: [
                     for (final entry in [
