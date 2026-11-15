@@ -108,10 +108,16 @@ void main() {
                   ? '/Library/Fonts/Arial Unicode.ttf'
                   : 'assets/fonts/DejaVuSansMono.ttf');
           await tester.runAsync(() async {
-            final loader = FontLoader(
+            final bytes = File(fontPath).readAsBytes();
+            for (final family in [
               'Connection layout font',
-            )..addFont(File(fontPath).readAsBytes().then(ByteData.sublistView));
-            await loader.load();
+              'CupertinoSystemText',
+              'CupertinoSystemDisplay',
+            ]) {
+              final loader = FontLoader(family)
+                ..addFont(bytes.then(ByteData.sublistView));
+              await loader.load();
+            }
             if (Platform.environment.containsKey('VPS_CONNECTION_CAPTURE')) {
               final icons = FontLoader('MaterialIcons')
                 ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
