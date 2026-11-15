@@ -19,9 +19,13 @@ import 'package:sqflite/sqflite.dart' as mobile;
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:vps_tell_you/app.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
+import 'package:vps_tell_you/finance/finance_snapshot.dart';
+import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/providers/provider_directory.dart';
+import 'package:vps_tell_you/providers/directory_source.dart';
 import 'package:vps_tell_you/security/security_models.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
+import 'package:vps_tell_you/servers/server_list_state.dart';
 import 'package:vps_tell_you/settings/reminder_planner.dart';
 import 'package:vps_tell_you/settings/reminder_scheduler.dart';
 
@@ -32,6 +36,8 @@ const _theme = String.fromEnvironment('SHOT_THEME', defaultValue: 'light');
 const _hostPort = int.fromEnvironment('SHOT_PORT', defaultValue: 0);
 const _sshPort = int.fromEnvironment('SHOT_SSH_PORT', defaultValue: 22022);
 const _only = String.fromEnvironment('SHOT_ONLY');
+const _incomplete = bool.fromEnvironment('SHOT_INCOMPLETE');
+const _partial = bool.fromEnvironment('SHOT_PARTIAL');
 bool get zh => _lang == 'zh';
 
 /// Picks the zh or en label of the language being captured.
@@ -84,7 +90,18 @@ Future<void> host(String path) async {
 }
 
 late String _ledgerPath;
-final directory = ProviderDirectory.remote();
+// Use the checked-in public catalog served by the host on loopback. Keep its
+// cache inside the disposable screenshot fixture, never the app's normal cache.
+final directory = ProviderDirectory(
+  source: HttpDirectorySource(),
+  cacheDirectory: () async => Directory(
+    p.join(
+      (await getApplicationSupportDirectory()).path,
+      'screenshots',
+      'catalog',
+    ),
+  ),
+);
 bool _sshReady = false;
 
 Future<void> main() async {
@@ -97,12 +114,23 @@ Future<void> main() async {
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     dir.createSync(recursive: true);
     _ledgerPath = p.join(dir.path, 'ledger.sqlite3');
-    final seeded = await openDemoLedger(_ledgerPath, zh: zh, theme: _theme);
+    final seeded = await openDemoLedger(
+      _ledgerPath,
+      zh: zh,
+      theme: _theme,
+      incomplete: _incomplete,
+      partial: _partial,
+    );
     await seeded.close();
   });
 
+  final requested = _only.isEmpty
+      ? <String>{}
+      : _only.split(',').map((name) => name.trim()).toSet();
+  final pending = {...requested};
   void tour(String name, Future<void> Function(WidgetTester) body) {
-    if (_only.isNotEmpty && !_only.split(',').contains(name)) return;
+    if (requested.isNotEmpty && !requested.contains(name)) return;
+    pending.remove(name);
     testWidgets(name, (tester) async {
       await tester.pumpWidget(
         LedgerApp(
@@ -116,6 +144,11 @@ Future<void> main() async {
       );
       await settle(tester, 1500);
       await waitForLogos(tester);
+      expect(
+        Theme.of(tester.element(find.byType(HomeShell))).brightness,
+        _theme == 'dark' ? Brightness.dark : Brightness.light,
+        reason: '$name must start with the requested theme',
+      );
       await body(tester);
     });
   }
@@ -150,6 +183,39 @@ Future<void> main() async {
     await shot(tester, 'servers');
   });
 
+  if (_partial) {
+    tour('servers-partial', (tester) async {
+      final ledger = _ledger(tester);
+      final monthly = FinanceScope.of(ledger, null).monthly;
+      expect(monthly.covered, greaterThan(0));
+      expect(monthly.unknown, greaterThan(0));
+      expect(monthly.missingFx, 0);
+      expect(monthly.complete, isFalse);
+      final l10n = AppLocalizations.of(tester.element(find.byType(HomeShell)));
+      expect(find.text(monthly.formatted), findsOneWidget);
+      expect(find.text(l10n.r21ServersMonthlyKnownPart), findsOneWidget);
+      await shot(tester, 'servers-partial');
+    });
+  }
+
+  tour('servers-filter', (tester) async {
+    await tap(tester, find.byKey(const ValueKey('server-filter')));
+    await shot(tester, 'servers-filter');
+    await tap(tester, find.byKey(const ValueKey('server-filter-due:next30')));
+    await shot(tester, 'servers-filter-selected');
+    await tap(tester, find.byKey(const ValueKey('server-filter-apply')));
+    expect(_ledger(tester).listState.dueFilter, DueFilter.next30);
+    expect(find.byKey(const ValueKey('server-filter-state')), findsOneWidget);
+    await shot(tester, 'servers-filter-applied');
+    await tap(tester, find.byKey(const ValueKey('server-clear-filters')));
+    final l10n = AppLocalizations.of(tester.element(find.byType(HomeShell)));
+    await tap(tester, find.text(l10n.uiServersDueSoon));
+    expect(_ledger(tester).listState.dueFilter, DueFilter.next30);
+    expect(_ledger(tester).visible, isNotEmpty);
+    expect(find.byKey(const ValueKey('server-filter-state')), findsOneWidget);
+    await shot(tester, 'servers-metric-next30');
+  });
+
   tour('servers-dark', (tester) async {
     await tab(tester, 'settings');
     await tap(tester, find.text(t('外观', 'Appearance')));
@@ -162,11 +228,7 @@ Future<void> main() async {
     await shot(tester, 'servers-dark');
     await tab(tester, 'settings');
     await tap(tester, find.text(t('外观', 'Appearance')));
-    await tap(
-      tester,
-      find.byKey(const ValueKey('appearance-light')),
-      wait: 1200,
-    );
+    await tap(tester, find.byKey(ValueKey('appearance-$_theme')), wait: 1200);
   });
 
   tour('detail', (tester) async {
@@ -199,6 +261,29 @@ Future<void> main() async {
   tour('costs', (tester) async {
     await tab(tester, 'costs');
     await shot(tester, 'costs');
+  });
+
+  if (_incomplete) {
+    tour('costs-incomplete', (tester) async {
+      final monthly = FinanceScope.of(_ledger(tester), null).monthly;
+      expect(monthly.unknown, greaterThan(0));
+      expect(monthly.missingFx, greaterThan(0));
+      await tab(tester, 'costs');
+      expect(find.byKey(const ValueKey('finance-incomplete')), findsOneWidget);
+      await shot(tester, 'costs-incomplete');
+      await tap(tester, find.byKey(const ValueKey('finance-incomplete')));
+      await shot(tester, 'costs-incomplete-detail');
+    });
+  }
+
+  tour('tools', (tester) async {
+    await tab(tester, 'tools');
+    await shot(tester, 'tools');
+  });
+
+  tour('settings', (tester) async {
+    await tab(tester, 'settings');
+    await shot(tester, 'settings');
   });
 
   tour('calculator', (tester) async {
@@ -288,7 +373,7 @@ Future<void> main() async {
     await visit('archived', find.text(t('已归档记录', 'Archived Records')));
     await visit(
       'security',
-      find.text(t('密钥与安全', 'Keys & Security')),
+      find.byKey(const ValueKey('settings-security')),
       extra: () async {
         await tap(tester, find.text(t('已信任的主机', 'Trusted Hosts')), wait: 1100);
         await shot(tester, 'audit-trusted-hosts');
@@ -401,6 +486,10 @@ Future<void> main() async {
       await settle(tester, 2800);
     });
   });
+
+  if (pending.isNotEmpty) {
+    throw StateError('Unknown or unavailable screenshot tours: $pending');
+  }
 }
 
 // ---- helpers ----------------------------------------------------------------
@@ -413,7 +502,7 @@ Future<void> settle(WidgetTester tester, int millis) async {
   }
 }
 
-/// Waits for the provider directory (and its logos) to be downloaded.
+/// Waits for the checked-in provider directory and logos from loopback.
 Future<void> waitForLogos(WidgetTester tester) async {
   const ids = [
     'bandwagonhost',
@@ -423,14 +512,18 @@ Future<void> waitForLogos(WidgetTester tester) async {
     'dmit',
     'vultr',
   ];
-  for (var i = 0; i < 240; i++) {
+  for (var i = 0; i < 60; i++) {
     if (!directory.checking &&
         ids.every((id) => directory.logoFor(id) != null)) {
       break;
     }
     await settle(tester, 500);
   }
-  expect(directory.logoFor('vultr'), isNotNull, reason: 'logos not cached');
+  expect(
+    ids.where((id) => directory.logoFor(id) == null),
+    isEmpty,
+    reason: 'checked-in catalog logos did not load from loopback',
+  );
   await settle(tester, 1200);
 }
 

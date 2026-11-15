@@ -182,6 +182,8 @@ Future<LedgerStore> openDemoLedger(
   String path, {
   required bool zh,
   required String theme,
+  bool incomplete = false,
+  bool partial = false,
 }) async {
   final store = await LedgerStore.open(
     factory: mobile.databaseFactory,
@@ -250,6 +252,19 @@ Future<LedgerStore> openDemoLedger(
       );
     }
   }
+  if (incomplete || partial) {
+    await store.saveServer(
+      ServerRecord(
+        id: newLocalId(),
+        name: 'needs-info',
+        vendor: 'Example Hosting',
+        billing: BillingKind.unknown,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
+      isNew: true,
+    );
+  }
   await store.recordAccountPayment(
     id: 'demo-account',
     accountLabel: zh ? '域名 example.com' : 'Domain example.com',
@@ -260,7 +275,7 @@ Future<LedgerStore> openDemoLedger(
     FxSettings(
       displayCurrency: zh ? 'CNY' : 'USD',
       usdToCny: '7.10',
-      eurToCny: '7.75',
+      eurToCny: incomplete ? null : '7.75',
       rateDate: today,
     ),
   );

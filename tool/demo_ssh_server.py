@@ -6,8 +6,10 @@ same hard rules): it binds 127.0.0.1 only and NEVER executes anything. The
 the terminal looks alive in docs/images. SFTP is the fixture's chroot-confined
 subsystem serving a throw-away directory of synthetic files.
 
-    python tool/demo_ssh_server.py --port 22022 --sftp-root /tmp/vps-demo-sftp
+    python tool/demo_ssh_server.py --port 22022 --sftp-root /path/to/empty/temp-dir
 
+The explicit SFTP root is seeded and same-named files are overwritten; use an
+empty temporary directory, never an existing user directory.
 Login: user `demo`, password `demo-password` (synthetic, test-only).
 Regenerating images: see docs/SCREENSHOTS.md.
 """

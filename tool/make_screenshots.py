@@ -15,9 +15,11 @@ See docs/SCREENSHOTS.md for the whole procedure.
 import argparse
 import contextlib
 import os
+import re
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,7 +28,6 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 SSH_PORT = 22022
-SFTP_ROOT = "/tmp/vps-demo-sftp"
 
 
 class Capture:
@@ -65,6 +66,18 @@ def serve(capture):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             url = urlparse(self.path)
+            if url.path.startswith("/catalog/"):
+                root = (ROOT / "catalog").resolve()
+                path = (root / url.path.removeprefix("/catalog/")).resolve()
+                if not path.is_relative_to(root) or not path.is_file():
+                    self.send_error(404)
+                    return
+                data = path.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             name = parse_qs(url.query).get("name", [""])[0]
             try:
                 if url.path == "/shot":
@@ -110,15 +123,28 @@ def set_sim_language(udid, lang):
          "--cellularBars", "4", "--wifiBars", "3"], check=True)
 
 
-def start_demo_ssh(python):
-    # The fixture stops when its stdin closes, so keep a pipe open.
-    process = subprocess.Popen(
-        [python, "-u", str(ROOT / "tool/demo_ssh_server.py"),
-         "--port", str(SSH_PORT), "--sftp-root", SFTP_ROOT],
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-    ready = process.stdout.readline()
-    assert '"ready"' in ready, ready
-    return process
+@contextlib.contextmanager
+def demo_ssh(python):
+    # Seed only a directory created for this invocation; never reuse a shared
+    # path. The fixture exits on stdin EOF and must stop before cleanup.
+    with tempfile.TemporaryDirectory(prefix="vps-demo-sftp-") as root:
+        process = subprocess.Popen(
+            [python, "-u", str(ROOT / "tool/demo_ssh_server.py"),
+             "--port", str(SSH_PORT), "--sftp-root", root],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        try:
+            ready = process.stdout.readline()
+            if '"ready"' not in ready:
+                raise RuntimeError(f"demo SSH fixture failed to start: {ready}")
+            yield process
+        finally:
+            process.stdin.close()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            process.stdout.close()
 
 
 @contextlib.contextmanager
@@ -144,7 +170,7 @@ def integration_test_dependency():
         pubspec.write_bytes(saved[0])
         lock.write_bytes(saved[1])
         subprocess.run(["flutter", "pub", "get", "--enforce-lockfile"],
-                       cwd=ROOT, check=False)
+                       cwd=ROOT, check=True)
 
 
 def main():
@@ -153,43 +179,71 @@ def main():
     parser.add_argument("--lang", action="append", choices=["zh", "en"])
     parser.add_argument("--theme", default="light", choices=["light", "dark"])
     parser.add_argument("--only", default="", help="SHOT_ONLY test name filter")
+    data = parser.add_mutually_exclusive_group()
+    data.add_argument("--incomplete", action="store_true",
+                      help="seed unknown cost and missing EUR exchange rate")
+    data.add_argument("--partial", action="store_true",
+                      help="seed unknown cost while retaining exchange rates")
     parser.add_argument("--restore-zh", action="store_true",
                         help="leave the simulator in Chinese when done")
     parser.add_argument("--ssh-python", default=os.environ.get(
         "VPS_SSH_FIXTURE_PYTHON", sys.executable))
     args = parser.parse_args()
+    names = [name.strip() for name in args.only.split(",")] if args.only else []
+    if "" in names:
+        parser.error("--only must contain comma-separated tour names")
+    args.only = ",".join(names)
+    selected = set(names)
+    # Tour names are literal declarations in the Dart harness; read them there
+    # rather than maintaining a second list that can drift out of sync.
+    source = (ROOT / "integration_test/screenshots_test.dart").read_text()
+    declared = {match.group(2) for match in re.finditer(
+        r"(?m)^\s*tour\(\s*(['\"])([a-z0-9-]+)\1\s*,", source)}
+    unknown = selected - declared
+    if unknown:
+        parser.error(f"unknown screenshot tours: {', '.join(sorted(unknown))}")
+    if "servers-partial" in selected and not args.partial:
+        parser.error("--only servers-partial requires --partial")
+    if "costs-incomplete" in selected and not args.incomplete:
+        parser.error("--only costs-incomplete requires --incomplete")
     with integration_test_dependency():
         run(args)
 
 
 def run(args):
-    ssh = start_demo_ssh(args.ssh_python)
-    try:
-        for lang in args.lang or ["zh", "en"]:
-            raw = ROOT / "build" / "shots" / lang / "raw"
-            raw.mkdir(parents=True, exist_ok=True)
-            capture = Capture(args.udid, raw)
-            server = serve(capture)
-            set_sim_language(args.udid, lang)
-            print(f"== {lang} (host port {server.server_port})", flush=True)
-            subprocess.run(
-                ["flutter", "drive",
-                 "--driver=test_driver/integration_test.dart",
-                 "--target=integration_test/screenshots_test.dart",
-                 "-d", args.udid,
-                 f"--dart-define=SHOT_LOCALE={lang}",
-                 f"--dart-define=SHOT_THEME={args.theme}",
-                 f"--dart-define=SHOT_PORT={server.server_port}",
-                 f"--dart-define=SHOT_SSH_PORT={SSH_PORT}",
-                 f"--dart-define=SHOT_ONLY={args.only}"],
-                cwd=ROOT, check=True)
-            capture.rec_stop()
-            server.shutdown()
-    finally:
-        if args.restore_zh:
-            set_sim_language(args.udid, "zh")
-        ssh.stdin.close()
-        ssh.terminate()
+    with demo_ssh(args.ssh_python):
+        try:
+            for lang in args.lang or ["zh", "en"]:
+                raw = ROOT / "build" / "shots" / lang / "raw"
+                raw.mkdir(parents=True, exist_ok=True)
+                capture = Capture(args.udid, raw)
+                server = serve(capture)
+                try:
+                    set_sim_language(args.udid, lang)
+                    print(f"== {lang} (host port {server.server_port})", flush=True)
+                    subprocess.run(
+                        ["flutter", "drive",
+                         "--driver=test_driver/integration_test.dart",
+                         "--target=integration_test/screenshots_test.dart",
+                         "-d", args.udid,
+                         f"--dart-define=SHOT_LOCALE={lang}",
+                         f"--dart-define=SHOT_THEME={args.theme}",
+                         f"--dart-define=SHOT_INCOMPLETE={str(args.incomplete).lower()}",
+                         f"--dart-define=SHOT_PARTIAL={str(args.partial).lower()}",
+                         f"--dart-define=SHOT_PORT={server.server_port}",
+                         f"--dart-define=VPS_CATALOG_BASE=http://127.0.0.1:{server.server_port}/catalog/",
+                         f"--dart-define=SHOT_SSH_PORT={SSH_PORT}",
+                         f"--dart-define=SHOT_ONLY={args.only}"],
+                        cwd=ROOT, check=True)
+                finally:
+                    try:
+                        capture.rec_stop()
+                    finally:
+                        server.shutdown()
+                        server.server_close()
+        finally:
+            if args.restore_zh:
+                set_sim_language(args.udid, "zh")
 
 
 if __name__ == "__main__":

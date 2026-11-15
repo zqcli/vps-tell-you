@@ -16,9 +16,13 @@ import 'package:vps_tell_you/connections/snippet_pages.dart';
 import 'package:vps_tell_you/connections/tcp_test_page.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
 import 'package:vps_tell_you/core/ui/ui.dart';
+import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/finance/calculator_page.dart';
+import 'package:vps_tell_you/finance/finance_detail_pages.dart';
+import 'package:vps_tell_you/finance/finance_models.dart';
 import 'package:vps_tell_you/finance/finance_page.dart';
+import 'package:vps_tell_you/finance/finance_snapshot.dart';
 import 'package:vps_tell_you/finance/fx_page.dart';
 import 'package:vps_tell_you/finance/payment_pages.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
@@ -31,10 +35,14 @@ import 'package:vps_tell_you/security/security_controller.dart';
 import 'package:vps_tell_you/security/security_models.dart';
 import 'package:vps_tell_you/security/security_pages.dart';
 import 'package:vps_tell_you/security/ssh_configuration_page.dart';
+import 'package:vps_tell_you/servers/hardware_information_card.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
 import 'package:vps_tell_you/servers/server_detail.dart';
 import 'package:vps_tell_you/servers/server_form.dart';
 import 'package:vps_tell_you/servers/server_list.dart';
+import 'package:vps_tell_you/servers/server_list_state.dart';
+import 'package:vps_tell_you/servers/server_record.dart';
+import 'package:vps_tell_you/servers/server_resources.dart';
 import 'package:vps_tell_you/settings/about_page.dart';
 import 'package:vps_tell_you/settings/changelog_page.dart';
 import 'package:vps_tell_you/settings/reminder_page.dart';
@@ -50,9 +58,10 @@ import 'support/reminder_platform.dart';
 ///
 /// * Always: the Servers summary stays ONE row of 3 equal columns (320–440 pt,
 ///   also at 2× text) and the search placeholders fit at 320 pt.
-/// * With `VPS_AUDIT_DIR=/some/dir` (otherwise skipped): dumps a PNG of every page / sheet state
-///   (render at 2×) and writes `truncated.txt`, the list of every text that
-///   was ellipsized (didExceedMaxLines). Use a real font:
+/// * With `VPS_AUDIT_DIR=/some/dir` (otherwise skipped): dumps page / sheet
+///   PNGs plus the five main surfaces at 320/390/430/440 pt, light/dark and 1×/2×
+///   text in both languages. Records ellipsized text in `truncated.txt`.
+///   Use a real font:
 ///   `VPS_I18N_FONT='/Library/Fonts/Arial Unicode.ttf'`.
 void main() {
   final out = Platform.environment['VPS_AUDIT_DIR'];
@@ -126,6 +135,7 @@ void main() {
     required String locale,
     required Size size,
     double scale = 1,
+    Brightness brightness = Brightness.light,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -146,19 +156,20 @@ void main() {
           loader.addFont(bytes.then(ByteData.sublistView));
           await loader.load();
         }
-        if (Platform.environment['FLUTTER_BOOTSTRAP_ROOT'] case final sdk?) {
-          final icons = FontLoader('MaterialIcons');
-          icons.addFont(
-            File(
-              '$sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-            ).readAsBytes().then(ByteData.sublistView),
-          );
+        if (out != null) {
+          // Use actual glyphs for icons and monospace hardware addresses; test
+          // environments otherwise render their unregistered fonts as blocks.
+          final icons = FontLoader('MaterialIcons')
+            ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+          final mono = FontLoader('Menlo')
+            ..addFont(rootBundle.load('assets/fonts/DejaVuSansMono.ttf'));
           await icons.load();
+          await mono.load();
         }
         fontsLoaded = true;
       });
     }
-    final base = appTheme();
+    final base = appTheme(brightness: brightness);
     await tester.pumpWidget(
       MaterialApp(
         locale: Locale(locale),
@@ -236,6 +247,15 @@ void main() {
 
   final sizes = {'390': const Size(390, 844), '440': const Size(440, 956)};
 
+  FakeSftpSession auditSftpSession() => FakeSftpSession()
+    ..homePath = '/home/user'
+    ..dir('/home')
+    ..dir('/home/user')
+    ..dir('/home/user/config')
+    ..file('/home/user/notes.txt', 'hello\nworld')
+    ..big('/home/user/huge.iso', 200 * 1024 * 1024)
+    ..link('/home/user/shortcut');
+
   Map<String, Widget Function()> pages() => {
     'servers': () => Scaffold(body: ServerList(controller: ledger)),
     'server-form': () => ServerForm(controller: ledger),
@@ -297,20 +317,29 @@ void main() {
           size: size.value,
         );
         // Filter sheet, then the sort sheet.
-        await tester.ensureVisible(find.byIcon(Icons.tune_rounded));
+        final filter = find.byKey(const ValueKey('server-filter'));
+        await tester.ensureVisible(filter);
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.tune_rounded));
+        await tester.tap(filter);
         await tester.pumpAndSettle();
-        await sweep(tester, 'sheet-filter', tag);
-        await tester.tapAt(const Offset(5, 5));
+        await record(tester, 'sheet-filter', tag);
+        final apply = find.byKey(const ValueKey('server-filter-apply'));
+        await tester.ensureVisible(apply);
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.swap_vert_rounded).first);
+        await record(tester, 'sheet-filter-actions', tag);
+        await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
+        await tester.pumpAndSettle();
+        final sort = find.byKey(const ValueKey('server-sort'));
+        await tester.ensureVisible(sort);
+        await tester.tap(sort);
         await tester.pumpAndSettle();
         await record(tester, 'sheet-sort', tag);
-        await tester.tapAt(const Offset(5, 5));
+        await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
         await tester.pumpAndSettle();
         // Row action menu and the archive confirmation + toast.
         final row = find.byKey(ValueKey('server-${ledger.visible.first.id}'));
+        await tester.ensureVisible(row);
+        await tester.pumpAndSettle();
         await tester.longPress(row);
         await tester.pumpAndSettle();
         await record(tester, 'menu-row', tag);
@@ -341,19 +370,13 @@ void main() {
 
       testWidgets('audit $locale ${size.key} SFTP', (tester) async {
         final tag = '$locale-${size.key}';
-        final session = FakeSftpSession()
-          ..homePath = '/home/user'
-          ..dir('/home')
-          ..dir('/home/user')
-          ..file('/home/user/notes.txt', 'hello\nworld')
-          ..big('/home/user/huge.iso', 200 * 1024 * 1024)
-          ..link('/home/user/shortcut');
         await mount(
           tester,
-          SftpBrowserPage(session: session),
+          SftpBrowserPage(session: auditSftpSession()),
           locale: locale,
           size: size.value,
         );
+        expect(find.text('config'), findsOneWidget);
         await sweep(tester, 'sftp', tag);
         await tester.tap(find.byKey(const ValueKey('sftp-more')));
         await tester.pumpAndSettle();
@@ -363,6 +386,390 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('sftp-add')));
         await tester.pumpAndSettle();
         await record(tester, 'sftp-add-menu', tag);
+      });
+    }
+  }
+
+  // Additional real-widget captures for the five redesigned surfaces. The
+  // long IPv6 fixture also exposes ordinary hardware at large text sizes.
+  for (final locale in out == null ? <String>[] : ['en', 'zh']) {
+    for (final size in [
+      const Size(320, 640),
+      const Size(390, 844),
+      const Size(430, 932),
+      const Size(440, 956),
+    ]) {
+      for (final brightness in Brightness.values) {
+        for (final scale in [1.0, 2.0]) {
+          for (final name in [
+            'servers',
+            'server-detail',
+            'costs',
+            'tools',
+            'settings',
+            'server-detail-ipv6',
+          ]) {
+            final tag =
+                '$locale-${size.width.toInt()}-'
+                '${brightness.name}-${scale.toInt()}x';
+            testWidgets('audit $tag $name', (tester) async {
+              if (name == 'server-detail-ipv6') {
+                await store.saveServer(
+                  ServerRecord(
+                    id: 'audit-ipv6',
+                    name: 'ipv6-example',
+                    vendor: 'Example',
+                    createdAt: now,
+                    updatedAt: now,
+                    resources: ServerResources(
+                      ipv6: '2001:db8:1234:5678:90ab:cdef:1234:5678',
+                      vcpu: 2,
+                      ramBytes: 2 * 1024 * 1024 * 1024,
+                      diskBytes: 40 * 1024 * 1024 * 1024,
+                      trafficBytes: 1000 * 1024 * 1024 * 1024,
+                      trafficPeriodMonths: 1,
+                    ),
+                  ),
+                  isNew: true,
+                );
+                await ledger.refresh();
+              }
+              final page = name == 'server-detail-ipv6'
+                  ? ServerDetail(controller: ledger, id: 'audit-ipv6')
+                  : pages()[name]!();
+              await mount(
+                tester,
+                page,
+                locale: locale,
+                size: size,
+                scale: scale,
+                brightness: brightness,
+              );
+              await sweep(tester, name, tag);
+              if (name == 'server-detail-ipv6') {
+                final expand = find.byKey(
+                  const ValueKey('server-hardware-expand'),
+                );
+                final scrollable = find.byType(Scrollable).first;
+                tester.state<ScrollableState>(scrollable).position.jumpTo(0);
+                await tester.pumpAndSettle();
+                await tester.scrollUntilVisible(
+                  expand,
+                  200,
+                  scrollable: scrollable,
+                );
+                await tester.pumpAndSettle();
+                final l10n = await AppLocalizations.delegate.load(
+                  Locale(locale),
+                );
+                for (final text in [
+                  '2 vCPU',
+                  '${l10n.resourceMemoryCapacity} 2 GiB',
+                  '${l10n.resourceDiskCapacity} 40 GiB',
+                ]) {
+                  final value = find.text(text);
+                  expect(value, findsOneWidget);
+                  expect(
+                    tester
+                        .renderObject<RenderParagraph>(value)
+                        .didExceedMaxLines,
+                    isFalse,
+                    reason: 'hardware summary: $text',
+                  );
+                }
+                await record(tester, 'hardware-summary', tag);
+                await tester.tap(expand);
+                await tester.pumpAndSettle();
+                final card = find.byType(HardwareInformationCard);
+                for (final text in [
+                  '2',
+                  '2 GiB',
+                  '40 GiB',
+                  locale == 'en' ? '1000 GiB/mo' : '1000 GiB/月',
+                ]) {
+                  final value = find.descendant(
+                    of: card,
+                    matching: find.text(text),
+                  );
+                  expect(value, findsOneWidget);
+                  await tester.ensureVisible(value);
+                  await tester.pumpAndSettle();
+                  expect(tester.widget<Text>(value).maxLines, 1);
+                  expect(
+                    tester
+                        .renderObject<RenderParagraph>(value)
+                        .didExceedMaxLines,
+                    isFalse,
+                    reason: 'hardware value: $text',
+                  );
+                }
+                final tile = find.byKey(const ValueKey('hardware-ipv6'));
+                final ipv6 = find.descendant(
+                  of: tile,
+                  matching: find.text('2001:db8:1234:5678:90ab:cdef:1234:5678'),
+                );
+                expect(ipv6, findsOneWidget);
+                await Scrollable.ensureVisible(
+                  tester.element(tile),
+                  alignment: 0.15,
+                );
+                await tester.pumpAndSettle();
+                final paragraph = tester.renderObject<RenderParagraph>(ipv6);
+                expect(
+                  paragraph.didExceedMaxLines,
+                  isFalse,
+                  reason: 'IPv6 must wrap without clipping',
+                );
+                expect(
+                  paragraph.size.height + 0.1,
+                  greaterThanOrEqualTo(paragraph.textSize.height),
+                );
+                await record(tester, 'hardware-ipv6-expanded', tag);
+              }
+              expect(tester.takeException(), isNull);
+            });
+          }
+        }
+      }
+    }
+  }
+
+  for (final locale in out == null ? <String>[] : ['en', 'zh']) {
+    for (final brightness in Brightness.values) {
+      final tag = '$locale-320-${brightness.name}-2x';
+      testWidgets('audit $tag sftp', (tester) async {
+        await mount(
+          tester,
+          SftpBrowserPage(session: auditSftpSession()),
+          locale: locale,
+          size: const Size(320, 640),
+          scale: 2,
+          brightness: brightness,
+        );
+        expect(find.text('config'), findsOneWidget);
+        await sweep(tester, 'sftp', tag);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  // Capture the real filter sheet, applied/clear state and metric shortcut.
+  for (final locale in out == null ? <String>[] : ['en', 'zh']) {
+    for (final brightness in Brightness.values) {
+      for (final (size, scale) in [
+        (const Size(390, 844), 1.0),
+        (const Size(320, 640), 2.0),
+      ]) {
+        final tag =
+            '$locale-${size.width.toInt()}-'
+            '${brightness.name}-${scale.toInt()}x';
+        testWidgets('audit $tag filter and metric actions', (tester) async {
+          await mount(
+            tester,
+            HomeShell(controller: ledger),
+            locale: locale,
+            size: size,
+            scale: scale,
+            brightness: brightness,
+          );
+          await tester.tap(find.byKey(const ValueKey('server-filter')));
+          await tester.pumpAndSettle();
+          await record(tester, 'filter-sheet', tag);
+          final due = find.byKey(const ValueKey('server-filter-due:next30'));
+          await tester.ensureVisible(due);
+          await tester.tap(due);
+          await tester.pumpAndSettle();
+          await record(tester, 'filter-selected', tag);
+          final apply = find.byKey(const ValueKey('server-filter-apply'));
+          await tester.ensureVisible(apply);
+          await tester.pumpAndSettle();
+          await record(tester, 'filter-apply', tag);
+          await tester.tap(apply);
+          await tester.pumpAndSettle();
+          expect(ledger.listState.dueFilter, DueFilter.next30);
+          final state = find.byKey(const ValueKey('server-filter-state'));
+          final clear = find.byKey(const ValueKey('server-clear-filters'));
+          expect(state, findsOneWidget);
+          await tester.ensureVisible(state);
+          await tester.pumpAndSettle();
+          await record(tester, 'filter-applied', tag);
+          await tester.tap(clear);
+          await tester.pumpAndSettle();
+          expect(ledger.listState.dueFilter, DueFilter.all);
+          final l10n = await AppLocalizations.delegate.load(Locale(locale));
+          final overdue = find.text(l10n.r21ServersOverdueShort);
+          tester
+              .state<ScrollableState>(find.byType(Scrollable).first)
+              .position
+              .jumpTo(0);
+          await tester.pumpAndSettle();
+          await tester.tap(overdue);
+          await tester.pumpAndSettle();
+          expect(ledger.listState.dueFilter, DueFilter.overdue);
+          expect(ledger.visible, isNotEmpty);
+          expect(ledger.visible.every((s) => ledger.dueIn(s)! < 0), isTrue);
+          await tester.ensureVisible(state);
+          await tester.pumpAndSettle();
+          await record(tester, 'metric-overdue', tag);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
+
+  // Exercise the real shell too: the four tabs must coexist with page content
+  // at the narrowest audited width and largest text size.
+  for (final locale in out == null ? <String>[] : ['en', 'zh']) {
+    for (final brightness in Brightness.values) {
+      final tag = '$locale-320-${brightness.name}-2x';
+      testWidgets('audit $tag home shell tabs', (tester) async {
+        await mount(
+          tester,
+          HomeShell(controller: ledger),
+          locale: locale,
+          size: const Size(320, 640),
+          scale: 2,
+          brightness: brightness,
+        );
+        final types = [ServerList, FinancePage, ToolsPage, SettingsPage];
+        final names = ['servers', 'costs', 'tools', 'settings'];
+        for (var index = 0; index < types.length; index++) {
+          await tester.tap(find.byKey(ValueKey('tab-$index')));
+          await tester.pumpAndSettle();
+          expect(find.byType(types[index]), findsOneWidget);
+          expect(find.byType(AppTabBar), findsOneWidget);
+          final bar = tester.getRect(find.byType(AppTabBar));
+          expect(bar.left, greaterThanOrEqualTo(0));
+          expect(bar.right, lessThanOrEqualTo(320));
+          await record(tester, 'shell-${names[index]}', tag);
+          expect(tester.takeException(), isNull);
+        }
+      });
+    }
+  }
+
+  // Capture the responsive category control with realistic larger counts.
+  for (final (scale, extra)
+      in out == null ? <(double, int)>[] : [(1.3, 10), (1.0, 98)]) {
+    final total = 4 + extra;
+    final favorites = 2 + extra;
+    final tag = 'en-390-light-${scale}x-$favorites-favorites';
+    testWidgets('audit $tag category counts', (tester) async {
+      for (var index = 0; index < extra; index++) {
+        await store.saveServer(
+          ServerRecord(
+            id: 'category-audit-$index',
+            name: 'Category audit $index',
+            vendor: '',
+            favorite: true,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          isNew: true,
+        );
+      }
+      await ledger.refresh();
+      await mount(
+        tester,
+        HomeShell(controller: ledger),
+        locale: 'en',
+        size: const Size(390, 844),
+        scale: scale,
+      );
+      expect(find.text('All $total'), findsOneWidget);
+      final label = find.text('Favorites $favorites');
+      expect(label, findsOneWidget);
+      final paragraph = tester.renderObject<RenderParagraph>(label);
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(
+        paragraph.size.height + 0.1,
+        greaterThanOrEqualTo(paragraph.textSize.height),
+      );
+      await record(tester, 'category-counts', tag);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // With rates present, the same demo has both known and unknown/expired
+  // costs. Capture the real home subtotal and its adjacent qualifier.
+  for (final locale in out == null ? <String>[] : ['en', 'zh']) {
+    for (final brightness in Brightness.values) {
+      for (final (size, scale) in [
+        (const Size(390, 844), 1.0),
+        (const Size(320, 640), 2.0),
+      ]) {
+        final tag =
+            '$locale-${size.width.toInt()}-'
+            '${brightness.name}-${scale.toInt()}x';
+        testWidgets('audit $tag partial monthly cost', (tester) async {
+          await store.saveFx(
+            FxSettings(
+              usdToCny: '7.10',
+              eurToCny: '7.75',
+              rateDate: LedgerDate.today(now),
+            ),
+          );
+          await ledger.refresh();
+          final monthly = FinanceScope.of(ledger, null).monthly;
+          expect(monthly.covered, greaterThan(0));
+          expect(monthly.unknown + monthly.notApplicable, greaterThan(0));
+          expect(monthly.missingFx, 0);
+          expect(monthly.complete, isFalse);
+          await mount(
+            tester,
+            HomeShell(controller: ledger),
+            locale: locale,
+            size: size,
+            scale: scale,
+            brightness: brightness,
+          );
+          final l10n = await AppLocalizations.delegate.load(Locale(locale));
+          final strip = find.byType(AppMetricStrip).first;
+          final amount = find.descendant(
+            of: strip,
+            matching: find.text(monthly.formatted),
+          );
+          final legend = find.text(l10n.r21ServersMonthlyKnownPart);
+          expect(amount, findsOneWidget);
+          expect(legend, findsOneWidget);
+          expect(
+            tester.renderObject<RenderParagraph>(legend).didExceedMaxLines,
+            isFalse,
+          );
+          expect(tester.getRect(amount).top, greaterThanOrEqualTo(0));
+          expect(tester.getRect(legend).bottom, lessThanOrEqualTo(size.height));
+          await record(tester, 'servers-partial-monthly', tag);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  }
+
+  // The standard demo has both unknown costs and unavailable FX. Record the
+  // warning beside the amount, then follow its real incomplete-data route.
+  for (final locale in out == null ? <String>[] : ['en', 'zh']) {
+    for (final brightness in Brightness.values) {
+      final tag = '$locale-390-${brightness.name}-1x';
+      testWidgets('audit $tag incomplete costs', (tester) async {
+        final monthly = FinanceScope.of(ledger, null).monthly;
+        expect(monthly.unknown, greaterThan(0));
+        expect(monthly.missingFx, greaterThan(0));
+        await mount(
+          tester,
+          Scaffold(body: FinancePage(controller: ledger)),
+          locale: locale,
+          size: const Size(390, 844),
+          brightness: brightness,
+        );
+        final warning = find.byKey(const ValueKey('finance-incomplete'));
+        expect(warning, findsOneWidget);
+        await record(tester, 'costs-incomplete', tag);
+        await tester.ensureVisible(warning);
+        await tester.tap(warning);
+        await tester.pumpAndSettle();
+        expect(find.byType(FinanceDetailPage), findsOneWidget);
+        await sweep(tester, 'costs-incomplete-detail', tag);
+        expect(tester.takeException(), isNull);
       });
     }
   }
