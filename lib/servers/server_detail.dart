@@ -36,6 +36,22 @@ import 'server_form.dart';
 import 'server_record.dart';
 import 'server_resources.dart';
 
+class _ConnectionRowIcon extends StatelessWidget implements AppLeading {
+  const _ConnectionRowIcon(this.icon);
+
+  final IconData icon;
+
+  @override
+  double get leadingExtent => 24;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: leadingExtent,
+    height: 24,
+    child: Icon(icon, size: 21, color: context.palette.text2),
+  );
+}
+
 class ServerDetail extends StatelessWidget {
   const ServerDetail({
     super.key,
@@ -692,34 +708,101 @@ class ServerDetail extends StatelessWidget {
         controller.security.hostTrusts.any(
           (t) => t.port == config.port && t.host == _trustKey(config.host),
         );
-    return AppSection(
-      header: l10n.serverConnectionsControl,
-      footer: l10n.serverConnectionSafety,
-      children: [
-        AppRow(
-          key: const ValueKey('server-ssh-settings'),
-          icon: Icons.terminal_rounded,
-          title: l10n.serverSshSettings,
-          subtitle: config == null
-              ? l10n.serverSshSettingsDescription
-              : _sshSubtitle(l10n, config),
-          value: config == null ? l10n.uiDetailNotConfigured : null,
-          chevron: true,
-          onTap: s.archived ? null : () => _openSshConfiguration(context, s),
-        ),
-        AppRow(
-          key: const ValueKey('server-host-key'),
-          icon: Icons.shield_outlined,
-          title: l10n.uiDetailHostKey,
-          value: trusted
-              ? l10n.uiDetailHostKeyTrusted
-              : l10n.uiDetailHostKeyFirstUse,
-          valueMaxLines: 2,
-          chevron: true,
-          onTap: () => _push(context, HostTrustPage(ledger: controller)),
-        ),
-        ..._controlRows(context, s),
-      ],
+    return LayoutBuilder(
+      builder: (context, box) {
+        Widget connectionRow({
+          required Key key,
+          required IconData icon,
+          required String title,
+          String? subtitle,
+          String? value,
+          int valueMaxLines = 1,
+          VoidCallback? onTap,
+        }) {
+          if (!_isNarrow(context, box)) {
+            return AppRow(
+              key: key,
+              icon: icon,
+              title: title,
+              subtitle: subtitle,
+              value: value,
+              valueMaxLines: valueMaxLines,
+              chevron: true,
+              onTap: onTap,
+            );
+          }
+          final p = context.palette;
+          return AppRow.custom(
+            key: key,
+            leading: _ConnectionRowIcon(icon),
+            chevron: true,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(fontSize: 16, height: 1.3, color: p.text),
+                  ),
+                  if (subtitle != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.35,
+                          color: p.text2,
+                        ),
+                      ),
+                    ),
+                  if (value != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        value,
+                        style: TextStyle(fontSize: 15, color: p.text2),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return AppSection(
+          header: l10n.serverConnectionsControl,
+          footer: l10n.serverConnectionSafety,
+          children: [
+            connectionRow(
+              key: const ValueKey('server-ssh-settings'),
+              icon: Icons.terminal_rounded,
+              title: l10n.serverSshSettings,
+              subtitle: config == null
+                  ? l10n.serverSshSettingsDescription
+                  : _sshSubtitle(l10n, config),
+              value: config == null ? l10n.uiDetailNotConfigured : null,
+              onTap: s.archived
+                  ? null
+                  : () => _openSshConfiguration(context, s),
+            ),
+            connectionRow(
+              key: const ValueKey('server-host-key'),
+              icon: Icons.shield_outlined,
+              title: l10n.uiDetailHostKey,
+              value: trusted
+                  ? l10n.uiDetailHostKeyTrusted
+                  : l10n.uiDetailHostKeyFirstUse,
+              valueMaxLines: 2,
+              onTap: () => _push(context, HostTrustPage(ledger: controller)),
+            ),
+            ..._controlRows(context, s),
+          ],
+        );
+      },
     );
   }
 
