@@ -71,11 +71,16 @@ void main() {
                     ? '/Library/Fonts/Arial Unicode.ttf'
                     : 'assets/fonts/DejaVuSansMono.ttf');
             await tester.runAsync(() async {
-              final loader = FontLoader('Basic detail font')
-                ..addFont(
-                  File(fontPath).readAsBytes().then(ByteData.sublistView),
-                );
-              await loader.load();
+              final bytes = File(fontPath).readAsBytes();
+              for (final family in [
+                'Basic detail font',
+                'CupertinoSystemText',
+                'CupertinoSystemDisplay',
+              ]) {
+                final loader = FontLoader(family)
+                  ..addFont(bytes.then(ByteData.sublistView));
+                await loader.load();
+              }
               if (Platform.environment.containsKey(
                 'VPS_BASIC_DETAIL_CAPTURE',
               )) {
