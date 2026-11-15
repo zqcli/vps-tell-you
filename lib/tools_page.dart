@@ -129,27 +129,30 @@ class ToolsPage extends StatelessWidget {
       leading: SizedBox(width: 30, child: Icon(icon, size: 24, color: color)),
       chevron: true,
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 17,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-                color: destructive ? p.red : p.text,
+      child: Semantics(
+        button: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 17,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                  color: destructive ? p.red : p.text,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              style: TextStyle(fontSize: 13, height: 1.4, color: p.text2),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 13, height: 1.4, color: p.text2),
+              ),
+            ],
+          ),
         ),
       ),
     );

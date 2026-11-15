@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -169,6 +170,38 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('each tool is a named, tappable accessibility button', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await mount(tester, ToolsPage(controller: ledger));
+
+      for (final (key, label) in <(String, String)>[
+        ('tools-ssh', 'SSH Quick Connect'),
+        ('tools-tcp', 'TCP Connection Test'),
+        ('tools-snippets', 'Command Snippets'),
+        ('tools-calculator', 'Remaining Value Calculator'),
+        ('tools-power', 'Power Control'),
+      ]) {
+        await reveal(tester, key);
+        final data = tester
+            .getSemantics(
+              find.descendant(
+                of: find.byKey(ValueKey(key)),
+                matching: find.byType(InkWell),
+              ),
+            )
+            .getSemanticsData();
+        expect(data.label, contains(label), reason: key);
+        expect(data.flagsCollection.isButton, isTrue, reason: key);
+        expect(data.hasAction(ui.SemanticsAction.tap), isTrue, reason: key);
+      }
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('settings keeps all grouped destinations and actual status', (
