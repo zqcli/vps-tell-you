@@ -1,6 +1,6 @@
 # 0.9.0 · G 界面与功能承接索引
 
-本表将设计审查中的 **87 条映射**逐项指向真实页面和相关回归；跨报告的重叠项分别列出，不代表新增了 87 个功能。代码路径相对 `lib/`，测试路径相对 `test/`。测试列是便于复核的相关用例入口，**不表示每种设备、异常和数据状态都由该文件单独覆盖**；本轮实际验证范围与结果见 [STATUS](STATUS.md)。0.9.0 尚未发布，集成与验证进行中。
+本表将设计审查中的 **87 条映射**逐项关联到目标入口、现有代码及相关回归；跨报告的重叠项分别列出，不代表新增了 87 个功能。代码路径相对 `lib/`，测试路径相对 `test/`。本表是承接索引，**不是每项改造或每种设备、异常和数据状态已验证的证明**；实际验证范围与结果见 [STATUS](STATUS.md)。0.9.0 尚未发布，集成与验证进行中。
 
 ## 服务器与提供商
 
@@ -9,7 +9,7 @@
 | S01, S07 | 首页添加、空台账/示例确认、无结果和失败状态 | `servers/server_list.dart`, `servers/server_add.dart`; `widget_test.dart`, `server_list_ui_test.dart` |
 | S02 | 搜索名称、地址/IPv6、提供商及其他字段，与筛选交集 | `servers/ledger_controller.dart`, `servers/server_list_state.dart`; `ipv6_search_test.dart`, `server_address_ui_test.dart` |
 | S03, S04, S05 | 全部/常用、独立待核对、分组/状态草稿、四种排序和两种不同清除语义 | `servers/server_list.dart`, `servers/server_list_state.dart`; `server_list_ui_test.dart`, `ledger_test.dart` |
-| S06 | 统计分别打开过期、未来 `[0,30)` 筛选和费用 tab | `servers/server_list.dart`, `home_shell.dart`; `server_list_ui_test.dart`, `home_shell_rebuild_test.dart` |
+| S06 | 目标：统计分别打开过期、未来 `[0,30)` 筛选和费用 tab | `servers/server_list.dart`, `home_shell.dart`; 指标点击回归待服务器改造提交 |
 | S08, S09, S10 | 行手势/菜单、复制地址或服务器、归档及限时撤销 | `servers/server_row.dart`, `servers/server_duplicate.dart`, `servers/server_archive.dart`; `server_duplicate_test.dart`, `server_list_ui_test.dart` |
 | S11 | 设置 → 分组管理；删除分组不删除服务器 | `servers/server_management_pages.dart`; `widget_test.dart`, `ledger_test.dart` |
 | S12, S13, S14 | 新建/编辑基本资料、硬件地址、计费与账期保护 | `servers/server_form.dart`, `servers/server_resource_fields.dart`; `server_resource_fields_test.dart`, `billing_due_auto_test.dart`, `finance_store_test.dart` |
@@ -37,7 +37,7 @@
 
 | 审查 ID | 真实入口 / 行为 | 实现与相关测试 |
 | --- | --- | --- |
-| T01, T02 | 工具页恰好五项；计算器可独立或引用服务器 | `tools_page.dart`, `finance/calculator_page.dart`; `finance_calculator_entry_test.dart`, 工具页相关 widget 回归 |
+| T01, T02 | 目标：工具页恰好五项；计算器可独立或引用服务器 | `tools_page.dart`, `finance/calculator_page.dart`; `finance_calculator_entry_test.dart`；工具页重排回归待提交 |
 | T03, T04 | 已存/临时 SSH 目标和服务器 SSH 配置 | `connections/connection_pages.dart`, `security/ssh_configuration_page.dart`; `security_widget_test.dart`, `terminal_widget_test.dart` |
 | T05, T06, T07 | 首次主机核验、密钥变化阻断、一次性私钥口令 | `connections/ssh_prompts.dart`, `connections/ssh_service.dart`; `ssh_service_test.dart`, `terminal_widget_test.dart` |
 | T08, T09, T10, T11 | 终端输入、草稿与显式发送、片段、终端配色 | `connections/terminal_page.dart`, `connections/snippet_pages.dart`, `connections/terminal_chrome.dart`; `terminal_widget_test.dart`, `snippet_widget_test.dart`, `terminal_scheme_test.dart` |
