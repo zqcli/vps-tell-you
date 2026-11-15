@@ -643,6 +643,7 @@ class _FilterSheetState extends State<_FilterSheet> {
             AppChip(
               key: ValueKey('server-filter-due:${value.name}'),
               label: label,
+              wrap: true,
               selected: due == value,
               onTap: () => setState(() => due = value),
             ),

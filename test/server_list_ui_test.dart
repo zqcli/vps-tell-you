@@ -52,10 +52,11 @@ void main() {
     bool shell = false,
     String locale = 'zh',
     double width = 390,
+    double height = 844,
     double scale = 1,
     String? font,
   }) async {
-    tester.view.physicalSize = Size(width * 2, 1688);
+    tester.view.physicalSize = Size(width * 2, height * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -73,7 +74,10 @@ void main() {
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(scale)),
-          child: child!,
+          child: RepaintBoundary(
+            key: const ValueKey('filter-layout-capture'),
+            child: child!,
+          ),
         ),
         home: shell
             ? HomeShell(controller: ledger)
@@ -110,6 +114,262 @@ void main() {
     expect(ledger.listState.sort, ServerSort.name);
     expect(ledger.visible, hasLength(1));
   });
+
+  for (final locale in ['en', 'zh']) {
+    for (final (width, scale) in [(320.0, 2.0), (390.0, 1.0)]) {
+      testWidgets('$locale filter due labels at $width / ${scale}x', (
+        tester,
+      ) async {
+        final now = DateTime(2026, 10, 6, 8);
+        const today = LedgerDate(2026, 10, 6);
+        await store.saveGroup('Boundary Fleet');
+        final group = (await store.groups())
+            .singleWhere((g) => g.name == 'Boundary Fleet')
+            .id;
+        for (final days in [-1, 0, 29, 30]) {
+          await store.saveServer(
+            ServerRecord(
+              id: 'filter-$days',
+              name: 'Boundary $days',
+              vendor: '',
+              groupId: group,
+              createdAt: now,
+              updatedAt: now,
+              billing: BillingKind.prepaid,
+              amountMinor: 1200,
+              dueDate: today.addDays(days),
+            ),
+            isNew: true,
+          );
+        }
+        for (final (id, billing) in [
+          ('filter-unknown', BillingKind.unknown),
+          ('filter-undated', BillingKind.prepaid),
+        ]) {
+          await store.saveServer(
+            ServerRecord(
+              id: id,
+              name: 'Boundary $id',
+              vendor: '',
+              groupId: group,
+              createdAt: now,
+              updatedAt: now,
+              billing: billing,
+              amountMinor: billing == BillingKind.prepaid ? 1200 : null,
+            ),
+            isNew: true,
+          );
+        }
+        await ledger.refresh();
+        ledger.listState.updateFilters(
+          query: 'Boundary',
+          category: ServerFilter.favorites,
+          order: ServerSort.updated,
+        );
+        ledger.listState.setGroup(group);
+        final fontPath =
+            Platform.environment['VPS_I18N_FONT'] ??
+            (File('/Library/Fonts/Arial Unicode.ttf').existsSync()
+                ? '/Library/Fonts/Arial Unicode.ttf'
+                : 'assets/fonts/DejaVuSansMono.ttf');
+        await tester.runAsync(() async {
+          final bytes = File(fontPath).readAsBytes();
+          for (final family in [
+            'Filter layout font',
+            'CupertinoSystemText',
+            'CupertinoSystemDisplay',
+            'Roboto',
+          ]) {
+            final loader = FontLoader(family)
+              ..addFont(bytes.then(ByteData.sublistView));
+            await loader.load();
+          }
+          if (Platform.environment.containsKey('VPS_FILTER_CAPTURE')) {
+            final icons = FontLoader('MaterialIcons')
+              ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+            await icons.load();
+          }
+        });
+        final semantics = tester.ensureSemantics();
+        try {
+          await mount(
+            tester,
+            locale: locale,
+            width: width,
+            height: 640,
+            scale: scale,
+            font: 'Filter layout font',
+          );
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(ServerList)),
+          );
+          final next = find.byKey(const ValueKey('server-filter-due:next30'));
+          final unknown = find.byKey(
+            const ValueKey('server-filter-due:unknown'),
+          );
+
+          Future<void> openFilter() async {
+            final filter = find.byKey(const ValueKey('server-filter'));
+            await tester.ensureVisible(filter);
+            await tester.tap(filter);
+            await tester.pumpAndSettle();
+          }
+
+          Future<void> expectWhole(
+            Finder chip,
+            String text,
+            bool selected,
+          ) async {
+            await tester.ensureVisible(chip);
+            await tester.pumpAndSettle();
+            final label = find.descendant(of: chip, matching: find.text(text));
+            expect(label, findsOneWidget);
+            final paragraph = tester.renderObject<RenderParagraph>(label);
+            expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+            expect(
+              paragraph.size.height + 0.1,
+              greaterThanOrEqualTo(paragraph.textSize.height),
+              reason: text,
+            );
+            final rect = tester.getRect(label);
+            final bounds = tester.getRect(chip);
+            expect(rect.left, greaterThanOrEqualTo(bounds.left));
+            expect(rect.right, lessThanOrEqualTo(bounds.right));
+            expect(rect.top, greaterThanOrEqualTo(bounds.top));
+            expect(rect.bottom, lessThanOrEqualTo(bounds.bottom));
+            final allBoxes = paragraph.getBoxesForSelection(
+              TextSelection(baseOffset: 0, extentOffset: text.length),
+            );
+            expect(allBoxes, isNotEmpty);
+            for (final box in allBoxes) {
+              expect(rect.left + box.left, greaterThanOrEqualTo(bounds.left));
+              expect(rect.left + box.right, lessThanOrEqualTo(bounds.right));
+              expect(rect.top + box.top, greaterThanOrEqualTo(bounds.top));
+              expect(rect.top + box.bottom, lessThanOrEqualTo(bounds.bottom));
+            }
+            if (width == 390) expect(allBoxes, hasLength(1));
+            if (locale == 'en') {
+              for (final word in RegExp(r'[A-Za-z0-9]+').allMatches(text)) {
+                expect(
+                  paragraph.getBoxesForSelection(
+                    TextSelection(
+                      baseOffset: word.start,
+                      extentOffset: word.end,
+                    ),
+                  ),
+                  hasLength(1),
+                  reason: 'The word ${word.group(0)} must not split',
+                );
+              }
+            }
+            final node = tester.getSemantics(label).getSemanticsData();
+            expect(node.label, contains(text));
+            expect(node.flagsCollection.isButton, isTrue);
+            expect(
+              node.flagsCollection.isSelected,
+              selected ? ui.Tristate.isTrue : ui.Tristate.isFalse,
+            );
+            expect(node.hasAction(ui.SemanticsAction.tap), isTrue);
+          }
+
+          await openFilter();
+          await expectWhole(next, l10n.serverDueNext30, false);
+          await expectWhole(unknown, l10n.serverCostDateUnknown, false);
+          await tester.ensureVisible(next);
+          await tester.tap(next);
+          await tester.pumpAndSettle();
+          expect(ledger.listState.dueFilter, DueFilter.all);
+          await expectWhole(next, l10n.serverDueNext30, true);
+          await expectWhole(unknown, l10n.serverCostDateUnknown, false);
+          final out = Platform.environment['VPS_FILTER_CAPTURE'];
+          if (out != null && width == 320) {
+            await tester.ensureVisible(next);
+            await tester.pumpAndSettle();
+            final boundary = tester.renderObject<RenderRepaintBoundary>(
+              find.byKey(const ValueKey('filter-layout-capture')),
+            );
+            await tester.runAsync(() async {
+              final image = await boundary.toImage(pixelRatio: 2);
+              final bytes = await image.toByteData(
+                format: ui.ImageByteFormat.png,
+              );
+              final file = File('$out/$locale-filter-due.png');
+              await file.parent.create(recursive: true);
+              await file.writeAsBytes(bytes!.buffer.asUint8List());
+              image.dispose();
+            });
+          }
+          final unknownText = find.descendant(
+            of: unknown,
+            matching: find.text(l10n.serverCostDateUnknown),
+          );
+          final unknownNode = tester.getSemantics(unknownText);
+          unknownNode.owner!.performAction(
+            unknownNode.id,
+            ui.SemanticsAction.tap,
+          );
+          await tester.pumpAndSettle();
+          await expectWhole(unknown, l10n.serverCostDateUnknown, true);
+          await expectWhole(next, l10n.serverDueNext30, false);
+          final apply = find.byKey(const ValueKey('server-filter-apply'));
+          await tester.ensureVisible(apply);
+          await tester.tap(apply);
+          await tester.pumpAndSettle();
+          expect(ledger.listState.dueFilter, DueFilter.unknown);
+          expect(ledger.listState.filter, ServerFilter.all);
+          expect(ledger.listState.groupFilter, group);
+          expect(ledger.listState.search, 'Boundary');
+          expect(ledger.listState.sort, ServerSort.updated);
+          expect(ledger.visible.map((s) => s.id).toSet(), {
+            'filter-unknown',
+            'filter-undated',
+          });
+
+          await openFilter();
+          final reset = find.byKey(const ValueKey('server-filter-reset'));
+          await tester.ensureVisible(reset);
+          await tester.tap(reset);
+          await tester.pumpAndSettle();
+          expect(ledger.listState.dueFilter, DueFilter.unknown);
+          await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
+          await tester.pumpAndSettle();
+          expect(ledger.listState.dueFilter, DueFilter.unknown);
+          expect(ledger.listState.groupFilter, group);
+          expect(ledger.listState.sort, ServerSort.updated);
+
+          await openFilter();
+          await tester.ensureVisible(next);
+          await tester.tap(next);
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(apply);
+          await tester.tap(apply);
+          await tester.pumpAndSettle();
+          expect(ledger.listState.dueFilter, DueFilter.next30);
+          expect(ledger.visible.map((s) => s.id).toSet(), {
+            'filter-0',
+            'filter-29',
+          });
+          expect(ledger.listState.groupFilter, group);
+          expect(ledger.listState.sort, ServerSort.updated);
+
+          await openFilter();
+          await tester.ensureVisible(reset);
+          await tester.tap(reset);
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(apply);
+          await tester.tap(apply);
+          await tester.pumpAndSettle();
+          expect(ledger.listState.dueFilter, DueFilter.all);
+          expect(ledger.listState.groupFilter, isNull);
+          expect(ledger.listState.sort, ServerSort.favorites);
+          expect(ledger.listState.search, 'Boundary');
+          expect(tester.takeException(), isNull);
+        } finally {
+          semantics.dispose();
+        }
+      });
+    }
+  }
 
   testWidgets('metric actions use exact overdue and [0, 30) boundaries', (
     tester,

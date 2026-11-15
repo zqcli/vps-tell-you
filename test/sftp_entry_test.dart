@@ -1,10 +1,14 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vps_tell_you/core/background_grace.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:vps_tell_you/connections/connection_pages.dart';
 import 'package:vps_tell_you/connections/sftp_pages.dart';
 import 'package:vps_tell_you/connections/sftp_session.dart';
 import 'package:vps_tell_you/connections/ssh_service.dart';
@@ -230,8 +234,12 @@ void main() {
     WidgetTester tester,
     String id, {
     String locale = 'zh',
+    double width = 390,
+    double height = 1400,
+    double scale = 1,
+    String? font,
   }) async {
-    tester.view.physicalSize = const Size(390, 1400);
+    tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -242,10 +250,22 @@ void main() {
     service = FakeSftpService(fake);
     await tester.pumpWidget(
       MaterialApp(
-        theme: appTheme(),
+        theme: font == null
+            ? appTheme()
+            : appTheme().copyWith(
+                textTheme: appTheme().textTheme.apply(fontFamily: font),
+              ),
         locale: Locale(locale),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: RepaintBoundary(
+            key: const ValueKey('primary-connection-capture'),
+            child: child!,
+          ),
+        ),
         home: ServerDetail(
           controller: ledger,
           id: id,
@@ -302,6 +322,188 @@ void main() {
       await reveal(tester);
       expect(find.text('SFTP Files'), findsOneWidget);
     });
+
+    for (final locale in ['en', 'zh']) {
+      for (final (width, scale) in [(320.0, 2.0), (390.0, 1.0)]) {
+        testWidgets('$locale primary connections at $width / ${scale}x', (
+          tester,
+        ) async {
+          final fontPath =
+              Platform.environment['VPS_I18N_FONT'] ??
+              (File('/Library/Fonts/Arial Unicode.ttf').existsSync()
+                  ? '/Library/Fonts/Arial Unicode.ttf'
+                  : 'assets/fonts/DejaVuSansMono.ttf');
+          await tester.runAsync(() async {
+            final bytes = File(fontPath).readAsBytes();
+            for (final family in [
+              'Primary connection font',
+              'CupertinoSystemText',
+              'CupertinoSystemDisplay',
+            ]) {
+              final loader = FontLoader(family)
+                ..addFont(bytes.then(ByteData.sublistView));
+              await loader.load();
+            }
+            if (Platform.environment.containsKey('VPS_PRIMARY_CAPTURE')) {
+              final icons = FontLoader('MaterialIcons')
+                ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+              await icons.load();
+            }
+          });
+          final semantics = tester.ensureSemantics();
+          try {
+            await mountDetail(
+              tester,
+              'ready',
+              locale: locale,
+              width: width,
+              height: 640,
+              scale: scale,
+              font: 'Primary connection font',
+            );
+            final l10n = AppLocalizations.of(
+              tester.element(find.byType(ServerDetail)),
+            );
+            final ssh = find.byKey(const ValueKey('server-quick-ssh'));
+            final sftp = find.byKey(const ValueKey('server-sftp'));
+            await reveal(tester);
+            await tester.ensureVisible(ssh);
+            await tester.pumpAndSettle();
+            for (final (button, text) in [
+              (ssh, l10n.uiDetailQuickSsh),
+              (sftp, l10n.r3SftpTitle),
+            ]) {
+              final label = find.descendant(
+                of: button,
+                matching: find.text(text),
+              );
+              expect(label, findsOneWidget);
+              final paragraph = tester.renderObject<RenderParagraph>(label);
+              expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+              expect(
+                paragraph.size.height + 0.1,
+                greaterThanOrEqualTo(paragraph.textSize.height),
+                reason: text,
+              );
+              final rect = tester.getRect(label);
+              final bounds = tester.getRect(button);
+              expect(rect.left, greaterThanOrEqualTo(bounds.left));
+              expect(rect.right, lessThanOrEqualTo(bounds.right));
+              expect(rect.top, greaterThanOrEqualTo(bounds.top));
+              expect(rect.bottom, lessThanOrEqualTo(bounds.bottom));
+              for (final word in RegExp(r'[A-Za-z]+').allMatches(text)) {
+                expect(
+                  paragraph.getBoxesForSelection(
+                    TextSelection(
+                      baseOffset: word.start,
+                      extentOffset: word.end,
+                    ),
+                  ),
+                  hasLength(1),
+                  reason: 'The word ${word.group(0)} must not split',
+                );
+              }
+              final node = tester.getSemantics(label).getSemanticsData();
+              expect(node.label, contains(text));
+              expect(node.hasAction(ui.SemanticsAction.tap), isTrue);
+            }
+            if (width == 320) {
+              expect(
+                tester.getBottomLeft(ssh).dy,
+                lessThan(tester.getTopLeft(sftp).dy),
+              );
+              expect(tester.getSize(ssh).width, tester.getSize(sftp).width);
+            } else {
+              expect(tester.getTopLeft(ssh).dy, tester.getTopLeft(sftp).dy);
+              expect(
+                tester.getTopRight(ssh).dx,
+                lessThan(tester.getTopLeft(sftp).dx),
+              );
+            }
+            final out = Platform.environment['VPS_PRIMARY_CAPTURE'];
+            if (out != null && width == 320) {
+              final boundary = tester.renderObject<RenderRepaintBoundary>(
+                find.byKey(const ValueKey('primary-connection-capture')),
+              );
+              await tester.runAsync(() async {
+                final image = await boundary.toImage(pixelRatio: 2);
+                final bytes = await image.toByteData(
+                  format: ui.ImageByteFormat.png,
+                );
+                final file = File('$out/$locale-primary-connections.png');
+                await file.parent.create(recursive: true);
+                await file.writeAsBytes(bytes!.buffer.asUint8List());
+                image.dispose();
+              });
+            }
+
+            await tester.tap(ssh);
+            await tester.pumpAndSettle();
+            expect(find.byType(SshConnectPage), findsOneWidget);
+            expect(
+              tester
+                  .widget<SshConnectPage>(find.byType(SshConnectPage))
+                  .initialServerId,
+              'ready',
+            );
+            await tester.tap(find.byKey(const ValueKey('app-nav-back')));
+            await tester.pumpAndSettle();
+            await reveal(tester);
+            final node = tester.getSemantics(
+              find.descendant(of: sftp, matching: find.text(l10n.r3SftpTitle)),
+            );
+            node.owner!.performAction(node.id, ui.SemanticsAction.tap);
+            await tester.pumpAndSettle();
+            expect(find.byType(SftpBrowserPage), findsOneWidget);
+            expect(service.target!.label, 'deploy@192.0.2.5:2222');
+            expect(service.target!.credentialId, credentialId);
+            expect(service.connects, 1);
+            expect(tester.takeException(), isNull);
+          } finally {
+            semantics.dispose();
+          }
+        });
+      }
+    }
+
+    for (final id in ['nossh', 'demo', 'old']) {
+      testWidgets('narrow SFTP keeps the $id connection guard', (tester) async {
+        if (id == 'old') {
+          await store.archive(ledger.byId('old')!);
+          await ledger.refresh();
+        }
+        await mountDetail(tester, id, width: 320, height: 640, scale: 2);
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(ServerDetail)),
+        );
+        final sftp = find.byKey(const ValueKey('server-sftp'));
+        await reveal(tester);
+        expect(
+          tester
+              .widget<Opacity>(
+                find.ancestor(of: sftp, matching: find.byType(Opacity)).first,
+              )
+              .opacity,
+          lessThan(1),
+        );
+        await tester.tap(sftp);
+        await tester.pumpAndSettle();
+        if (id == 'nossh') {
+          expect(find.text(l10n.uiDetailNeedSshTitle), findsOneWidget);
+        } else {
+          expect(
+            find.text(
+              id == 'demo'
+                  ? l10n.serverDemoWarning
+                  : l10n.uiDetailArchivedUnavailable,
+            ),
+            findsWidgets,
+          );
+        }
+        expect(service.connects, 0);
+        expect(find.byType(SftpBrowserPage), findsNothing);
+      });
+    }
 
     testWidgets('no SSH configuration: dimmed, offers to set it up', (
       tester,

@@ -451,6 +451,7 @@ class AppChip extends StatelessWidget {
     this.count,
     this.icon,
     this.outlined = false,
+    this.wrap = false,
   });
 
   final String label;
@@ -463,6 +464,9 @@ class AppChip extends StatelessWidget {
 
   /// Transparent pill with a hairline ring (the "Filter" button of the demo).
   final bool outlined;
+
+  /// Allow the label to wrap rather than truncating it.
+  final bool wrap;
 
   @override
   Widget build(BuildContext context) {
@@ -506,8 +510,10 @@ class AppChip extends StatelessWidget {
                     Flexible(
                       child: Text(
                         label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: wrap ? null : 1,
+                        overflow: wrap
+                            ? TextOverflow.clip
+                            : TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,

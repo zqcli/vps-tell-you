@@ -346,38 +346,43 @@ class ServerDetail extends StatelessWidget {
   Widget _primaryConnections(BuildContext context, ServerRecord s) {
     final l10n = context.l10n;
     final opacity = _connectionDimmed(s) ? .45 : 1.0;
+    final ssh = Opacity(
+      opacity: opacity,
+      child: AppButton(
+        key: const ValueKey('server-quick-ssh'),
+        label: l10n.uiDetailQuickSsh,
+        icon: Icons.terminal_rounded,
+        expand: true,
+        onPressed: () => _openSsh(context, s),
+      ),
+    );
+    final sftp = Opacity(
+      opacity: opacity,
+      child: AppButton(
+        key: const ValueKey('server-sftp'),
+        label: l10n.r3SftpTitle,
+        icon: Icons.folder_open_rounded,
+        kind: AppButtonKind.tonal,
+        expand: true,
+        onPressed: () => _openSftp(context, s),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Opacity(
-              opacity: opacity,
-              child: AppButton(
-                key: const ValueKey('server-quick-ssh'),
-                label: l10n.uiDetailQuickSsh,
-                icon: Icons.terminal_rounded,
-                expand: true,
-                onPressed: () => _openSsh(context, s),
+      child: LayoutBuilder(
+        builder: (context, box) => _isNarrow(context, box)
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [ssh, const SizedBox(height: 10), sftp],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: ssh),
+                  const SizedBox(width: 10),
+                  Expanded(child: sftp),
+                ],
               ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Opacity(
-              opacity: opacity,
-              child: AppButton(
-                key: const ValueKey('server-sftp'),
-                label: l10n.r3SftpTitle,
-                icon: Icons.folder_open_rounded,
-                kind: AppButtonKind.tonal,
-                expand: true,
-                onPressed: () => _openSftp(context, s),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

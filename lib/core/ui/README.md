@@ -70,7 +70,7 @@ chips, buttons), `app_widgets` (card, pill, banner, empty state, progress), `app
 | `AppSegmented<T>` | `AppSegmented<String>(options: {'a': 'GiB', 'b': 'TiB'}, value: v, onChanged: set, compact: true)` (compact inside form rows); `maxLines: 2` reserves two lines for labels that need to wrap. |
 | `AppStepper` | `AppStepper(value: vcpu, min: 1, max: 128, onChanged: set)`. |
 | `AppSwitch` | `AppSwitch(value: v, onChanged: set, semanticLabel: '…')`. |
-| `AppChip` / `AppChipRow` | `AppChipRow(children: [AppChip(label: 'All', count: 6, selected: true, onTap: …), AppChip(label: 'Filter', icon: Icons.tune_rounded, outlined: true)])` – selected = dark filled. |
+| `AppChip` / `AppChipRow` | `AppChipRow(children: [AppChip(label: 'All', count: 6, selected: true, onTap: …), AppChip(label: 'Filter', icon: Icons.tune_rounded, outlined: true)])` – selected = dark filled; `wrap: true` allows long labels to use multiple lines. |
 | `AppMetricStrip` | `AppMetricStrip(metrics: [AppMetric(label: 'Value left', value: r'$12.40'), AppMetric(label: 'Days left', value: '7 days')])` uses equal-width centred columns and tabular figures. By default it reflows when text does not fit; `keepRow: true` retains a single row for page summaries, wrapping captions and fitting long figures. `AppMetric(onTap:)` makes a column tappable with button semantics; `semanticLabel:` can supply a complete localized spoken label including the value when the visual caption is abbreviated. Put it directly on the page or inside an `AppCard` as appropriate. |
 | `AppButton` | `AppButton(label: 'Add', icon: Icons.add, kind: AppButtonKind.tonal, compact: true, destructive: false, busy: saving, expand: true, onPressed: …)`. |
 | `AppProgressBar` | `AppProgressBar(value: .92, tone: AppTone.amber)`. |
