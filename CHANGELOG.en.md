@@ -12,6 +12,15 @@ How to add entries (the app shows this file under Settings / About / What’s Ne
 This comment is not shown.
 -->
 
+## 0.9.0 — Unreleased
+
+### Changed
+
+- Reorganize the server list and details around connections, billing and active filters while retaining the full information and actions
+- Home statistics now open the exact overdue or next-30-days filter, or the Costs tab
+- Costs emphasizes the monthly reference and coverage, with direct access to incomplete-data and missing-rate details
+- Group the tools into a list and remove the duplicate introduction from Settings while retaining the existing tools, preferences and security entries
+
 ## 0.8.0 — Unreleased
 
 ### Changed
