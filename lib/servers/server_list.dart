@@ -307,14 +307,15 @@ class _ServerListState extends State<ServerList> {
         ),
       ),
     );
-    final segment = AppSegmented<ServerFilter>(
+    final categories = {
+      ServerFilter.all: '${l10n.serverAll} ${all.length}',
+      ServerFilter.favorites: '${l10n.serverFavorites} ${summary.favorites}',
+    };
+    Widget segment({required bool multiline}) => AppSegmented<ServerFilter>(
       key: const ValueKey('server-category'),
       margin: EdgeInsets.zero,
-      maxLines: big ? 2 : 1,
-      options: {
-        ServerFilter.all: '${l10n.serverAll} ${all.length}',
-        ServerFilter.favorites: '${l10n.serverFavorites} ${summary.favorites}',
-      },
+      maxLines: multiline ? 2 : 1,
+      options: categories,
       // A group or the independent pending view must not highlight "All".
       value: c.listState.groupFilter != null
           ? ServerFilter.pending
@@ -412,11 +413,35 @@ class _ServerListState extends State<ServerList> {
         padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
         child: LayoutBuilder(
           builder: (context, box) {
-            if (big || box.maxWidth < 320) {
+            // The segment receives 5/9 of the row after More (48pt) and the
+            // 8pt gap; each half has 2pt outer and 6pt label insets.
+            final style = DefaultTextStyle.of(context).style.merge(
+              const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+            );
+            var widestLabel = 0.0;
+            for (final label in categories.values) {
+              final painter = TextPainter(
+                text: TextSpan(text: label, style: style),
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+                maxLines: 1,
+              )..layout();
+              if (painter.width > widestLabel) widestLabel = painter.width;
+              painter.dispose();
+            }
+            widestLabel *= 1.02;
+            final rowLabelWidth = (box.maxWidth - 56) * 5 / 9 / 2 - 14;
+            final fullLabelWidth = box.maxWidth / 2 - 14;
+            final stack =
+                big || box.maxWidth < 320 || widestLabel > rowLabelWidth;
+            final multiline =
+                big || widestLabel > (stack ? fullLabelWidth : rowLabelWidth);
+            final category = segment(multiline: multiline);
+            if (stack) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  segment,
+                  category,
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -429,7 +454,7 @@ class _ServerListState extends State<ServerList> {
             }
             return Row(
               children: [
-                Expanded(flex: 5, child: segment),
+                Expanded(flex: 5, child: category),
                 const SizedBox(width: 8),
                 Expanded(
                   flex: 4,

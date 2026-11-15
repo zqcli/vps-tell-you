@@ -29,21 +29,7 @@ void main() {
       path: '${directory.path}/ledger.sqlite3',
       clock: () => now,
     );
-    for (var index = 0; index < 14; index++) {
-      await store.saveServer(
-        ServerRecord(
-          id: 'server-$index',
-          name: 'Server $index',
-          vendor: '',
-          createdAt: now,
-          updatedAt: now,
-          favorite: index < 12,
-        ),
-        isNew: true,
-      );
-    }
     ledger = LedgerController(store, clock: () => now);
-    await ledger.refresh();
   });
 
   tearDown(() async {
@@ -53,133 +39,175 @@ void main() {
   });
 
   for (final locale in ['en', 'zh']) {
-    testWidgets(
-      '$locale category labels and counts fit and remain accessible',
-      (tester) async {
-        final fontPath =
-            Platform.environment['VPS_I18N_FONT'] ??
-            (File('/Library/Fonts/Arial Unicode.ttf').existsSync()
-                ? '/Library/Fonts/Arial Unicode.ttf'
-                : 'assets/fonts/DejaVuSansMono.ttf');
-        await tester.runAsync(() async {
-          final bytes = File(fontPath).readAsBytes();
-          for (final family in ['Category test font', 'CupertinoSystemText']) {
-            final loader = FontLoader(family)
-              ..addFont(bytes.then(ByteData.sublistView));
-            await loader.load();
+    for (final (width, scale, total, favoriteCount) in [
+      (320.0, 2.0, 14, 12),
+      (390.0, 1.3, 14, 12),
+      (390.0, 1.0, 102, 100),
+      (390.0, 1.0, 4, 2),
+    ]) {
+      testWidgets(
+        '$locale category labels fit at $width / ${scale}x ($total/$favoriteCount)',
+        (tester) async {
+          for (var index = 0; index < total; index++) {
+            await store.saveServer(
+              ServerRecord(
+                id: 'server-$index',
+                name: 'Server $index',
+                vendor: '',
+                createdAt: now,
+                updatedAt: now,
+                favorite: index < favoriteCount,
+              ),
+              isNew: true,
+            );
           }
-        });
-        tester.view.physicalSize = const Size(320, 844);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        final theme = appTheme();
-        final semantics = tester.ensureSemantics();
-        try {
-          await tester.pumpWidget(
-            MaterialApp(
-              locale: Locale(locale),
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              theme: theme.copyWith(
-                textTheme: theme.textTheme.apply(
-                  fontFamily: 'Category test font',
+          await ledger.refresh();
+          final fontPath =
+              Platform.environment['VPS_I18N_FONT'] ??
+              (File('/Library/Fonts/Arial Unicode.ttf').existsSync()
+                  ? '/Library/Fonts/Arial Unicode.ttf'
+                  : 'assets/fonts/DejaVuSansMono.ttf');
+          await tester.runAsync(() async {
+            final bytes = File(fontPath).readAsBytes();
+            for (final family in [
+              'Category test font',
+              'CupertinoSystemText',
+            ]) {
+              final loader = FontLoader(family)
+                ..addFont(bytes.then(ByteData.sublistView));
+              await loader.load();
+            }
+          });
+          tester.view.physicalSize = Size(width, 844);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          final theme = appTheme();
+          final semantics = tester.ensureSemantics();
+          try {
+            await tester.pumpWidget(
+              MaterialApp(
+                locale: Locale(locale),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                theme: theme.copyWith(
+                  textTheme: theme.textTheme.apply(
+                    fontFamily: 'Category test font',
+                  ),
                 ),
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: TextScaler.linear(scale)),
+                  child: child!,
+                ),
+                home: ServerList(controller: ledger),
               ),
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context)
-                    .copyWith(textScaler: const TextScaler.linear(2)),
-                child: child!,
-              ),
-              home: ServerList(controller: ledger),
-            ),
-          );
-          await tester.pumpAndSettle();
-          final all = find.text(locale == 'en' ? 'All 14' : '全部 14');
-          final favorites = find.text(
-            locale == 'en' ? 'Favorites 12' : '常用 12',
-          );
-          final control = find.byType(
-            CupertinoSlidingSegmentedControl<ServerFilter>,
-          );
-
-          void expectWhole(Finder text) {
-            expect(text, findsOneWidget);
-            final paragraph = tester.renderObject<RenderParagraph>(text);
-            expect(paragraph.didExceedMaxLines, isFalse);
-            expect(
-              paragraph.size.height + 0.1,
-              greaterThanOrEqualTo(paragraph.textSize.height),
-              reason: 'the segmented control must allocate full wrapped height',
             );
-            final rect = tester.getRect(text);
-            final bounds = tester.getRect(control);
-            expect(rect.left, greaterThanOrEqualTo(0));
-            expect(rect.right, lessThanOrEqualTo(320));
-            expect(rect.top, greaterThanOrEqualTo(bounds.top));
-            expect(rect.bottom, lessThanOrEqualTo(bounds.bottom));
-          }
-
-          void expectSelection(Finder text, bool selected) {
-            final node = tester.getSemantics(text).getSemanticsData();
-            expect(node.label, tester.widget<Text>(text).data);
-            expect(node.flagsCollection.isButton, isTrue);
-            expect(
-              node.flagsCollection.isSelected,
-              selected ? ui.Tristate.isTrue : ui.Tristate.isFalse,
+            await tester.pumpAndSettle();
+            final all = find.text('${locale == 'en' ? 'All' : '全部'} $total');
+            final favorites = find.text(
+              '${locale == 'en' ? 'Favorites' : '常用'} $favoriteCount',
             );
-            expect(node.hasAction(ui.SemanticsAction.tap), isTrue);
+            final control = find.byType(
+              CupertinoSlidingSegmentedControl<ServerFilter>,
+            );
+
+            void expectWhole(Finder text) {
+              expect(text, findsOneWidget);
+              final paragraph = tester.renderObject<RenderParagraph>(text);
+              expect(paragraph.didExceedMaxLines, isFalse);
+              expect(
+                paragraph.size.height + 0.1,
+                greaterThanOrEqualTo(paragraph.textSize.height),
+                reason:
+                    'the segmented control must allocate full wrapped height',
+              );
+              final rect = tester.getRect(text);
+              final bounds = tester.getRect(control);
+              expect(rect.left, greaterThanOrEqualTo(0));
+              expect(rect.right, lessThanOrEqualTo(width));
+              expect(rect.top, greaterThanOrEqualTo(bounds.top));
+              expect(rect.bottom, lessThanOrEqualTo(bounds.bottom));
+            }
+
+            void expectSelection(Finder text, bool selected) {
+              final node = tester.getSemantics(text).getSemanticsData();
+              expect(node.label, tester.widget<Text>(text).data);
+              expect(node.flagsCollection.isButton, isTrue);
+              expect(
+                node.flagsCollection.isSelected,
+                selected ? ui.Tristate.isTrue : ui.Tristate.isFalse,
+              );
+              expect(node.hasAction(ui.SemanticsAction.tap), isTrue);
+            }
+
+            expectWhole(all);
+            expectWhole(favorites);
+            if (locale == 'en' &&
+                width == 390 &&
+                fontPath == '/Library/Fonts/Arial Unicode.ttf') {
+              final categoryRect = tester.getRect(control);
+              final sortRect = tester.getRect(
+                find.byKey(const ValueKey('server-sort')),
+              );
+              if (scale == 1 && total == 4) {
+                expect(sortRect.top, lessThan(categoryRect.bottom));
+              } else {
+                expect(sortRect.top, greaterThanOrEqualTo(categoryRect.bottom));
+              }
+            }
+            expectSelection(all, true);
+            expectSelection(favorites, false);
+            await tester.tap(favorites);
+            await tester.pumpAndSettle();
+            expect(ledger.listState.filter, ServerFilter.favorites);
+            expectWhole(all);
+            expectWhole(favorites);
+            expectSelection(all, false);
+            expectSelection(favorites, true);
+            final allNode = tester.getSemantics(all);
+            allNode.owner!.performAction(allNode.id, ui.SemanticsAction.tap);
+            await tester.pumpAndSettle();
+            expect(ledger.listState.filter, ServerFilter.all);
+            expectSelection(all, true);
+            expectSelection(favorites, false);
+
+            ledger.listState.updateFilters(category: ServerFilter.pending);
+            await tester.pumpAndSettle();
+            expect(
+              tester
+                  .widget<CupertinoSlidingSegmentedControl<ServerFilter>>(
+                    control,
+                  )
+                  .groupValue,
+              isNull,
+            );
+            expectSelection(all, false);
+            expectSelection(favorites, false);
+
+            ledger.listState.updateFilters(category: ServerFilter.all);
+            ledger.listState.setGroup('');
+            await tester.pumpAndSettle();
+            expect(
+              tester
+                  .widget<CupertinoSlidingSegmentedControl<ServerFilter>>(
+                    control,
+                  )
+                  .groupValue,
+              isNull,
+            );
+            expectSelection(all, false);
+            expectSelection(favorites, false);
+            await tester.tap(favorites);
+            await tester.pumpAndSettle();
+            expect(ledger.listState.groupFilter, isNull);
+            expect(ledger.listState.filter, ServerFilter.favorites);
+            expect(tester.takeException(), isNull);
+          } finally {
+            semantics.dispose();
           }
-
-          expectWhole(all);
-          expectWhole(favorites);
-          expectSelection(all, true);
-          expectSelection(favorites, false);
-          await tester.tap(favorites);
-          await tester.pumpAndSettle();
-          expect(ledger.listState.filter, ServerFilter.favorites);
-          expectWhole(all);
-          expectWhole(favorites);
-          expectSelection(all, false);
-          expectSelection(favorites, true);
-          final allNode = tester.getSemantics(all);
-          allNode.owner!.performAction(allNode.id, ui.SemanticsAction.tap);
-          await tester.pumpAndSettle();
-          expect(ledger.listState.filter, ServerFilter.all);
-          expectSelection(all, true);
-          expectSelection(favorites, false);
-
-          ledger.listState.updateFilters(category: ServerFilter.pending);
-          await tester.pumpAndSettle();
-          expect(
-            tester
-                .widget<CupertinoSlidingSegmentedControl<ServerFilter>>(control)
-                .groupValue,
-            isNull,
-          );
-          expectSelection(all, false);
-          expectSelection(favorites, false);
-
-          ledger.listState.updateFilters(category: ServerFilter.all);
-          ledger.listState.setGroup('');
-          await tester.pumpAndSettle();
-          expect(
-            tester
-                .widget<CupertinoSlidingSegmentedControl<ServerFilter>>(control)
-                .groupValue,
-            isNull,
-          );
-          expectSelection(all, false);
-          expectSelection(favorites, false);
-          await tester.tap(favorites);
-          await tester.pumpAndSettle();
-          expect(ledger.listState.groupFilter, isNull);
-          expect(ledger.listState.filter, ServerFilter.favorites);
-          expect(tester.takeException(), isNull);
-        } finally {
-          semantics.dispose();
-        }
-      },
-    );
+        },
+      );
+    }
   }
 }
