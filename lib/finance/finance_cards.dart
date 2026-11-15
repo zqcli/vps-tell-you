@@ -519,11 +519,16 @@ class FinanceForecastChart extends StatelessWidget {
           : m,
     );
     final gapParts = [
-      if (eligibilityUnknown) l10n.financeDataUnknown,
+      if (eligibilityUnknown) l10n.r21FinanceRenewalsUnknown,
       if (sel.total.missingFx > 0)
         l10n.uiFinanceGapMissingFx(sel.total.missingFx),
       if (sel.total.unknown > 0) l10n.uiFinanceGapUnknown(sel.total.unknown),
     ];
+    // On narrow screens or large text, let the basis wrap below the amount.
+    final inlineBasis =
+        gapParts.isEmpty &&
+        MediaQuery.sizeOf(context).width >=
+            360 * MediaQuery.textScalerOf(context).scale(12) / 12;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
@@ -551,28 +556,45 @@ class FinanceForecastChart extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              // A fixed share of the row keeps the title column roomy and the
-              // pill flush with the right edge, whatever its width.
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * .45,
+              if (inlineBasis) ...[
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * .45,
+                  ),
+                  child: StatusPill(l10n.uiFinanceForecastBasis),
                 ),
-                child: StatusPill(
-                  gapParts.isEmpty
-                      ? l10n.uiFinanceForecastBasis
-                      : gapParts.join(' · '),
-                  tone: gapParts.isEmpty ? AppTone.neutral : AppTone.amber,
-                  icon: gapParts.isEmpty ? null : Icons.warning_amber_rounded,
-                ),
-              ),
+              ],
             ],
           ),
-          if (eligibilityUnknown)
+          if (gapParts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.warning_amber_rounded, size: 16, color: p.amber),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final part in gapParts)
+                          Text(
+                            part,
+                            style: TextStyle(fontSize: 12.5, color: p.amber),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (!inlineBasis)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                l10n.r21FinanceRenewalsUnknown,
+                l10n.uiFinanceForecastBasis,
                 style: TextStyle(fontSize: 12.5, color: p.text2),
               ),
             ),

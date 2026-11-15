@@ -486,6 +486,177 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final language in ['zh', 'en']) {
+    for (final brightness in Brightness.values) {
+      for (final size in [(390.0, 1.0), (320.0, 2.0)]) {
+        testWidgets(
+          '$language ${brightness.name} forecast exposes unknown eligibility '
+          'and missing rates at ${size.$1}px/${size.$2}x',
+          (tester) async {
+            await addPrepaid(
+              id: 'undated',
+              currency: 'CNY',
+              amount: 9000,
+              due: null,
+            );
+            await addPrepaid(
+              id: 'eur',
+              currency: 'EUR',
+              amount: 2400,
+              due: const LedgerDate(2026, 10, 12),
+            );
+            await addPrepaid(
+              id: 'october',
+              currency: 'CNY',
+              amount: 12000,
+              due: const LedgerDate(2026, 10, 13),
+            );
+            await addPrepaid(
+              id: 'november',
+              currency: 'CNY',
+              amount: 15000,
+              due: const LedgerDate(2026, 11, 12),
+            );
+            await ledger.refresh();
+            final before = (await store.exportLedgerBackup()).encode();
+            await mount(
+              tester,
+              language: language,
+              brightness: brightness,
+              width: size.$1,
+              scale: size.$2,
+            );
+            final l10n = AppLocalizations.of(tester.element(summary));
+            await reveal(tester, find.byKey(const ValueKey('forecast-open')));
+            final chart = find.byType(FinanceForecastChart);
+            Finder reason(String text) =>
+                find.descendant(of: chart, matching: find.text(text));
+            final unknown = reason(l10n.r21FinanceRenewalsUnknown);
+            final missing = reason(l10n.uiFinanceGapMissingFx(1));
+            expect(unknown, findsOneWidget);
+            expect(missing, findsOneWidget);
+            expect(reason('¥120.00'), findsOneWidget);
+            expect(
+              find.descendant(
+                of: chart,
+                matching: find.textContaining(l10n.r21FinanceKnownPart),
+              ),
+              findsOneWidget,
+            );
+
+            final semantics = tester.ensureSemantics();
+            try {
+              for (final target in [unknown, missing]) {
+                await reveal(tester, target);
+                final text = tester.widget<Text>(target);
+                final paragraph = tester.renderObject<RenderParagraph>(target);
+                expect(text.maxLines, isNull);
+                expect(text.overflow, isNot(TextOverflow.ellipsis));
+                expect(paragraph.didExceedMaxLines, isFalse);
+                expect(tester.getSemantics(target).label, contains(text.data!));
+                final boxes = paragraph.getBoxesForSelection(
+                  TextSelection(baseOffset: 0, extentOffset: text.data!.length),
+                );
+                expect(boxes, isNotEmpty);
+                // Font selection boxes can extend a fraction of a pixel past
+                // paragraph bounds; they must still fit within the chart.
+                final origin = paragraph.localToGlobal(Offset.zero);
+                final chartBounds = tester.getRect(chart);
+                for (final box in boxes) {
+                  expect(
+                    origin.dx + box.left,
+                    greaterThanOrEqualTo(chartBounds.left),
+                  );
+                  expect(
+                    origin.dx + box.right,
+                    lessThanOrEqualTo(chartBounds.right),
+                  );
+                  expect(
+                    box.bottom,
+                    lessThanOrEqualTo(paragraph.size.height + .5),
+                  );
+                }
+              }
+            } finally {
+              semantics.dispose();
+            }
+            await capture(
+              tester,
+              '$language-${brightness.name}-${size.$1.toInt()}x${size.$2.toInt()}-forecast-gaps',
+            );
+
+            final november = find.byKey(const ValueKey('forecast-2026-11-01'));
+            await reveal(tester, november);
+            await tester.tap(november);
+            await tester.pumpAndSettle();
+            expect(reason(l10n.r21FinanceRenewalsUnknown), findsOneWidget);
+            expect(reason(l10n.uiFinanceGapMissingFx(1)), findsNothing);
+            expect(reason('¥150.00'), findsOneWidget);
+            final open = find.byKey(const ValueKey('forecast-open'));
+            await reveal(tester, open);
+            await tester.tap(open);
+            await tester.pumpAndSettle();
+            expect(
+              tester.widget<RenewalsPage>(find.byType(RenewalsPage)).month,
+              const LedgerDate(2026, 11, 1),
+            );
+            await reveal(tester, find.text('Synthetic november'));
+            expect(find.text('Synthetic november'), findsOneWidget);
+            await tester.tap(
+              find.byKey(const ValueKey('app-nav-back')).hitTestable(),
+            );
+            await tester.pumpAndSettle();
+            await reveal(tester, find.byKey(const ValueKey('forecast-open')));
+            expect(reason('¥150.00'), findsOneWidget);
+            expect((await store.exportLedgerBackup()).encode(), before);
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
+  }
+
+  for (final language in ['zh', 'en']) {
+    for (final size in [(390.0, 1.0), (320.0, 2.0)]) {
+      testWidgets('$language complete forecast basis remains readable at '
+          '${size.$1}px/${size.$2}x', (tester) async {
+        await addPrepaid(
+          id: 'known',
+          currency: 'CNY',
+          amount: 12000,
+          due: const LedgerDate(2026, 10, 12),
+        );
+        await ledger.refresh();
+        await mount(
+          tester,
+          language: language,
+          brightness: Brightness.light,
+          width: size.$1,
+          scale: size.$2,
+        );
+        final l10n = AppLocalizations.of(tester.element(summary));
+        await reveal(tester, find.byKey(const ValueKey('forecast-open')));
+        final chart = find.byType(FinanceForecastChart);
+        final basis = find.descendant(
+          of: chart,
+          matching: find.text(l10n.uiFinanceForecastBasis),
+        );
+        await reveal(tester, basis);
+        final paragraph = tester.renderObject<RenderParagraph>(basis);
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(
+          tester.getRect(basis).right,
+          lessThanOrEqualTo(tester.getRect(chart).right),
+        );
+        await capture(
+          tester,
+          '$language-light-${size.$1.toInt()}x${size.$2.toInt()}-forecast-basis',
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   testWidgets('an undated prepaid server makes empty renewals unknown in the '
       'overview, forecast, and both details', (tester) async {
     await addPrepaid(id: 'undated', currency: 'CNY', amount: 12000, due: null);
