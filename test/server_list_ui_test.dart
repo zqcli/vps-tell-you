@@ -1,8 +1,11 @@
 import 'package:flutter/cupertino.dart';
 
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
@@ -44,17 +47,34 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  Future<void> mount(WidgetTester tester, {bool shell = false}) async {
-    tester.view.physicalSize = const Size(780, 1688);
+  Future<void> mount(
+    WidgetTester tester, {
+    bool shell = false,
+    String locale = 'zh',
+    double width = 390,
+    double scale = 1,
+    String? font,
+  }) async {
+    tester.view.physicalSize = Size(width * 2, 1688);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    final theme = appTheme();
     await tester.pumpWidget(
       MaterialApp(
-        theme: appTheme(),
-        locale: const Locale('zh'),
+        theme: font == null
+            ? theme
+            : theme.copyWith(
+                textTheme: theme.textTheme.apply(fontFamily: font),
+              ),
+        locale: Locale(locale),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
         home: shell
             ? HomeShell(controller: ledger)
             : ServerList(controller: ledger),
@@ -150,6 +170,69 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  testWidgets('English due metric is exclusive, accessible and readable', (
+    tester,
+  ) async {
+    const today = LedgerDate(2026, 10, 6);
+    final now = DateTime(2026, 10, 6, 8);
+    for (final days in [29, 30]) {
+      await store.saveServer(
+        ServerRecord(
+          id: 'english-$days',
+          name: 'English $days',
+          vendor: '',
+          createdAt: now,
+          updatedAt: now,
+          billing: BillingKind.prepaid,
+          amountMinor: 1200,
+          dueDate: today.addDays(days),
+        ),
+        isNew: true,
+      );
+    }
+    await ledger.refresh();
+    final fontPath =
+        Platform.environment['VPS_I18N_FONT'] ??
+        (File('/Library/Fonts/Arial Unicode.ttf').existsSync()
+            ? '/Library/Fonts/Arial Unicode.ttf'
+            : 'assets/fonts/DejaVuSansMono.ttf');
+    await tester.runAsync(() async {
+      final loader = FontLoader('Server metric font')
+        ..addFont(File(fontPath).readAsBytes().then(ByteData.sublistView));
+      await loader.load();
+    });
+    final semantics = tester.ensureSemantics();
+    try {
+      await mount(
+        tester,
+        locale: 'en',
+        width: 320,
+        scale: 2,
+        font: 'Server metric font',
+      );
+      final label = find.text('Due <30d');
+      expect(label, findsOneWidget);
+      expect(
+        tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+        isFalse,
+      );
+      final accessible = find.bySemanticsLabel('Due <30d 2');
+      expect(accessible, findsOneWidget);
+      final node = tester.getSemantics(accessible).getSemanticsData();
+      expect(node.flagsCollection.isButton, isTrue);
+      expect(node.hasAction(ui.SemanticsAction.tap), isTrue);
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+      expect(ledger.listState.dueFilter, DueFilter.next30);
+      final ids = ledger.visible.map((s) => s.id);
+      expect(ids, contains('english-29'));
+      expect(ids, isNot(contains('english-30')));
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets(

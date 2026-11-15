@@ -1246,7 +1246,7 @@
   "serverNoUnarchived": "No unarchived servers",
   "serverNoMatches": "No matching records",
   "serverNoMatchesHelp": "Try changing the filters. You can restore archived records in Settings.",
-  "uiServersDueSoon": "Due ≤ 30 days",
+  "uiServersDueSoon": "Due <30d",
   "uiServersArchive": "Archive",
   "uiServersReset": "Reset",
   "uiServersShowCount": "{count, plural, one{Show 1 Server} other{Show {count} Servers}}",

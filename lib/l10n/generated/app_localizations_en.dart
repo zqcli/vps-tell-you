@@ -2505,7 +2505,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Try changing the filters. You can restore archived records in Settings.';
 
   @override
-  String get uiServersDueSoon => 'Due ≤ 30 days';
+  String get uiServersDueSoon => 'Due <30d';
 
   @override
   String get uiServersArchive => 'Archive';
