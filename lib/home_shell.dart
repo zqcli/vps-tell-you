@@ -34,7 +34,10 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _page(int index) => switch (index) {
-    0 => ServerList(controller: widget.controller),
+    0 => ServerList(
+      controller: widget.controller,
+      onOpenCosts: () => _select(1),
+    ),
     1 => FinancePage(controller: widget.controller),
     2 => ToolsPage(controller: widget.controller),
     _ => SettingsPage(controller: widget.controller),

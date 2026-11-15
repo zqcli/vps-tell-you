@@ -25,8 +25,9 @@ String _sortLabel(AppLocalizations l10n, ServerSort sort) => switch (sort) {
 };
 
 class ServerList extends StatefulWidget {
-  const ServerList({super.key, required this.controller});
+  const ServerList({super.key, required this.controller, this.onOpenCosts});
   final LedgerController controller;
+  final VoidCallback? onOpenCosts;
   @override
   State<ServerList> createState() => _ServerListState();
 }
@@ -62,6 +63,19 @@ class _ServerListState extends State<ServerList> {
     }
   }
 
+  void openMore() {
+    showAppActionMenu<void>(
+      context,
+      actions: [
+        AppMenuAction(
+          key: const ValueKey('manage-providers'),
+          label: context.l10n.providerUiTitle,
+          onPressed: openProviders,
+        ),
+      ],
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -91,13 +105,17 @@ class _ServerListState extends State<ServerList> {
     }
   }
 
-  Future<void> openFilters() async {
+  Future<void> openFilters(int pendingCount) async {
     final result = await showAppSheet<_FilterResult>(
       context,
       title: context.l10n.serverFilterTitle,
-      builder: (_) => _FilterSheet(controller: c),
+      builder: (_) => _FilterSheet(controller: c, pendingCount: pendingCount),
     );
     if (result == null) return;
+    if (result.pending) {
+      selectCategory(ServerFilter.pending);
+      return;
+    }
     c.listState.updateFilters(
       category: ServerFilter.all,
       due: result.due,
@@ -137,9 +155,14 @@ class _ServerListState extends State<ServerList> {
     c.listState.updateFilters(category: category);
   }
 
-  void toggleGroup(String id) {
-    c.listState.updateFilters(category: ServerFilter.all);
-    c.listState.setGroup(c.listState.groupFilter == id ? null : id);
+  void selectDue(DueFilter due) {
+    c.listState.setGroup(null);
+    c.listState.updateFilters(category: ServerFilter.all, due: due);
+  }
+
+  void clearFilters() {
+    search.clear();
+    c.listState.resetFilters();
   }
 
   @override
@@ -151,14 +174,14 @@ class _ServerListState extends State<ServerList> {
       final empty = all.isEmpty && c.records.isEmpty;
       return AppScaffold(
         title: l10n.servers,
-        subtitle: l10n.serverLedgerCount(all.length.toString()),
         actions: [
-          AppNavButton.icon(
-            Icons.business_outlined,
-            key: const ValueKey('manage-providers'),
-            tooltip: l10n.providerUiTitle,
-            onPressed: openProviders,
-          ),
+          if (empty)
+            AppNavButton.icon(
+              Icons.more_horiz_rounded,
+              key: const ValueKey('server-list-more'),
+              tooltip: l10n.serverMoreActions,
+              onPressed: openMore,
+            ),
           AppNavButton.icon(
             Icons.add_rounded,
             key: const ValueKey('add-server'),
@@ -228,7 +251,6 @@ class _ServerListState extends State<ServerList> {
             cached.today == today
         ? cached
         : _summary = _ServerSummary(all, today);
-    final groups = c.groups.where((g) => summary.groupIds.contains(g.id));
     final filterCount =
         (c.listState.groupFilter != null ? 1 : 0) +
         (c.listState.dueFilter != DueFilter.all ? 1 : 0);
@@ -241,139 +263,182 @@ class _ServerListState extends State<ServerList> {
         ? FinanceScope.of(c, null).monthly
         : null;
     final big = MediaQuery.textScalerOf(context).scale(14) > 20;
-    final title = c.listState.groupFilter != null
-        ? c.groupName(c.listState.groupFilter, l10n: l10n)
-        : switch (c.listState.filter) {
-            ServerFilter.favorites => l10n.serverFavoriteServers,
-            ServerFilter.pending => l10n.serverExpiryNeedsCheck,
-            ServerFilter.all => l10n.serverAllServers,
-          };
-    final sectionTitle = Semantics(
-      header: true,
-      child: Text(
-        title,
-        maxLines: big ? 2 : 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w700,
-          color: p.text,
-        ),
-      ),
-    );
+    final activeFilters = <String>[
+      if (c.listState.filter == ServerFilter.favorites) l10n.serverFavorites,
+      if (c.listState.filter == ServerFilter.pending)
+        l10n.serverExpiryNeedsCheck,
+      if (c.listState.groupFilter != null)
+        c.groupName(c.listState.groupFilter, l10n: l10n),
+      if (c.listState.dueFilter != DueFilter.all)
+        switch (c.listState.dueFilter) {
+          DueFilter.overdue => l10n.serverExpired,
+          DueFilter.next30 => l10n.serverDueNext30,
+          DueFilter.unknown => l10n.serverCostDateUnknown,
+          DueFilter.all => l10n.serverAllStatuses,
+        },
+    ];
     final sortButton = Tooltip(
       message: l10n.serverSort,
       child: InkWell(
+        key: const ValueKey('server-sort'),
         borderRadius: BorderRadius.circular(8),
         onTap: openSort,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.swap_vert_rounded, size: 18, color: p.primary),
-              const SizedBox(width: 4),
               Flexible(
                 child: Text(
                   _sortLabel(l10n, c.listState.sort),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, color: p.primary),
+                  style: TextStyle(fontSize: 13, color: p.text2),
                 ),
               ),
+              const SizedBox(width: 4),
+              Icon(Icons.swap_vert_rounded, size: 18, color: p.text2),
             ],
           ),
         ),
       ),
     );
+    final segment = AppSegmented<ServerFilter>(
+      key: const ValueKey('server-category'),
+      margin: EdgeInsets.zero,
+      options: {
+        ServerFilter.all: '${l10n.serverAll} ${all.length}',
+        ServerFilter.favorites: '${l10n.serverFavorites} ${summary.favorites}',
+      },
+      // A group or the independent pending view must not highlight "All".
+      value: c.listState.groupFilter != null
+          ? ServerFilter.pending
+          : c.listState.filter,
+      onChanged: selectCategory,
+    );
+    final more = IconButton(
+      key: const ValueKey('server-list-more'),
+      tooltip: l10n.serverMoreActions,
+      icon: const Icon(Icons.more_horiz_rounded),
+      color: p.text2,
+      onPressed: openMore,
+    );
     final top = [
       if (c.refreshFailed) RefreshFailureNotice(controller: c),
       const SizedBox(height: 4),
-      AppSearchField(
-        key: const ValueKey('server-search'),
-        controller: search,
-        placeholder: l10n.serverSearchHint,
-        onChanged: (value) => c.listState.updateFilters(query: value),
-      ),
-      AppChipRow(
-        children: [
-          AppChip(
-            label: l10n.serverAll,
-            count: all.length,
-            selected:
-                c.listState.filter == ServerFilter.all &&
-                c.listState.groupFilter == null,
-            onTap: () => selectCategory(ServerFilter.all),
-          ),
-          AppChip(
-            label: l10n.serverFavorites,
-            count: summary.favorites,
-            selected:
-                c.listState.filter == ServerFilter.favorites &&
-                c.listState.groupFilter == null,
-            onTap: () => selectCategory(ServerFilter.favorites),
-          ),
-          AppChip(
-            label: l10n.expiryChecks,
-            count: summary.pending,
-            selected:
-                c.listState.filter == ServerFilter.pending &&
-                c.listState.groupFilter == null,
-            onTap: () => selectCategory(ServerFilter.pending),
-          ),
-          for (final g in groups)
-            AppChip(
-              label: g.name,
-              selected: c.listState.groupFilter == g.id,
-              onTap: () => toggleGroup(g.id),
+      Padding(
+        padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: AppSearchField(
+                key: const ValueKey('server-search'),
+                margin: EdgeInsets.zero,
+                controller: search,
+                placeholder: l10n.serverSearchHint,
+                onChanged: (value) => c.listState.updateFilters(query: value),
+              ),
             ),
-          AppChip(
-            label: l10n.serverFilterLabel(
-              filterCount > 0 ? l10n.serverFilterSelectedSuffix : '',
+            IconButton(
+              key: const ValueKey('server-filter'),
+              tooltip: l10n.serverFilterLabel(
+                filterCount > 0 ? l10n.serverFilterSelectedSuffix : '',
+              ),
+              icon: const Icon(Icons.tune_rounded),
+              color: filterCount > 0 ? p.primary : p.text,
+              onPressed: () => openFilters(summary.pending),
             ),
-            icon: Icons.tune_rounded,
-            outlined: true,
-            onTap: openFilters,
-          ),
-        ],
+          ],
+        ),
       ),
       if (monthly != null)
         Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: AppCard(
-            child: AppMetricStrip(
-              keepRow: true,
-              metrics: [
-                AppMetric(
-                  label: l10n.serverExpired,
-                  value: '${summary.overdue}',
-                  valueColor: summary.overdue > 0 ? p.red : null,
-                  onTap: () =>
-                      c.listState.updateFilters(category: ServerFilter.pending),
-                ),
-                AppMetric(
-                  label: l10n.uiServersDueSoon,
-                  value: '${summary.pending - summary.overdue}',
-                  valueColor: summary.pending - summary.overdue > 0
-                      ? p.amber
-                      : null,
-                  onTap: () =>
-                      c.listState.updateFilters(category: ServerFilter.pending),
-                ),
-                AppMetric(
-                  label: l10n.r20ServersMonthlyCost,
-                  value: monthly.covered > 0 && monthly.missingFx == 0
-                      ? monthly.formatted
-                      : '—',
-                ),
-              ],
-            ),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          child: AppMetricStrip(
+            keepRow: true,
+            metrics: [
+              AppMetric(
+                label: l10n.serverExpired,
+                value: '${summary.overdue}',
+                valueColor: summary.overdue > 0 ? p.red : null,
+                onTap: () => selectDue(DueFilter.overdue),
+              ),
+              AppMetric(
+                label: l10n.uiServersDueSoon,
+                value: '${summary.pending - summary.overdue}',
+                valueColor: summary.pending - summary.overdue > 0
+                    ? p.amber
+                    : null,
+                onTap: () => selectDue(DueFilter.next30),
+              ),
+              AppMetric(
+                label: l10n.r20ServersMonthlyCost,
+                value: monthly.covered > 0 && monthly.missingFx == 0
+                    ? monthly.formatted
+                    : '—',
+                onTap: widget.onOpenCosts,
+              ),
+            ],
           ),
         ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(32, 22, 20, 4),
-        child: AppHeaderRow(title: sectionTitle, action: sortButton),
+        padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            if (big || box.maxWidth < 320) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  segment,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Flexible(child: sortButton),
+                      more,
+                    ],
+                  ),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(flex: 5, child: segment),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 4,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: sortButton,
+                  ),
+                ),
+                more,
+              ],
+            );
+          },
+        ),
       ),
+      if (activeFilters.isNotEmpty)
+        Padding(
+          key: const ValueKey('server-filter-state'),
+          padding: const EdgeInsets.fromLTRB(20, 0, 12, 6),
+          child: Row(
+            children: [
+              Icon(Icons.filter_alt_outlined, size: 16, color: p.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  activeFilters.join(' · '),
+                  style: TextStyle(fontSize: 13, color: p.text2),
+                ),
+              ),
+              TextButton(
+                key: const ValueKey('server-clear-filters'),
+                onPressed: clearFilters,
+                child: Text(l10n.serverClearFilters),
+              ),
+            ],
+          ),
+        ),
       if (visible.isEmpty)
         AppEmptyState(
           compact: true,
@@ -382,13 +447,11 @@ class _ServerListState extends State<ServerList> {
           message: l10n.serverNoMatchesHelp,
           actions: [
             AppButton(
+              key: const ValueKey('server-empty-clear-filters'),
               label: l10n.serverClearFilters,
               kind: AppButtonKind.tonal,
               compact: true,
-              onPressed: () {
-                search.clear();
-                c.listState.resetFilters();
-              },
+              onPressed: clearFilters,
             ),
           ],
         ),
@@ -424,17 +487,19 @@ class _ServerListState extends State<ServerList> {
 }
 
 class _FilterResult {
-  const _FilterResult(this.group, this.due, this.sort);
+  const _FilterResult(this.group, this.due, this.sort, {this.pending = false});
   final String? group;
   final DueFilter due;
   final ServerSort sort;
+  final bool pending;
 }
 
 /// Group / due-status chips and sort rows. Nothing reaches the controller
 /// until "Show N" is pressed.
 class _FilterSheet extends StatefulWidget {
-  const _FilterSheet({required this.controller});
+  const _FilterSheet({required this.controller, required this.pendingCount});
   final LedgerController controller;
+  final int pendingCount;
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
 }
@@ -474,20 +539,38 @@ class _FilterSheetState extends State<_FilterSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        AppSection(
+          topSpacing: 4,
+          children: [
+            AppRow(
+              key: const ValueKey('server-pending-shortcut'),
+              title: l10n.serverExpiryNeedsCheck,
+              value: '${widget.pendingCount}',
+              chevron: true,
+              onTap: () => Navigator.pop(
+                context,
+                _FilterResult(group, due, sort, pending: true),
+              ),
+            ),
+          ],
+        ),
         _label(l10n.serverGroup),
         _chips([
           AppChip(
+            key: const ValueKey('server-filter-group-all'),
             label: l10n.serverAllGroups,
             selected: group == null,
             onTap: () => setState(() => group = null),
           ),
           for (final g in c.groups)
             AppChip(
+              key: ValueKey('server-filter-group:${g.id}'),
               label: g.name,
               selected: group == g.id,
               onTap: () => setState(() => group = g.id),
             ),
           AppChip(
+            key: const ValueKey('server-filter-group-ungrouped'),
             label: l10n.ungrouped,
             selected: group == '',
             onTap: () => setState(() => group = ''),
@@ -497,6 +580,7 @@ class _FilterSheetState extends State<_FilterSheet> {
         _chips([
           for (final (value, label) in dues)
             AppChip(
+              key: ValueKey('server-filter-due:${value.name}'),
               label: label,
               selected: due == value,
               onTap: () => setState(() => due = value),
@@ -507,6 +591,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           children: [
             for (final option in ServerSort.values)
               AppRow(
+                key: ValueKey('server-filter-sort:${option.name}'),
                 title: _sortLabel(l10n, option),
                 trailing: option == sort
                     ? Icon(Icons.check_rounded, size: 22, color: p.primary)
@@ -521,6 +606,7 @@ class _FilterSheetState extends State<_FilterSheet> {
             children: [
               Expanded(
                 child: AppButton(
+                  key: const ValueKey('server-filter-reset'),
                   label: l10n.uiServersReset,
                   kind: AppButtonKind.tonal,
                   expand: true,
@@ -535,6 +621,7 @@ class _FilterSheetState extends State<_FilterSheet> {
               Expanded(
                 flex: 2,
                 child: AppButton(
+                  key: const ValueKey('server-filter-apply'),
                   label: l10n.uiServersShowCount(count),
                   expand: true,
                   onPressed: () =>
@@ -549,12 +636,11 @@ class _FilterSheetState extends State<_FilterSheet> {
   }
 }
 
-/// Counts shared by the list chips and summary, once per records/date change.
+/// Counts shared by the category controls and summary, once per ledger/date.
 class _ServerSummary {
   _ServerSummary(this.records, this.today) {
     for (final server in records) {
       if (server.favorite) favorites++;
-      if (server.groupId != null) groupIds.add(server.groupId!);
       final due = server.billing == BillingKind.prepaid ? server.dueDate : null;
       if (due == null) continue;
       final days = today.daysUntil(due);
@@ -564,6 +650,5 @@ class _ServerSummary {
   }
   final List<ServerRecord> records;
   final LedgerDate today;
-  final groupIds = <String>{};
   int favorites = 0, pending = 0, overdue = 0;
 }

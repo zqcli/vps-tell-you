@@ -172,7 +172,22 @@ class _ServerRowState extends State<ServerRow> {
             ? l10n.serverDueToday
             : l10n.serverDueInDays(days),
     };
-    final pill = ExpiryPill(due, tone: expiryTone(days));
+    final dueColor = switch (expiryTone(days)) {
+      AppTone.red => p.red,
+      AppTone.amber => p.amber,
+      _ => p.text2,
+    };
+    final dueLabel = Text(
+      due,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.end,
+      style: TextStyle(
+        fontSize: 13,
+        color: dueColor,
+        fontFeatures: kTabularFigures,
+      ),
+    );
     final big = MediaQuery.textScalerOf(context).scale(14) > 20;
     final provider = c.providerFor(s);
     final titleLine = Text.rich(
@@ -242,7 +257,7 @@ class _ServerRowState extends State<ServerRow> {
             spacing: 10,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
-            children: [_price(context), pill],
+            children: [_price(context), dueLabel],
           ),
         ],
       ],
@@ -274,7 +289,7 @@ class _ServerRowState extends State<ServerRow> {
                           children: [
                             _price(context),
                             const SizedBox(height: 5),
-                            pill,
+                            dueLabel,
                           ],
                         ),
                       ),
