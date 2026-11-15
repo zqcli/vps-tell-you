@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -11,6 +12,7 @@ import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/security/security_controller.dart';
 import 'package:vps_tell_you/security/ssh_configuration_page.dart';
+import 'package:vps_tell_you/servers/hardware_information_card.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
 import 'package:vps_tell_you/servers/server_detail.dart';
 import 'package:vps_tell_you/servers/server_list.dart';
@@ -88,8 +90,13 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  Future<void> mount(WidgetTester tester, Widget home) async {
-    tester.view.physicalSize = const Size(390, 1400);
+  Future<void> mount(
+    WidgetTester tester,
+    Widget home, {
+    double width = 390,
+    double scale = 1,
+  }) async {
+    tester.view.physicalSize = Size(width, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -99,6 +106,11 @@ void main() {
         locale: const Locale('en'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
         home: home,
       ),
     );
@@ -134,15 +146,45 @@ void main() {
   });
 
   group('detail page', () {
-    testWidgets('no separate address row when the hardware tiles show it', (
-      tester,
-    ) async {
-      await mount(tester, ServerDetail(controller: ledger, id: 'a'));
-      expect(find.byKey(const ValueKey('server-saved-address')), findsNothing);
-      expect(find.byKey(const ValueKey('server-copy-host')), findsNothing);
-      expect(find.text('Host address'), findsNothing);
-      expect(find.text('192.0.2.10'), findsOneWidget, reason: 'IPv4 tile');
-    });
+    testWidgets(
+      'primary address is shown and copyable before connection actions',
+      (tester) async {
+        mockClipboard(tester);
+        await mount(tester, ServerDetail(controller: ledger, id: 'a'));
+        expect(
+          find.byKey(const ValueKey('server-saved-address')),
+          findsNothing,
+        );
+        final address = find.byKey(const ValueKey('server-primary-address'));
+        expect(
+          find.descendant(of: address, matching: find.text('192.0.2.10')),
+          findsOneWidget,
+        );
+        expect(
+          tester.getBottomLeft(address).dy,
+          lessThan(
+            tester
+                .getTopLeft(find.byKey(const ValueKey('server-quick-ssh')))
+                .dy,
+          ),
+        );
+        await tester.tap(find.byKey(const ValueKey('server-copy-host')));
+        await tester.pumpAndSettle();
+        expect(copied, '192.0.2.10');
+        await tester.tap(find.byKey(const ValueKey('server-hardware-expand')));
+        await tester.pumpAndSettle();
+        final hardware = find.byType(HardwareInformationCard);
+        await tester.scrollUntilVisible(
+          hardware,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(
+          find.descendant(of: hardware, matching: find.text('192.0.2.10')),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('an old host that fits no field is still shown, and copies', (
       tester,
@@ -164,15 +206,48 @@ void main() {
       expect(copied, 'legacy.example');
     });
 
+    testWidgets('long IPv6 wraps and copies at 320pt with large text', (
+      tester,
+    ) async {
+      const address = 'fedc:ba98:7654:3210:fedc:ba98:7654:3210';
+      await seed('long-v6', resources: ServerResources(ipv6: address));
+      await ledger.refresh();
+      mockClipboard(tester);
+      await mount(
+        tester,
+        ServerDetail(controller: ledger, id: 'long-v6'),
+        width: 320,
+        scale: 2,
+      );
+      final text = find.descendant(
+        of: find.byKey(const ValueKey('server-primary-address')),
+        matching: find.text(address),
+      );
+      expect(text, findsOneWidget);
+      final paragraph = tester.renderObject<RenderParagraph>(text);
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(paragraph.size.height, greaterThan(40));
+      await tester.tap(find.byKey(const ValueKey('server-copy-host')));
+      await tester.pumpAndSettle();
+      expect(copied, address);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a differing old host is shown next to the hardware IPv4', (
       tester,
     ) async {
       await mount(tester, ServerDetail(controller: ledger, id: 'd'));
+      expect(find.text('198.51.100.7'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('server-saved-address')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         find.byKey(const ValueKey('server-saved-address')),
         findsOneWidget,
       );
-      expect(find.text('198.51.100.7'), findsOneWidget);
+      expect(find.text('old.example'), findsOneWidget);
     });
 
     for (final (id, expected) in [

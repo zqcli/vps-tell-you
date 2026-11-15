@@ -115,6 +115,11 @@ void main() {
       expect(find.text('Adapter VPS'), findsWidgets);
       expect(find.text('192.0.2.99'), findsWidgets);
       expect(find.text('192.0.2.40'), findsNothing);
+      final expand = find.byKey(const ValueKey('server-hardware-expand'));
+      await tester.ensureVisible(expand);
+      await tester.tap(expand);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('hardware-ipv6')));
       expect(find.text('manual-host.example'), findsWidgets);
       expect(find.text('4 GiB'), findsWidgets);
       expect(find.text('80 GiB'), findsWidgets);

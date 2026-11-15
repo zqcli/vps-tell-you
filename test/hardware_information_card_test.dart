@@ -72,7 +72,7 @@ void main() {
   });
 
   testWidgets(
-    'legacy detail exposes hardware editing directly at the correct section',
+    'detail expands complete hardware and edits the correct section',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -84,6 +84,14 @@ void main() {
           home: ServerDetail(controller: ledger, id: 'hardware-detail'),
         ),
       );
+      await tester.pumpAndSettle();
+      final expand = find.byKey(const ValueKey('server-hardware-expand'));
+      await tester.scrollUntilVisible(
+        expand,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(expand);
       await tester.pumpAndSettle();
       final edit = find.text('编辑硬件');
       await tester.scrollUntilVisible(

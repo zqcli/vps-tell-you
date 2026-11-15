@@ -277,21 +277,17 @@ void main() {
   }
 
   group('server detail entry', () {
-    testWidgets('row sits right after SSH with the same availability', (
+    testWidgets('SFTP sits beside SSH with the same availability', (
       tester,
     ) async {
       await mountDetail(tester, 'ready');
       final ssh = find.byKey(const ValueKey('server-quick-ssh'));
       final sftp = find.byKey(const ValueKey('server-sftp'));
-      final tcp = find.byKey(const ValueKey('server-quick-tcp'));
       expect(sftp, findsOneWidget);
       await reveal(tester);
       expect(find.text('SFTP 文件'), findsOneWidget);
-      final sshY = tester.getTopLeft(ssh).dy;
-      final sftpY = tester.getTopLeft(sftp).dy;
-      final tcpY = tester.getTopLeft(tcp).dy;
-      expect(sshY, lessThan(sftpY));
-      expect(sftpY, lessThan(tcpY));
+      expect(tester.getTopLeft(ssh).dy, tester.getTopLeft(sftp).dy);
+      expect(tester.getTopRight(ssh).dx, lessThan(tester.getTopLeft(sftp).dx));
       double opacity(Finder f) => tester
           .widget<Opacity>(
             find.ancestor(of: f, matching: find.byType(Opacity)).first,

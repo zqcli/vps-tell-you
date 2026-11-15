@@ -6,12 +6,15 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
 import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
+import 'package:vps_tell_you/finance/payment_pages.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations_en.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations_zh.dart';
 import 'package:vps_tell_you/security/security_models.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
+import 'package:vps_tell_you/servers/server_detail.dart';
 import 'package:vps_tell_you/servers/server_duplicate.dart';
+import 'package:vps_tell_you/servers/server_form.dart';
 import 'package:vps_tell_you/servers/server_list.dart';
 import 'package:vps_tell_you/servers/server_record.dart';
 import 'package:vps_tell_you/servers/server_resources.dart';
@@ -248,6 +251,109 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('复制'), findsOneWidget);
     expect(find.text('归档'), findsOneWidget);
+  });
+
+  testWidgets('detail menu provides a real duplicate path without saving', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.tap(row());
+    await tester.pumpAndSettle();
+    expect(find.byType(ServerDetail), findsOneWidget);
+    await tester.tap(find.byTooltip('更多操作'));
+    await tester.pumpAndSettle();
+    expect(find.text('连接 SSH'), findsOneWidget);
+    expect(find.text('记录已付款'), findsOneWidget);
+    expect(find.text('取消常用'), findsOneWidget);
+    expect(find.text('复制'), findsOneWidget);
+    expect(find.text('归档本地记录'), findsOneWidget);
+    await tester.tap(find.text('复制'));
+    await tester.pumpAndSettle();
+    expect(fieldText(tester, 'field-name'), 'Tokyo-1 副本');
+    expect(fieldText(tester, 'field-notes'), isEmpty);
+    expect(fieldText(tester, 'resource-ip'), isEmpty);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(await store.servers(), hasLength(1));
+    expect(await store.payments(), hasLength(1));
+  });
+
+  testWidgets('detail payment plus still opens the real payment form', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.tap(row());
+    await tester.pumpAndSettle();
+    final add = find.byKey(const ValueKey('server-quick-payment'));
+    await tester.scrollUntilVisible(
+      add,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.byType(PaymentForm), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(await store.payments(), hasLength(1));
+  });
+
+  testWidgets(
+    'unknown billing offers a real edit without treating it as zero',
+    (tester) async {
+      await store.saveServer(
+        ServerRecord(
+          id: 'missing',
+          name: 'Missing cost',
+          vendor: '',
+          createdAt: clock(),
+          updatedAt: clock(),
+        ),
+        isNew: true,
+      );
+      await ledger.refresh();
+      await mount(tester);
+      await tester.tap(find.byKey(const ValueKey('server-missing')));
+      await tester.pumpAndSettle();
+      expect(find.text('费用待补充'), findsOneWidget);
+      expect(find.text('未填写的金额不会按 0 计算。'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('server-fill-costs')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServerForm), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      final record = (await store.servers()).firstWhere(
+        (s) => s.id == 'missing',
+      );
+      expect(record.billing, BillingKind.unknown);
+      expect(record.amountMinor, isNull);
+    },
+  );
+
+  testWidgets('metered billing shows the stored monthly estimate', (
+    tester,
+  ) async {
+    await store.saveServer(
+      ServerRecord(
+        id: 'metered',
+        name: 'Metered cost',
+        vendor: '',
+        billing: BillingKind.metered,
+        currency: 'USD',
+        amountMinor: 1234,
+        createdAt: clock(),
+        updatedAt: clock(),
+      ),
+      isNew: true,
+    );
+    await ledger.refresh();
+    await mount(tester);
+    await tester.tap(find.byKey(const ValueKey('server-metered')));
+    await tester.pumpAndSettle();
+    expect(find.text('月费用估算'), findsOneWidget);
+    expect(find.text('按量计费'), findsOneWidget);
+    expect(find.text(r'$12.34'), findsOneWidget);
+    expect(find.byKey(const ValueKey('server-quick-payment')), findsNothing);
   });
 
   testWidgets('duplicate opens a prefilled form; save creates a clean copy', (

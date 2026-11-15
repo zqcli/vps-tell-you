@@ -28,10 +28,13 @@ import '../settings/reminder_page.dart';
 import 'hardware_information_card.dart';
 import 'ledger_controller.dart';
 import 'refresh_failure_notice.dart';
+import 'server_add.dart';
 import 'server_archive.dart';
 import 'server_detail_widgets.dart';
+import 'server_duplicate.dart';
 import 'server_form.dart';
 import 'server_record.dart';
+import 'server_resources.dart';
 
 class ServerDetail extends StatelessWidget {
   const ServerDetail({
@@ -115,30 +118,59 @@ class ServerDetail extends StatelessWidget {
   }
 
   void _showMoreMenu(BuildContext context, ServerRecord s) {
+    final l10n = context.l10n;
+    final editable = controller.canMutate && !s.archived;
     showAppActionMenu<void>(
       context,
       title: s.name,
       actions: [
         if (s.primaryAddress.isNotEmpty)
           AppMenuAction(
-            label: context.l10n.serverCopyHost,
+            label: l10n.serverCopyHost,
             onPressed: () => _copyHost(context, s.primaryAddress),
+          ),
+        if (!s.archived && !s.isDemo)
+          AppMenuAction(
+            label: l10n.serverConnectSsh,
+            onPressed: () => _openSsh(context, s),
           ),
         if (s.billing == BillingKind.prepaid)
           AppMenuAction(
-            label: context.l10n.uiDetailMenuValuation,
+            label: l10n.serverRecordPayment,
+            onPressed: () => _recordPayment(context, s),
+          ),
+        if (editable)
+          AppMenuAction(
+            label: s.favorite
+                ? l10n.serverRemoveFavorite
+                : l10n.serverSetFavorite,
+            onPressed: () => _toggleFavorite(context, s),
+          ),
+        if (editable && !s.isDemo)
+          AppMenuAction(
+            label: l10n.r14ServerDuplicate,
+            onPressed: () => addServer(
+              context,
+              controller,
+              template: duplicateServerTemplate(s, l10n),
+            ),
+          ),
+        if (s.billing == BillingKind.prepaid)
+          AppMenuAction(
+            label: l10n.uiDetailMenuValuation,
             onPressed: () => _openCalculator(context, s),
           ),
-        AppMenuAction(
-          label: context.l10n.serverArchiveLocal,
-          destructive: true,
-          onPressed: () => confirmAndArchiveServer(
-            context,
-            controller,
-            s,
-            popOnSuccess: true,
+        if (editable)
+          AppMenuAction(
+            label: l10n.serverArchiveLocal,
+            destructive: true,
+            onPressed: () => confirmAndArchiveServer(
+              context,
+              controller,
+              s,
+              popOnSuccess: true,
+            ),
           ),
-        ),
       ],
     );
   }
@@ -180,8 +212,20 @@ class ServerDetail extends StatelessWidget {
     return null;
   }
 
-  /// Payment records, remaining-value estimate and reminder rows that sit
-  /// directly under the cost card. Recording a payment is the "+" on the
+  void _recordPayment(BuildContext context, ServerRecord s) {
+    final block = _paymentBlock(context, s);
+    if (block != null) {
+      showAppToast(context, block);
+      return;
+    }
+    showAppModal<bool>(
+      context,
+      builder: (_) => PaymentForm(controller: controller, server: s),
+    );
+  }
+
+  /// Payment records, remaining-value estimate and reminder rows. Recording
+  /// a payment is the "+" on the
   /// payment-records row; when it is unavailable it looks dimmed and a tap
   /// explains why.
   Widget? _costRows(BuildContext context, ServerRecord s) {
@@ -201,16 +245,7 @@ class ServerDetail extends StatelessWidget {
             bare: true,
             tooltip: l10n.uiDetailQuickPayment,
             color: block == null ? null : p.text3,
-            onPressed: () {
-              if (block != null) {
-                showAppToast(context, block);
-                return;
-              }
-              showAppModal<bool>(
-                context,
-                builder: (_) => PaymentForm(controller: controller, server: s),
-              );
-            },
+            onPressed: () => _recordPayment(context, s),
           ),
           chevron: true,
           onTap: () => _push(
@@ -244,70 +279,99 @@ class ServerDetail extends StatelessWidget {
     return rows.isEmpty ? null : AppSection(topSpacing: 12, children: rows);
   }
 
-  /// SSH / TCP / power rows at the end of the connection section. Unavailable
-  /// rows look dimmed but still react, to explain why (or to offer SSH setup).
+  bool _connectionDimmed(ServerRecord s) =>
+      s.archived ||
+      s.isDemo ||
+      (controller.security.configFor(s.id) == null &&
+          !controller.security.needsReload);
+
+  bool _readyToConnect(BuildContext context, ServerRecord s) {
+    final l10n = context.l10n;
+    if (s.archived || s.isDemo) {
+      showAppToast(
+        context,
+        s.archived ? l10n.uiDetailArchivedUnavailable : l10n.serverDemoWarning,
+      );
+      return false;
+    }
+    // While the security store is reloading, let the target page decide.
+    if (controller.security.configFor(s.id) == null &&
+        !controller.security.needsReload) {
+      _offerSshSetup(context, s);
+      return false;
+    }
+    return true;
+  }
+
+  void _openSsh(BuildContext context, ServerRecord s, {bool power = false}) {
+    if (!_readyToConnect(context, s)) return;
+    _push(
+      context,
+      SshConnectPage(
+        ledger: controller,
+        initialServerId: s.id,
+        powerMode: power,
+      ),
+    );
+  }
+
+  void _openSftp(BuildContext context, ServerRecord s) {
+    if (!_readyToConnect(context, s)) return;
+    unawaited(
+      openSftpForServer(
+        context,
+        ledger: controller,
+        serverId: s.id,
+        serviceFactory: sshServiceFactory,
+      ),
+    );
+  }
+
+  Widget _primaryConnections(BuildContext context, ServerRecord s) {
+    final l10n = context.l10n;
+    final opacity = _connectionDimmed(s) ? .45 : 1.0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Opacity(
+              opacity: opacity,
+              child: AppButton(
+                key: const ValueKey('server-quick-ssh'),
+                label: l10n.uiDetailQuickSsh,
+                icon: Icons.terminal_rounded,
+                expand: true,
+                onPressed: () => _openSsh(context, s),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Opacity(
+              opacity: opacity,
+              child: AppButton(
+                key: const ValueKey('server-sftp'),
+                label: l10n.r3SftpTitle,
+                icon: Icons.folder_open_rounded,
+                kind: AppButtonKind.tonal,
+                expand: true,
+                onPressed: () => _openSftp(context, s),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// TCP and power remain available alongside the connection settings.
   List<Widget> _controlRows(BuildContext context, ServerRecord s) {
     final l10n = context.l10n;
     final blocked = s.archived || s.isDemo;
-    final security = controller.security;
-    final config = security.configFor(s.id);
-    // While the security store is reloading, let the target page decide.
-    final noSsh = config == null && !security.needsReload;
-    void blockedNotice() => showAppToast(
-      context,
-      s.archived ? l10n.uiDetailArchivedUnavailable : l10n.serverDemoWarning,
-    );
-    void connect({required bool power}) {
-      if (blocked) return blockedNotice();
-      if (noSsh) {
-        _offerSshSetup(context, s);
-        return;
-      }
-      _push(
-        context,
-        SshConnectPage(
-          ledger: controller,
-          initialServerId: s.id,
-          powerMode: power,
-        ),
-      );
-    }
-
+    final config = controller.security.configFor(s.id);
     return [
-      DetailRowFrame(
-        dimmed: blocked || noSsh,
-        child: AppRow(
-          key: const ValueKey('server-quick-ssh'),
-          icon: Icons.terminal_rounded,
-          title: l10n.uiDetailQuickSsh,
-          chevron: true,
-          onTap: () => connect(power: false),
-        ),
-      ),
-      DetailRowFrame(
-        dimmed: blocked || noSsh,
-        child: AppRow(
-          key: const ValueKey('server-sftp'),
-          icon: Icons.folder_open_rounded,
-          title: l10n.r3SftpTitle,
-          chevron: true,
-          onTap: () {
-            if (blocked) return blockedNotice();
-            if (noSsh) {
-              _offerSshSetup(context, s);
-              return;
-            }
-            unawaited(
-              openSftpForServer(
-                context,
-                ledger: controller,
-                serverId: s.id,
-                serviceFactory: sshServiceFactory,
-              ),
-            );
-          },
-        ),
-      ),
       DetailRowFrame(
         dimmed: blocked,
         child: AppRow(
@@ -316,7 +380,15 @@ class ServerDetail extends StatelessWidget {
           title: l10n.serverTcpTest,
           chevron: true,
           onTap: () {
-            if (blocked) return blockedNotice();
+            if (blocked) {
+              showAppToast(
+                context,
+                s.archived
+                    ? l10n.uiDetailArchivedUnavailable
+                    : l10n.serverDemoWarning,
+              );
+              return;
+            }
             _push(
               context,
               TcpTestPage(
@@ -329,7 +401,7 @@ class ServerDetail extends StatelessWidget {
         ),
       ),
       DetailRowFrame(
-        dimmed: blocked || noSsh,
+        dimmed: _connectionDimmed(s),
         child: AppRow(
           key: const ValueKey('server-quick-power'),
           icon: Icons.power_settings_new_rounded,
@@ -337,7 +409,7 @@ class ServerDetail extends StatelessWidget {
           title: l10n.uiDetailQuickPower,
           destructive: true,
           chevron: true,
-          onTap: () => connect(power: true),
+          onTap: () => _openSsh(context, s, power: true),
         ),
       ),
     ];
@@ -585,7 +657,6 @@ class ServerDetail extends StatelessWidget {
         );
     }
 
-    final rows = _costRows(context, s);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -594,7 +665,6 @@ class ServerDetail extends StatelessWidget {
         if (footnotes.isNotEmpty)
           DetailFootnote(footnotes.join('\n'), top: 7, padding: 32),
         OrphanTermBanner(controller: controller, server: s),
-        ?rows,
       ],
     );
   }
@@ -764,11 +834,70 @@ class ServerDetail extends StatelessWidget {
               text: l10n.serverDemoWarning,
               margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             ),
-          // The address lives in the hardware tiles below. Only an older
-          // record whose `host` could not move into one of them still shows it.
-          if (s.host.isNotEmpty && !_hostShownInHardware(s))
+          Padding(
+            key:
+                s.host.isNotEmpty &&
+                    s.host == s.primaryAddress &&
+                    !_hostShownInHardware(s)
+                ? const ValueKey('server-saved-address')
+                : const ValueKey('server-primary-address'),
+            padding: const EdgeInsets.fromLTRB(20, 0, 12, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (s.host.isNotEmpty &&
+                          s.host == s.primaryAddress &&
+                          !_hostShownInHardware(s))
+                        Text(
+                          l10n.r7DetailSavedAddress,
+                          style: TextStyle(fontSize: 13, color: p.text2),
+                        ),
+                      Text(
+                        s.primaryAddress.isEmpty
+                            ? l10n.serverNotEntered
+                            : s.primaryAddress,
+                        style: kMonoTextStyle.copyWith(
+                          fontSize: 15,
+                          color: s.primaryAddress.isEmpty ? p.text3 : p.text,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (s.primaryAddress.isNotEmpty)
+                  IconButton(
+                    key: s.host == s.primaryAddress && !_hostShownInHardware(s)
+                        ? const ValueKey('server-saved-address-copy')
+                        : const ValueKey('server-copy-host'),
+                    tooltip: l10n.serverCopyHost,
+                    icon: const Icon(Icons.copy_outlined),
+                    color: p.primary,
+                    onPressed: () => _copyHost(context, s.primaryAddress),
+                  ),
+              ],
+            ),
+          ),
+          _primaryConnections(context, s),
+          _costSection(context, s),
+          _HardwareSection(
+            resources: s.resources,
+            onEdit: editable
+                ? () => _openForm(context, s, focusHardware: true)
+                : null,
+          ),
+          ?_costRows(context, s),
+          _connectionSection(context, s),
+          // A different legacy host is still accessible alongside the primary
+          // address and the complete hardware fields.
+          if (s.host.isNotEmpty &&
+              s.host != s.primaryAddress &&
+              !_hostShownInHardware(s))
             AppCard(
               key: const ValueKey('server-saved-address'),
+              margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
               child: LayoutBuilder(
                 builder: (context, box) {
@@ -823,17 +952,6 @@ class ServerDetail extends StatelessWidget {
                 },
               ),
             ),
-          DetailSectionHeader(
-            l10n.resourceHardware,
-            action: AppLinkButton(
-              label: l10n.serverEditHardware,
-              onPressed: editable
-                  ? () => _openForm(context, s, focusHardware: true)
-                  : null,
-            ),
-          ),
-          HardwareInformationCard(s.resources),
-          _costSection(context, s),
           AppSection(
             header: l10n.serverBasicInfo,
             children: [
@@ -856,7 +974,6 @@ class ServerDetail extends StatelessWidget {
             ],
           ),
           ServerProviderCard(controller: controller, server: s),
-          _connectionSection(context, s),
           if (s.notes.isNotEmpty) ...[
             DetailSectionHeader(l10n.serverNotes),
             AppCard(
@@ -881,4 +998,91 @@ class ServerDetail extends StatelessWidget {
       );
     },
   );
+}
+
+/// The compact summary is always visible; the complete optional hardware and
+/// address fields remain available in place without opening another route.
+class _HardwareSection extends StatefulWidget {
+  const _HardwareSection({required this.resources, required this.onEdit});
+  final ServerResources? resources;
+  final VoidCallback? onEdit;
+
+  @override
+  State<_HardwareSection> createState() => _HardwareSectionState();
+}
+
+class _HardwareSectionState extends State<_HardwareSection> {
+  bool expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final p = context.palette;
+    final data = widget.resources;
+    String bytes(int? value) => value == null
+        ? l10n.serverNotEntered
+        : ServerResources.formatBytes(value);
+    final parts = [
+      data?.vcpu == null ? 'vCPU —' : '${data!.vcpu} vCPU',
+      '${l10n.resourceMemoryCapacity} ${bytes(data?.ramBytes)}',
+      '${l10n.resourceDiskCapacity} ${bytes(data?.diskBytes)}',
+    ];
+    final period = ServerResources.trafficPeriodsFor(
+      l10n,
+    )[data?.trafficPeriodMonths];
+    final traffic = data?.trafficUnlimited == true
+        ? l10n.resourceUnlimitedTraffic
+        : data?.trafficBytes == null
+        ? '${l10n.resourceTrafficQuotaLabel} ${l10n.serverNotEntered}'
+        : '${l10n.resourceTrafficQuota(bytes(data?.trafficBytes))} / '
+              '${period ?? l10n.resourcePeriodNotSet}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DetailSectionHeader(
+          l10n.resourceHardware,
+          action: TextButton(
+            key: const ValueKey('server-hardware-expand'),
+            onPressed: () => setState(() => expanded = !expanded),
+            child: Text(expanded ? l10n.uiFormCollapse : l10n.uiFormExpand),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: LayoutBuilder(
+            builder: (context, box) => Wrap(
+              spacing: 18,
+              runSpacing: 6,
+              children: [
+                for (final part in parts)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth),
+                    child: Text(
+                      part,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14, color: p.text),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Text(traffic, style: context.footnoteStyle),
+        ),
+        if (expanded) ...[
+          DetailSectionHeader(
+            l10n.resourceHardware,
+            action: AppLinkButton(
+              label: l10n.serverEditHardware,
+              onPressed: widget.onEdit,
+            ),
+          ),
+          HardwareInformationCard(data),
+        ],
+      ],
+    );
+  }
 }
