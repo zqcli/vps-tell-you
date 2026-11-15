@@ -3990,6 +3990,18 @@ abstract class AppLocalizations {
   /// **'30 天内到期'**
   String get uiServersDueSoon;
 
+  /// No description provided for @r21ServersOverdueShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'已过期'**
+  String get r21ServersOverdueShort;
+
+  /// Spoken count for overdue servers, excluding those due today.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 台服务器已过期，不包括今天到期。'**
+  String r21ServersOverdueSemantics(int count);
+
   /// Spoken count for servers due today through day 29, excluding overdue and day 30.
   ///
   /// In zh, this message translates to:

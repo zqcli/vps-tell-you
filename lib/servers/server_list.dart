@@ -367,8 +367,11 @@ class _ServerListState extends State<ServerList> {
                 keepRow: true,
                 metrics: [
                   AppMetric(
-                    label: l10n.serverExpired,
+                    label: l10n.r21ServersOverdueShort,
                     value: '${summary.overdue}',
+                    semanticLabel: l10n.r21ServersOverdueSemantics(
+                      summary.overdue,
+                    ),
                     valueColor: summary.overdue > 0 ? p.red : null,
                     onTap: () => selectDue(DueFilter.overdue),
                   ),
