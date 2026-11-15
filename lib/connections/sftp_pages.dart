@@ -671,12 +671,10 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
   // --------------------------------------------------------------- build
 
   IconData _icon(SftpEntry e) => e.isDir
-      ? (e.isLink ? Icons.folder_shared_outlined : Icons.folder_rounded)
+      ? (e.isLink ? Icons.folder_shared_outlined : Icons.folder_outlined)
       : e.isLink
       ? Icons.link_rounded
       : Icons.insert_drive_file_outlined;
-
-  Color _tint(SftpEntry e) => e.isDir ? AppTints.accent : AppTints.neutral;
 
   Widget _row(SftpEntry e) {
     final l10n = context.l10n;
@@ -692,7 +690,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
     ].join('\n');
     return AppSwipeRow(
       key: ValueKey('sftp-entry-${e.name}'),
-      separatorInset: 58,
+      separatorInset: 52,
       trailing: [
         AppSwipeAction(
           key: ValueKey('sftp-swipe-rename-${e.name}'),
@@ -711,7 +709,14 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
       ],
       // Long names stop at three lines; the action sheet shows the full one.
       child: AppRow.custom(
-        leading: AppIconSquare(icon: _icon(e), color: _tint(e)),
+        leading: SizedBox(
+          width: 24,
+          child: Icon(
+            _icon(e),
+            size: 21,
+            color: e.isDir ? context.palette.primary : context.palette.text2,
+          ),
+        ),
         chevron: e.isDir,
         onTap: () => _tap(e),
         onLongPress: () => _showActions(e),

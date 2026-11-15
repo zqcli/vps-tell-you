@@ -10,6 +10,7 @@ import 'package:vps_tell_you/connections/sftp_pages.dart';
 import 'package:vps_tell_you/connections/sftp_session.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
 import 'package:vps_tell_you/core/background_grace.dart';
+import 'package:vps_tell_you/core/ui/ui.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 
 import 'support/fake_sftp_session.dart';
@@ -218,6 +219,63 @@ void main() {
       expect(find.byKey(const ValueKey('sftp-crumb-0')), findsOneWidget);
       expect(find.byKey(const ValueKey('sftp-crumb-2')), findsOneWidget);
       expect(find.byKey(const ValueKey('sftp-up')), findsOneWidget);
+    });
+
+    testWidgets('unboxed file rows keep folder navigation and file actions', (
+      tester,
+    ) async {
+      fake.dir('/home/user/projects');
+      await open(tester);
+      final folder = entry('projects');
+      final file = entry('notes.txt');
+      final link = entry('shortcut');
+      expect(
+        find.descendant(
+          of: folder,
+          matching: find.byIcon(Icons.folder_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: file,
+          matching: find.byIcon(Icons.insert_drive_file_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: link, matching: find.byIcon(Icons.link_rounded)),
+        findsOneWidget,
+      );
+      for (final row in [folder, file, link]) {
+        expect(
+          find.descendant(of: row, matching: find.byType(AppIconSquare)),
+          findsNothing,
+        );
+      }
+      final upRow = tester.widget<AppRow>(
+        find.byKey(const ValueKey('sftp-up')),
+      );
+      expect(
+        tester.widget<AppSwipeRow>(folder).separatorInset,
+        upRow.separatorInset,
+      );
+      expect(
+        tester.getTopLeft(find.text('projects')).dx,
+        tester.getTopLeft(find.text('上级目录')).dx,
+      );
+      await tester.ensureVisible(file);
+      await tester.tap(file);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sftp-action-edit')), findsOneWidget);
+      expect(find.byKey(const ValueKey('sftp-action-delete')), findsOneWidget);
+      await tapText(tester, '取消');
+      await tester.ensureVisible(folder);
+      await tester.tap(folder);
+      await tester.pumpAndSettle();
+      expect(fake.calls, contains('list:/home/user/projects'));
+      expect(find.byKey(const ValueKey('sftp-up')), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('folders open, up row and breadcrumb navigate', (tester) async {
