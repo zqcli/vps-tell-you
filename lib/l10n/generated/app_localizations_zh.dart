@@ -2187,6 +2187,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get uiServersDueSoon => '30 天内到期';
 
   @override
+  String r21ServersDueSoonSemantics(int count) {
+    return '$count 台服务器在今天至 29 天后到期，不包括已过期及 30 天后到期的服务器。';
+  }
+
+  @override
   String get uiServersArchive => '归档';
 
   @override

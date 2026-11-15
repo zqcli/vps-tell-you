@@ -366,6 +366,9 @@ class _ServerListState extends State<ServerList> {
               AppMetric(
                 label: l10n.uiServersDueSoon,
                 value: '${summary.pending - summary.overdue}',
+                semanticLabel: l10n.r21ServersDueSoonSemantics(
+                  summary.pending - summary.overdue,
+                ),
                 valueColor: summary.pending - summary.overdue > 0
                     ? p.amber
                     : null,

@@ -1248,6 +1248,15 @@
   "serverNoMatches": "No matching records",
   "serverNoMatchesHelp": "Try changing the filters. You can restore archived records in Settings.",
   "uiServersDueSoon": "Due <30d",
+  "r21ServersDueSoonSemantics": "{count, plural, =0{No servers} one{1 server} other{{count} servers}} due today through 29 days from today, excluding overdue and day 30.",
+  "@r21ServersDueSoonSemantics": {
+    "description": "Spoken count for servers due today through day 29, excluding overdue and day 30.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "uiServersArchive": "Archive",
   "uiServersReset": "Reset",
   "uiServersShowCount": "{count, plural, one{Show 1 Server} other{Show {count} Servers}}",

@@ -172,68 +172,104 @@ void main() {
     );
   });
 
-  testWidgets('English due metric is exclusive, accessible and readable', (
-    tester,
-  ) async {
-    const today = LedgerDate(2026, 10, 6);
-    final now = DateTime(2026, 10, 6, 8);
-    for (final days in [29, 30]) {
-      await store.saveServer(
-        ServerRecord(
-          id: 'english-$days',
-          name: 'English $days',
-          vendor: '',
-          createdAt: now,
-          updatedAt: now,
-          billing: BillingKind.prepaid,
-          amountMinor: 1200,
-          dueDate: today.addDays(days),
-        ),
-        isNew: true,
-      );
-    }
-    await ledger.refresh();
-    final fontPath =
-        Platform.environment['VPS_I18N_FONT'] ??
-        (File('/Library/Fonts/Arial Unicode.ttf').existsSync()
-            ? '/Library/Fonts/Arial Unicode.ttf'
-            : 'assets/fonts/DejaVuSansMono.ttf');
-    await tester.runAsync(() async {
-      final loader = FontLoader('Server metric font')
-        ..addFont(File(fontPath).readAsBytes().then(ByteData.sublistView));
-      await loader.load();
+  for (final (locale, caption, spoken) in [
+    (
+      'en',
+      'Due <30d',
+      '3 servers due today through 29 days from today, excluding overdue and day 30.',
+    ),
+    ('zh', '30 天内到期', '3 台服务器在今天至 29 天后到期，不包括已过期及 30 天后到期的服务器。'),
+  ]) {
+    testWidgets('$locale due metric speaks its exact range and count', (
+      tester,
+    ) async {
+      const today = LedgerDate(2026, 10, 6);
+      final now = DateTime(2026, 10, 6, 8);
+      for (final days in [-1, 0, 29, 30]) {
+        await store.saveServer(
+          ServerRecord(
+            id: 'spoken-$days',
+            name: 'Spoken $days',
+            vendor: '',
+            createdAt: now,
+            updatedAt: now,
+            billing: BillingKind.prepaid,
+            amountMinor: 1200,
+            dueDate: today.addDays(days),
+          ),
+          isNew: true,
+        );
+      }
+      await ledger.refresh();
+      final fontPath =
+          Platform.environment['VPS_I18N_FONT'] ??
+          (File('/Library/Fonts/Arial Unicode.ttf').existsSync()
+              ? '/Library/Fonts/Arial Unicode.ttf'
+              : 'assets/fonts/DejaVuSansMono.ttf');
+      await tester.runAsync(() async {
+        final loader = FontLoader('Server metric font')
+          ..addFont(File(fontPath).readAsBytes().then(ByteData.sublistView));
+        await loader.load();
+      });
+      final semantics = tester.ensureSemantics();
+      try {
+        await mount(
+          tester,
+          locale: locale,
+          width: 320,
+          scale: 2,
+          font: 'Server metric font',
+        );
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(ServerList)),
+        );
+        if (locale == 'en') {
+          expect(
+            l10n.r21ServersDueSoonSemantics(0),
+            startsWith('No servers due'),
+          );
+          expect(
+            l10n.r21ServersDueSoonSemantics(1),
+            startsWith('1 server due'),
+          );
+          expect(
+            l10n.r21ServersDueSoonSemantics(2),
+            startsWith('2 servers due'),
+          );
+        } else {
+          expect(l10n.r21ServersDueSoonSemantics(0), startsWith('0 台服务器'));
+          expect(l10n.r21ServersDueSoonSemantics(1), startsWith('1 台服务器'));
+          expect(l10n.r21ServersDueSoonSemantics(2), startsWith('2 台服务器'));
+        }
+        final label = find.text(caption);
+        expect(label, findsOneWidget);
+        if (locale == 'en') {
+          expect(
+            tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+            isFalse,
+          );
+        }
+        final accessible = find.bySemanticsLabel(spoken);
+        expect(accessible, findsOneWidget);
+        final node = tester.getSemantics(accessible);
+        expect(node.getSemanticsData().flagsCollection.isButton, isTrue);
+        expect(
+          node.getSemanticsData().hasAction(ui.SemanticsAction.tap),
+          isTrue,
+        );
+        node.owner!.performAction(node.id, ui.SemanticsAction.tap);
+        await tester.pumpAndSettle();
+        expect(ledger.listState.dueFilter, DueFilter.next30);
+        final ids = ledger.visible.map((s) => s.id).toSet();
+        expect(ids, containsAll(['spoken-0', 'spoken-29']));
+        expect(ids, isNot(contains('spoken--1')));
+        expect(ids, isNot(contains('spoken-30')));
+        expect(tester.takeException(), isNull);
+      } finally {
+        semantics.dispose();
+      }
     });
-    final semantics = tester.ensureSemantics();
-    try {
-      await mount(
-        tester,
-        locale: 'en',
-        width: 320,
-        scale: 2,
-        font: 'Server metric font',
-      );
-      final label = find.text('Due <30d');
-      expect(label, findsOneWidget);
-      expect(
-        tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
-        isFalse,
-      );
-      final accessible = find.bySemanticsLabel('Due <30d 2');
-      expect(accessible, findsOneWidget);
-      final node = tester.getSemantics(accessible).getSemanticsData();
-      expect(node.flagsCollection.isButton, isTrue);
-      expect(node.hasAction(ui.SemanticsAction.tap), isTrue);
-      await tester.tap(label);
-      await tester.pumpAndSettle();
-      expect(ledger.listState.dueFilter, DueFilter.next30);
-      final ids = ledger.visible.map((s) => s.id);
-      expect(ids, contains('english-29'));
-      expect(ids, isNot(contains('english-30')));
-      expect(tester.takeException(), isNull);
-    } finally {
-      semantics.dispose();
-    }
-  });
+  }
 
   testWidgets(
     'monthly metric switches the real Costs tab and keeps its state',

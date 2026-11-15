@@ -2512,6 +2512,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get uiServersDueSoon => 'Due <30d';
 
   @override
+  String r21ServersDueSoonSemantics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count servers',
+      one: '1 server',
+      zero: 'No servers',
+    );
+    return '$_temp0 due today through 29 days from today, excluding overdue and day 30.';
+  }
+
+  @override
   String get uiServersArchive => 'Archive';
 
   @override

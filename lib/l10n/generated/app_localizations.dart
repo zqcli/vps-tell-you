@@ -3990,6 +3990,12 @@ abstract class AppLocalizations {
   /// **'30 天内到期'**
   String get uiServersDueSoon;
 
+  /// Spoken count for servers due today through day 29, excluding overdue and day 30.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 台服务器在今天至 29 天后到期，不包括已过期及 30 天后到期的服务器。'**
+  String r21ServersDueSoonSemantics(int count);
+
   /// No description provided for @uiServersArchive.
   ///
   /// In zh, this message translates to:

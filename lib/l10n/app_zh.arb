@@ -1459,6 +1459,15 @@
   "serverNoMatches": "没有符合条件的记录",
   "serverNoMatchesHelp": "试试调整筛选；已归档记录可在设置中恢复。",
   "uiServersDueSoon": "30 天内到期",
+  "r21ServersDueSoonSemantics": "{count} 台服务器在今天至 29 天后到期，不包括已过期及 30 天后到期的服务器。",
+  "@r21ServersDueSoonSemantics": {
+    "description": "Spoken count for servers due today through day 29, excluding overdue and day 30.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "uiServersArchive": "归档",
   "uiServersReset": "重置",
   "uiServersShowCount": "显示 {count} 台",
