@@ -21,6 +21,11 @@ This comment is not shown.
 - Costs emphasizes the monthly reference and coverage, with direct access to incomplete-data and missing-rate details
 - Group the tools into a list and remove the duplicate introduction from Settings while retaining the existing tools, preferences and security entries
 
+### Fixed
+
+- Label a displayed incomplete home monthly subtotal as the known portion; show — when a required exchange rate is missing
+- Improve large-text display of home categories, IPv6 and connection details, and complete accessibility semantics for statistics and tool actions
+
 ## 0.8.0 — Unreleased
 
 ### Changed
