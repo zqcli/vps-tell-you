@@ -48,7 +48,7 @@ VPS Tell You 是本地优先的个人 VPS 台账，Flutter 原生应用。当前
 
 提供商模型、目录格式与下载 / 缓存 / 更新流程、隐私说明、迁移与备份见 [PROVIDERS](PROVIDERS.md)；如何添加目录条目见 [catalog/README.md](../catalog/README.md)（`python3 tool/build_catalog.py` 校验并生成 `index.json`）。
 
-最新服务器资料交互与兼容规则见 [SERVER_MANAGEMENT_UX](SERVER_MANAGEMENT_UX.md)，全屏终端、快捷输入与字体说明见 [SSH_TERMINAL_UX](SSH_TERMINAL_UX.md)。
+服务器资料的历史设计背景见 [SERVER_MANAGEMENT_UX](SERVER_MANAGEMENT_UX.md)（云关联已移除）；当前界面与承接入口见 [MOBILE_UI_REDESIGN](MOBILE_UI_REDESIGN.md) 和 [G_PARITY](G_PARITY.md)。全屏终端、快捷输入与字体说明见 [SSH_TERMINAL_UX](SSH_TERMINAL_UX.md)。
 
 ## 环境与运行
 
