@@ -9,12 +9,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/app.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
+import 'package:vps_tell_you/core/ui/ui.dart' show AppBanner;
 import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/finance/finance_detail_pages.dart';
 import 'package:vps_tell_you/finance/finance_widgets.dart';
+import 'package:vps_tell_you/finance/fx_page.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
+import 'package:vps_tell_you/servers/server_detail.dart';
 import 'package:vps_tell_you/servers/server_record.dart';
 
 import 'support/reminder_platform.dart';
@@ -90,6 +93,28 @@ void main() {
     }
     await ledger.refresh();
   }
+
+  Future<void> addPrepaid({
+    required String id,
+    required String currency,
+    required int amount,
+    required LedgerDate due,
+  }) => store.saveServer(
+    ServerRecord(
+      id: id,
+      name: 'Synthetic $id',
+      vendor: 'Synthetic provider',
+      billing: BillingKind.prepaid,
+      currency: currency,
+      amountMinor: amount,
+      cycleMonths: 12,
+      startDate: due.addMonths(-12),
+      dueDate: due,
+      createdAt: now,
+      updatedAt: now,
+    ),
+    isNew: true,
+  );
 
   Future<void> mount(
     WidgetTester tester, {
@@ -210,15 +235,10 @@ void main() {
     }))!;
   }
 
-  /// The summary is a neutral grouped card (no gradient): every text must
-  /// stay readable on the card surface and on the inner tiles.
+  /// The summary sits directly on the page; only the warning is tinted.
   void checkColors(WidgetTester tester, Brightness brightness) {
     final p = AppPalette.of(brightness);
-    final decoration =
-        tester.widget<DecoratedBox>(summary).decoration as BoxDecoration;
-    expect(decoration.gradient, isNull);
-    expect(decoration.color, p.surface);
-    expect(decoration.border, isNull);
+    expect(tester.widget(summary), isA<Padding>());
     final totals = tester.widgetList<FinanceTotalView>(
       find.descendant(of: summary, matching: find.byType(FinanceTotalView)),
     );
@@ -227,20 +247,21 @@ void main() {
       FinanceTotalLayout.tile,
       FinanceTotalLayout.tile,
     ]);
-    final backgrounds = [p.surface, Color.alphaBlend(p.fill2, p.surface)];
     for (final element
         in find
             .descendant(of: summary, matching: find.byType(Text))
             .evaluate()) {
       final widget = element.widget as Text;
       final style = DefaultTextStyle.of(element).style.merge(widget.style);
-      for (final stop in backgrounds) {
-        expect(
-          _contrast(style.color!, stop),
-          greaterThanOrEqualTo(4.5),
-          reason: widget.data,
-        );
-      }
+      final background =
+          element.findAncestorWidgetOfExactType<AppBanner>() != null
+          ? p.amberSoft
+          : p.bg;
+      expect(
+        _contrast(style.color!, background),
+        greaterThanOrEqualTo(4.5),
+        reason: widget.data,
+      );
       expect(widget.maxLines, isNull);
       expect(widget.overflow, isNull);
     }
@@ -330,6 +351,182 @@ void main() {
       }
     }
   }
+
+  for (final language in ['zh', 'en']) {
+    for (final brightness in Brightness.values) {
+      testWidgets('$language ${brightness.name} complete summary and upcoming '
+          'renewals use live amounts', (tester) async {
+        for (final item in [
+          ('first', 12000, const LedgerDate(2026, 10, 12)),
+          ('second', 24000, const LedgerDate(2026, 10, 19)),
+          ('third', 36000, const LedgerDate(2026, 10, 28)),
+        ]) {
+          await addPrepaid(
+            id: item.$1,
+            currency: 'CNY',
+            amount: item.$2,
+            due: item.$3,
+          );
+        }
+        await ledger.refresh();
+        await mount(tester, language: language, brightness: brightness);
+        final monthly = find.byKey(const ValueKey('metric-monthly'));
+        final total = tester.widget<FinanceTotalView>(
+          find.descendant(of: monthly, matching: find.byType(FinanceTotalView)),
+        );
+        expect(total.total.formatted, '¥60.00');
+        expect(total.total.covered, 3);
+        expect(find.byKey(const ValueKey('finance-incomplete')), findsNothing);
+        for (final id in ['first', 'second', 'third']) {
+          expect(find.byKey(ValueKey('finance-renewal-$id')), findsOneWidget);
+        }
+        await capture(tester, '$language-${brightness.name}-complete');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('$language partial summary exposes coverage and opens the '
+        'incomplete-data detail', (tester) async {
+      await seed();
+      final before = (await store.exportLedgerBackup()).encode();
+      await mount(tester, language: language, brightness: Brightness.light);
+      final l10n = AppLocalizations.of(tester.element(summary));
+      final monthly = find.byKey(const ValueKey('metric-monthly'));
+      final banner = find.byKey(const ValueKey('finance-incomplete'));
+      expect(
+        find.descendant(
+          of: monthly,
+          matching: find.textContaining(l10n.r21FinanceKnownPart),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: summary,
+          matching: find.text(l10n.financeCoverage(2, 4, 1)),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(l10n.financeOriginalSubtotals('CNY 128.00 · EUR 2.00')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: banner,
+          matching: find.textContaining(l10n.financeIncompleteCount(1)),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: banner,
+          matching: find.textContaining(l10n.uiFinanceBannerMissingFx(1)),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(banner).dy,
+        lessThan(
+          tester.getTopLeft(find.byKey(const ValueKey('metric-renewals'))).dy,
+        ),
+      );
+      await reveal(tester, banner);
+      await tester.tap(banner);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FinanceDetailPage>(find.byType(FinanceDetailPage)).metric,
+        FinanceMetric.incomplete,
+      );
+      expect(find.text('Synthetic unknown'), findsOneWidget);
+      expect(find.text('Synthetic eur'), findsNothing);
+      expect((await store.exportLedgerBackup()).encode(), before);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('missing-FX-only warning opens rates; no convertible amount is '
+      'shown as zero', (tester) async {
+    await addPrepaid(
+      id: 'eur',
+      currency: 'EUR',
+      amount: 2400,
+      due: const LedgerDate(2027, 1, 1),
+    );
+    await ledger.refresh();
+    await mount(tester, language: 'en', brightness: Brightness.light);
+    final l10n = AppLocalizations.of(tester.element(summary));
+    final monthly = find.byKey(const ValueKey('metric-monthly'));
+    final total = tester.widget<FinanceTotalView>(
+      find.descendant(of: monthly, matching: find.byType(FinanceTotalView)),
+    );
+    expect(total.total.formatted, '—');
+    expect(total.total.covered, 0);
+    expect(total.total.missingFx, 1);
+    expect(
+      find.text(l10n.financeOriginalSubtotals('EUR 2.00')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: monthly,
+        matching: find.textContaining(l10n.r21FinanceKnownPart),
+      ),
+      findsNothing,
+    );
+    final warning = find.byKey(const ValueKey('finance-incomplete'));
+    await reveal(tester, warning);
+    await tester.tap(warning);
+    await tester.pumpAndSettle();
+    expect(find.byType(FxPage), findsOneWidget);
+    expect(ledger.fx.eurToCny, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('complete same-currency renewal stays exact and opens its '
+      'server and the 30-day detail', (tester) async {
+    await addPrepaid(
+      id: 'cny',
+      currency: 'CNY',
+      amount: 12000,
+      due: const LedgerDate(2026, 10, 12),
+    );
+    await ledger.refresh();
+    await mount(tester, language: 'en', brightness: Brightness.light);
+    final l10n = AppLocalizations.of(tester.element(summary));
+    final monthly = find.byKey(const ValueKey('metric-monthly'));
+    expect(find.byKey(const ValueKey('finance-incomplete')), findsNothing);
+    expect(
+      find.descendant(
+        of: monthly,
+        matching: find.textContaining(l10n.r21FinanceKnownPart),
+      ),
+      findsNothing,
+    );
+    final row = find.byKey(const ValueKey('finance-renewal-cny'));
+    await reveal(tester, row);
+    expect(
+      find.descendant(of: row, matching: find.text('¥120.00 CNY')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: row, matching: find.textContaining('Approx.')),
+      findsNothing,
+    );
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ServerDetail>(find.byType(ServerDetail)).id, 'cny');
+    await tester.tap(find.byKey(const ValueKey('app-nav-back')).hitTestable());
+    await tester.pumpAndSettle();
+    final renewals = find.byKey(const ValueKey('metric-renewals'));
+    await reveal(tester, renewals);
+    await tester.tap(renewals);
+    await tester.pumpAndSettle();
+    expect(find.byType(RenewalsPage), findsOneWidget);
+    expect(find.text('Synthetic cny'), findsOneWidget);
+    expect(find.textContaining('Approx.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final brightness in Brightness.values) {
     testWidgets('${brightness.name} summary interaction layers keep contrast', (

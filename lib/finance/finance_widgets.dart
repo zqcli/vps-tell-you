@@ -169,10 +169,10 @@ enum FinanceTotalLayout {
   /// Amount with the full coverage explanation (detail pages, lists).
   detail,
 
-  /// Large tabular amount on the neutral summary card.
+  /// Large tabular amount on the Costs summary.
   hero,
 
-  /// Small amount inside a neutral inner tile of the summary card.
+  /// Secondary amount on the Costs summary.
   tile,
 }
 
@@ -180,11 +180,13 @@ class FinanceTotalView extends StatelessWidget {
   const FinanceTotalView({
     super.key,
     required this.total,
+    required this.fx,
     this.emphasize = false,
     this.compact = false,
     this.layout = FinanceTotalLayout.detail,
   });
   final FinanceTotal total;
+  final FxSettings fx;
   final bool emphasize, compact;
   final FinanceTotalLayout layout;
 
@@ -200,47 +202,23 @@ class FinanceTotalView extends StatelessWidget {
   };
 
   Widget _hero(BuildContext context) {
-    final l10n = context.l10n;
-    final display = total.currency;
-    // Original-currency subtotals only add information for mixed currencies.
-    final showOriginals =
-        total.originals.length > 1 ||
-        (total.originals.isNotEmpty && !total.originals.containsKey(display));
     final p = context.palette;
-    final white = TextStyle(color: p.text2, fontSize: 12.5, height: 1.35);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              total.formatted,
-              style: TextStyle(
-                color: p.text,
-                fontSize: 38,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -.5,
-                fontFeatures: kTabularFigures,
-              ),
-            ),
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          total.formatted,
+          style: TextStyle(
+            color: p.text,
+            fontSize: 52,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -1,
+            fontFeatures: kTabularFigures,
           ),
         ),
-        const SizedBox(height: 2),
-        Text(
-          l10n.financeCoverage(total.covered, total.total, total.missingFx),
-          style: white,
-        ),
-        if (total.unknown + total.notApplicable > 0)
-          Text(
-            l10n.financeUnknownExcluded(total.unknown, total.notApplicable),
-            style: white,
-          ),
-        if (showOriginals)
-          Text(l10n.financeOriginalSubtotals(_originals), style: white),
-      ],
+      ),
     );
   }
 
@@ -259,7 +237,7 @@ class FinanceTotalView extends StatelessWidget {
               total.formatted,
               style: TextStyle(
                 color: p.text,
-                fontSize: 17,
+                fontSize: 23,
                 height: 1.3,
                 fontWeight: FontWeight.w600,
                 fontFeatures: kTabularFigures,
@@ -290,7 +268,12 @@ class FinanceTotalView extends StatelessWidget {
           context.l10n.financeTotalAmount(
             // "Approx." only when something was converted into this currency.
             total.covered > 0 &&
-                    total.originals.keys.any((c) => c != total.currency)
+                    total.originals.keys.any(
+                      (c) =>
+                          c != total.currency &&
+                          fx.convert(Rational.of(1), c, to: total.currency) !=
+                              null,
+                    )
                 ? 'yes'
                 : 'no',
             total.formatted,

@@ -329,6 +329,8 @@ void main() {
     await ledger.refresh();
     final before = (await store.exportLedgerBackup()).encode();
     await mount(tester);
+    await tester.tap(find.byKey(const ValueKey('finance-filter')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('finance-scope')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('finance-group-$groupId')));
@@ -351,12 +353,12 @@ void main() {
     await back(tester);
     expect(tester.state(find.byType(FinancePage)), same(financeState));
     expect(position.pixels, offset);
-    // The scope chip still shows the selected group.
-    await reveal(tester, find.byKey(const ValueKey('finance-scope')));
+    // The summary still names the selected group.
+    await reveal(tester, find.byKey(const ValueKey('metric-monthly')));
     expect(
       find.descendant(
-        of: find.byKey(const ValueKey('finance-scope')),
-        matching: find.text('Production'),
+        of: find.byKey(const ValueKey('metric-monthly')),
+        matching: find.textContaining('Production'),
       ),
       findsOneWidget,
     );

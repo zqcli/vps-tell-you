@@ -1137,6 +1137,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeMonthlyReference => '月费用参考';
 
   @override
+  String get r21FinanceScopeCurrency => '范围与币种';
+
+  @override
+  String get r21FinanceKnownPart => '已知部分';
+
+  @override
   String get financeMonthlyNotPaid => '续费价摊月 + 按量估算，不等于本月实付。';
 
   @override

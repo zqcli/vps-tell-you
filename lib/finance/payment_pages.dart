@@ -608,7 +608,7 @@ class _PaymentListPageState extends State<PaymentListPage> {
                                 l10n.financeNoPayments,
                                 style: TextStyle(fontSize: 15, color: p.text2),
                               )
-                            : FinanceTotalView(total: total),
+                            : FinanceTotalView(total: total, fx: c.fx),
                       ),
                     ),
                   ],

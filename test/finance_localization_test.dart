@@ -500,7 +500,9 @@ void main() {
     ) async {
       final page = Scaffold(body: FinancePage(controller: ledger));
       await mount(tester, page);
-      await tester.tap(find.byTooltip(en.financeCalculationRules));
+      await tester.tap(find.byKey(const ValueKey('finance-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('finance-rules')));
       await tester.pumpAndSettle();
       expect(find.text(en.financeRulesTitle), findsOneWidget);
       await tester.pumpWidget(app(page, locale: 'zh'));

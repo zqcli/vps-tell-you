@@ -7,134 +7,195 @@ import '../servers/ledger_controller.dart';
 import 'finance_models.dart';
 import 'finance_widgets.dart';
 
-/// Neutral grouped summary card: monthly reference, coverage, remaining value and
-/// 30-day renewals.
-class FinanceSummaryCard extends StatelessWidget {
-  const FinanceSummaryCard({
+/// Monthly reference and its coverage, followed by two smaller drilldowns.
+class FinanceSummary extends StatelessWidget {
+  const FinanceSummary({
     super.key,
     required this.monthly,
     required this.values,
     required this.renewals,
     required this.fx,
+    required this.incomplete,
+    required this.scopeLabel,
     required this.onMonthly,
     required this.onValue,
     required this.onRenewals,
     required this.onFx,
+    required this.onIncomplete,
   });
   final FinanceTotal monthly, values, renewals;
   final FxSettings fx;
-  final VoidCallback onMonthly, onValue, onRenewals, onFx;
+  final int incomplete;
+  final String? scopeLabel;
+  final VoidCallback onMonthly, onValue, onRenewals, onFx, onIncomplete;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final p = context.palette;
-    final label = TextStyle(color: p.text2, fontSize: 13);
+    final secondary = TextStyle(color: p.text2, fontSize: 13, height: 1.35);
+    final title = [
+      l10n.financeMonthlyReference,
+      if (!monthly.complete && monthly.covered > 0) l10n.r21FinanceKnownPart,
+      fx.displayCurrency,
+      ?scopeLabel,
+    ].join(' · ');
+    final showOriginals =
+        monthly.originals.length > 1 ||
+        (monthly.originals.isNotEmpty &&
+            !monthly.originals.containsKey(monthly.currency));
+    final originals = monthly.originals.entries
+        .map((e) => '${e.key} ${formatRational(e.value)}')
+        .join(' · ');
+    Widget divider() =>
+        SizedBox(height: .5, child: ColoredBox(color: p.separator));
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      child: DecoratedBox(
-        key: const ValueKey('finance-summary'),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          color: p.surface,
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                InkWell(
-                  key: const ValueKey('metric-monthly'),
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: onMonthly,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      key: const ValueKey('finance-summary'),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: const ValueKey('metric-monthly'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: onMonthly,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(l10n.financeMonthlyReference, style: label),
-                        const SizedBox(height: 2),
-                        FinanceTotalView(
-                          total: monthly,
-                          emphasize: true,
-                          layout: FinanceTotalLayout.hero,
+                        Icon(
+                          Icons.account_balance_wallet_outlined,
+                          size: 17,
+                          color: p.primary,
                         ),
+                        const SizedBox(width: 7),
+                        Flexible(child: Text(title, style: secondary)),
+                        const SizedBox(width: 4),
+                        const AppChevron(size: 12),
                       ],
                     ),
-                  ),
-                ),
-                InkWell(
-                  key: const ValueKey('finance-fx-status'),
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: onFx,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        Icon(Icons.currency_exchange, size: 14, color: p.text2),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            l10n.financeFxOverview(
-                              fx.displayCurrency,
-                              fx.rateDate?.toString() ?? l10n.financeNotSet,
-                            ),
-                            style: TextStyle(
-                              color: p.text2,
-                              fontSize: 12.5,
-                              height: 1.3,
-                            ),
-                          ),
-                        ),
-                      ],
+                    const SizedBox(height: 6),
+                    FinanceTotalView(
+                      total: monthly,
+                      fx: fx,
+                      layout: FinanceTotalLayout.hero,
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                LayoutBuilder(
-                  builder: (context, box) {
-                    final valueTile = _SummaryTile(
-                      key: const ValueKey('metric-value'),
-                      label: l10n.uiFinanceTileRemaining,
-                      total: values,
-                      onTap: onValue,
-                    );
-                    final renewalTile = _SummaryTile(
-                      key: const ValueKey('metric-renewals'),
-                      label: l10n.uiFinanceTileRenewals,
-                      total: renewals,
-                      onTap: onRenewals,
-                    );
-                    // Large text or a narrow screen: stack the tiles.
-                    final scale = MediaQuery.textScalerOf(context).scale(1);
-                    if ((box.maxWidth - 10) / 2 < 110 * scale) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          valueTile,
-                          const SizedBox(height: 10),
-                          renewalTile,
-                        ],
-                      );
-                    }
-                    return IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(child: valueTile),
-                          const SizedBox(width: 10),
-                          Expanded(child: renewalTile),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(
+                l10n.financeCoverage(
+                  monthly.covered,
+                  monthly.total,
+                  monthly.missingFx,
+                ),
+                style: secondary,
+              ),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  key: const ValueKey('finance-fx-status'),
+                  onTap: onFx,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Align(
+                      widthFactor: 1,
+                      child: Text(
+                        l10n.financeFxOverview(
+                          fx.displayCurrency,
+                          fx.rateDate?.toString() ?? l10n.financeNotSet,
+                        ),
+                        style: secondary.copyWith(color: p.primary),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (monthly.unknown + monthly.notApplicable > 0)
+            Text(
+              l10n.financeUnknownExcluded(
+                monthly.unknown,
+                monthly.notApplicable,
+              ),
+              style: secondary,
+            ),
+          if (showOriginals)
+            Text(l10n.financeOriginalSubtotals(originals), style: secondary),
+          if (incomplete > 0 || monthly.missingFx > 0) ...[
+            const SizedBox(height: 12),
+            AppBanner(
+              key: const ValueKey('finance-incomplete'),
+              margin: EdgeInsets.zero,
+              tone: AppTone.amber,
+              icon: Icons.warning_amber_rounded,
+              text: [
+                if (incomplete > 0) l10n.financeIncompleteCount(incomplete),
+                if (monthly.missingFx > 0)
+                  l10n.uiFinanceBannerMissingFx(monthly.missingFx),
+              ].join(' · '),
+              onTap: onIncomplete,
+            ),
+          ],
+          const SizedBox(height: 12),
+          divider(),
+          LayoutBuilder(
+            builder: (context, box) {
+              final renewalTile = _SummaryTile(
+                key: const ValueKey('metric-renewals'),
+                label: l10n.uiFinanceTileRenewals,
+                total: renewals,
+                fx: fx,
+                onTap: onRenewals,
+              );
+              final valueTile = _SummaryTile(
+                key: const ValueKey('metric-value'),
+                label: l10n.uiFinanceTileRemaining,
+                total: values,
+                fx: fx,
+                onTap: onValue,
+              );
+              final scale = MediaQuery.textScalerOf(context).scale(1);
+              if ((box.maxWidth - 20) / 2 < 110 * scale) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [renewalTile, divider(), valueTile],
+                );
+              }
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: renewalTile),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: SizedBox(
+                        width: .5,
+                        child: ColoredBox(color: p.separator),
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(child: valueTile),
+                  ],
+                ),
+              );
+            },
+          ),
+          divider(),
+        ],
       ),
     );
   }
@@ -145,35 +206,37 @@ class _SummaryTile extends StatelessWidget {
     super.key,
     required this.label,
     required this.total,
+    required this.fx,
     required this.onTap,
   });
   final String label;
   final FinanceTotal total;
+  final FxSettings fx;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     return Material(
-      color: Color.alphaBlend(p.fill2, p.surface),
-      // Concentric with the card (18 px padding → the inner minimum).
-      borderRadius: BorderRadius.circular(AppRadius.inner(AppRadius.card, 18)),
-      clipBehavior: Clip.antiAlias,
+      type: MaterialType.transparency,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          padding: const EdgeInsets.symmetric(vertical: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Same caption / figure typography as [AppMetricStrip]; these
-              // tiles stay separate because they navigate and may carry a
-              // coverage line under the figure.
               Text(
-                label,
+                !total.complete && total.covered > 0
+                    ? '$label · ${context.l10n.r21FinanceKnownPart}'
+                    : label,
                 style: TextStyle(color: p.text2, fontSize: 13, height: 1.3),
               ),
-              const SizedBox(height: 2),
-              FinanceTotalView(total: total, layout: FinanceTotalLayout.tile),
+              const SizedBox(height: 5),
+              FinanceTotalView(
+                total: total,
+                fx: fx,
+                layout: FinanceTotalLayout.tile,
+              ),
             ],
           ),
         ),
@@ -255,7 +318,12 @@ class FinanceRenewalRow extends StatelessWidget implements AppSectionItem {
             children: [
               Text(
                 event.server.name,
-                style: TextStyle(fontSize: 16, height: 1.3, color: p.text),
+                style: TextStyle(
+                  fontSize: 16,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                  color: p.text,
+                ),
               ),
               Text(
                 days == 0 ? l10n.serverDueToday : l10n.serverDueInDays(days),
@@ -268,7 +336,7 @@ class FinanceRenewalRow extends StatelessWidget implements AppSectionItem {
                 crossAxisAlignment: align,
                 children: [
                   Text(
-                    amount.formatted,
+                    '${amount.formatted} ${amount.currency}',
                     textAlign: textAlign,
                     style: TextStyle(
                       fontSize: 15,
@@ -336,25 +404,36 @@ class FinanceStackBar extends StatelessWidget {
       for (var i = 0; i < ratios.length; i++)
         if (ratios[i] > 0) i,
     ];
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: SizedBox(
-        height: 12,
-        child: shown.isEmpty
-            ? ColoredBox(color: context.palette.fill)
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var k = 0; k < shown.length; k++) ...[
-                    if (k > 0) const SizedBox(width: 2),
-                    Expanded(
-                      flex: (ratios[shown[k]] * 10000).round().clamp(1, 10000),
-                      child: ColoredBox(color: colors[shown[k]]),
-                    ),
-                  ],
-                ],
-              ),
-      ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Keep separators from exceeding the bar when there are many slices.
+        final gap = shown.isEmpty
+            ? 0.0
+            : (box.maxWidth / (shown.length * 4)).clamp(0.0, 2.0);
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: SizedBox(
+            height: 10,
+            child: shown.isEmpty
+                ? ColoredBox(color: context.palette.fill)
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var k = 0; k < shown.length; k++) ...[
+                        if (k > 0) SizedBox(width: gap),
+                        Expanded(
+                          flex: (ratios[shown[k]] * 10000).round().clamp(
+                            1,
+                            10000,
+                          ),
+                          child: ColoredBox(color: colors[shown[k]]),
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+        );
+      },
     );
   }
 }

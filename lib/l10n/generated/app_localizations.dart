@@ -2210,6 +2210,18 @@ abstract class AppLocalizations {
   /// **'月费用参考'**
   String get financeMonthlyReference;
 
+  /// No description provided for @r21FinanceScopeCurrency.
+  ///
+  /// In zh, this message translates to:
+  /// **'范围与币种'**
+  String get r21FinanceScopeCurrency;
+
+  /// No description provided for @r21FinanceKnownPart.
+  ///
+  /// In zh, this message translates to:
+  /// **'已知部分'**
+  String get r21FinanceKnownPart;
+
   /// No description provided for @financeMonthlyNotPaid.
   ///
   /// In zh, this message translates to:

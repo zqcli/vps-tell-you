@@ -15,6 +15,7 @@ import 'package:vps_tell_you/l10n/generated/app_localizations_zh.dart';
 import 'package:vps_tell_you/finance/calculation_share.dart';
 import 'package:vps_tell_you/finance/calculation_result_page.dart';
 import 'package:vps_tell_you/finance/calculator_page.dart';
+import 'package:vps_tell_you/finance/finance_cards.dart';
 import 'package:vps_tell_you/finance/finance_detail_pages.dart';
 import 'package:vps_tell_you/finance/finance_page.dart';
 import 'package:vps_tell_you/finance/finance_widgets.dart';
@@ -481,6 +482,37 @@ void main() {
         .total
         .formatted;
 
+    testWidgets('partial payment totals do not claim a missing FX conversion', (
+      tester,
+    ) async {
+      await store.saveFx(const FxSettings(displayCurrency: 'USD'));
+      for (final item in [
+        ('usd', const Money('USD', 5000)),
+        ('eur', const Money('EUR', 2400)),
+      ]) {
+        await store.recordAccountPayment(
+          id: item.$1,
+          accountLabel: 'Bill ${item.$1}',
+          amount: item.$2,
+          paidDate: today,
+        );
+      }
+      await controller.refresh();
+      await mount(tester, PaymentListPage(controller: controller));
+      final summary = find.byType(FinanceTotalView);
+      expect(total(tester), r'$50.00');
+      expect(
+        find.descendant(of: summary, matching: find.text(r'$50.00 USD')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: summary, matching: find.textContaining('约 ')),
+        findsNothing,
+      );
+      expect(tester.widget<FinanceTotalView>(summary).total.missingFx, 1);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('opens on the period it came from and switches windows', (
       tester,
     ) async {
@@ -531,6 +563,158 @@ void main() {
   });
 
   group('costs page', () {
+    testWidgets('scope and currency choices stay visible and persist', (
+      tester,
+    ) async {
+      final groupId = server.groupId!;
+      await mount(tester, FinancePage(controller: controller));
+
+      Future<void> openFilter(String action) async {
+        await tester.tap(find.byKey(const ValueKey('finance-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey(action)));
+        await tester.pumpAndSettle();
+      }
+
+      await openFilter('finance-scope');
+      await tester.tap(find.byKey(ValueKey('finance-group-$groupId')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('metric-monthly')),
+          matching: find.textContaining('Production'),
+        ),
+        findsOneWidget,
+      );
+      await openFilter('finance-currency');
+      await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
+      await tester.pumpAndSettle();
+      expect(controller.fx.displayCurrency, 'CNY');
+      await openFilter('finance-currency');
+      await tester.tap(find.byKey(const ValueKey('finance-currency-USD')));
+      await tester.pumpAndSettle();
+      expect(controller.fx.displayCurrency, 'USD');
+      expect((await store.fxSettings()).displayCurrency, 'USD');
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('metric-monthly')),
+          matching: find.textContaining('USD · Production'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('metric-monthly')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FinanceDetailPage>(find.byType(FinanceDetailPage))
+            .groupId,
+        groupId,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('finance-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('finance-rules')));
+      await tester.pumpAndSettle();
+      expect(find.text('这些数字如何计算'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('finance-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('finance-fx')));
+      await tester.pumpAndSettle();
+      expect(find.byType(FxPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('all provider and group slices keep their own drilldowns', (
+      tester,
+    ) async {
+      await store.saveGroup('Sandbox');
+      final sandbox = (await store.groups()).firstWhere(
+        (group) => group.name == 'Sandbox',
+      );
+      for (var i = 0; i < 7; i++) {
+        await store.saveServer(
+          ServerRecord(
+            id: 'slice-$i',
+            name: 'Finance $i',
+            vendor: 'Provider $i',
+            billing: BillingKind.metered,
+            currency: 'CNY',
+            amountMinor: i == 6 ? Money.maxMinor : (i + 1) * 100,
+            groupId: i.isEven ? sandbox.id : server.groupId,
+            createdAt: DateTime(2026, 9, 23),
+            updatedAt: DateTime(2026, 9, 23),
+          ),
+          isNew: true,
+        );
+      }
+      await controller.refresh();
+      await mount(tester, FinancePage(controller: controller), scale: 2);
+      tester.view.physicalSize = const Size(320, 844);
+      await tester.pumpAndSettle();
+      await reveal(tester, find.byKey(const ValueKey('finance-split')));
+      for (var i = 0; i < 7; i++) {
+        expect(
+          find.byKey(ValueKey('finance-slice-vendor-legacy:Provider $i')),
+          findsOneWidget,
+        );
+      }
+      final tail = find.byKey(
+        const ValueKey('finance-slice-vendor-legacy:Provider 0'),
+      );
+      await reveal(tester, tail);
+      await tester.tap(tail);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<FinanceDetailPage>(find.byType(FinanceDetailPage)).vendor,
+        'legacy:Provider 0',
+      );
+      expect(find.text('Finance 0'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await reveal(tester, find.byKey(const ValueKey('finance-split')));
+      await tester.tap(find.text('按分组'));
+      await tester.pumpAndSettle();
+      final groupSlice = find.byKey(
+        ValueKey('finance-slice-group-${sandbox.id}'),
+      );
+      await reveal(tester, groupSlice);
+      await tester.tap(groupSlice);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FinanceDetailPage>(find.byType(FinanceDetailPage))
+            .groupId,
+        sandbox.id,
+      );
+      expect(find.text('Finance 0'), findsOneWidget);
+      expect(find.text('Finance 1'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('distribution bar fits hundreds of distinct slices', (
+      tester,
+    ) async {
+      await mount(
+        tester,
+        Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 280,
+              child: FinanceStackBar(
+                ratios: List.filled(300, 1 / 300),
+                colors: List.filled(300, Colors.blue),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(FinanceStackBar)).width, 280);
+    });
+
     testWidgets('payments entry is named 付款记录 and opens the 30-day window', (
       tester,
     ) async {

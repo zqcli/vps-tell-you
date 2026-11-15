@@ -177,6 +177,43 @@ class _FinancePageState extends State<FinancePage> {
     }
   }
 
+  Future<void> showScopeAndCurrency(String scopeLabel) =>
+      showAppActionMenu<void>(
+        context,
+        title: context.l10n.r21FinanceScopeCurrency,
+        actions: [
+          AppMenuAction(
+            key: const ValueKey('finance-scope'),
+            label: '${context.l10n.financeScope} · $scopeLabel',
+            onPressed: pickScope,
+          ),
+          AppMenuAction(
+            key: const ValueKey('finance-currency'),
+            label: context.l10n.uiFinanceDisplayChip(
+              widget.controller.fx.displayCurrency,
+            ),
+            onPressed: pickCurrency,
+          ),
+        ],
+      );
+
+  Future<void> showMore() => showAppActionMenu<void>(
+    context,
+    actions: [
+      AppMenuAction(
+        key: const ValueKey('finance-fx'),
+        label: context.l10n.financeFxTitle,
+        onPressed: openFx,
+      ),
+      AppMenuAction(
+        key: const ValueKey('finance-rules'),
+        label: context.l10n.financeCalculationRules,
+        onPressed: () =>
+            showFinanceRules(context, groupScoped: groupId != null),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.controller,
@@ -200,16 +237,17 @@ class _FinancePageState extends State<FinancePage> {
         title: l10n.financeTitle,
         actions: [
           AppNavButton.icon(
-            Icons.currency_exchange,
-            key: const ValueKey('finance-fx'),
-            tooltip: l10n.financeFxTitle,
-            onPressed: openFx,
+            Icons.tune_rounded,
+            key: const ValueKey('finance-filter'),
+            tooltip: l10n.r21FinanceScopeCurrency,
+            color: groupId == null ? null : context.palette.primary,
+            onPressed: () => showScopeAndCurrency(scopeLabel),
           ),
           AppNavButton.icon(
-            Icons.info_outline,
-            tooltip: l10n.financeCalculationRules,
-            onPressed: () =>
-                showFinanceRules(context, groupScoped: groupId != null),
+            Icons.more_horiz_rounded,
+            key: const ValueKey('finance-more'),
+            tooltip: l10n.serverMoreActions,
+            onPressed: showMore,
           ),
         ],
         slivers: [
@@ -222,57 +260,35 @@ class _FinancePageState extends State<FinancePage> {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                     child: RefreshFailureNotice(controller: c),
                   ),
-                AppChipRow(
-                  children: [
-                    AppChip(
-                      key: const ValueKey('finance-scope'),
-                      icon: Icons.folder_outlined,
-                      label: scopeLabel,
-                      onTap: pickScope,
-                    ),
-                    AppChip(
-                      key: const ValueKey('finance-currency'),
-                      label: l10n.uiFinanceDisplayChip(c.fx.displayCurrency),
-                      onTap: pickCurrency,
-                    ),
-                  ],
-                ),
-                FinanceSummaryCard(
+                FinanceSummary(
                   monthly: monthly,
                   values: scope.value,
                   renewals: scope.renewals,
                   fx: c.fx,
+                  incomplete: incomplete,
+                  scopeLabel: groupId == null ? null : scopeLabel,
                   onMonthly: () => detail(FinanceMetric.monthly),
                   onValue: () => detail(FinanceMetric.value),
                   onRenewals: () => open(
                     (_) => RenewalsPage(controller: c, groupId: groupId),
                   ),
                   onFx: openFx,
+                  onIncomplete: incomplete > 0
+                      ? () => detail(FinanceMetric.incomplete)
+                      : openFx,
                 ),
-                if (incomplete > 0 || monthly.missingFx > 0)
-                  AppBanner(
-                    key: const ValueKey('finance-incomplete'),
-                    tone: AppTone.amber,
-                    icon: Icons.warning_amber_rounded,
-                    text: [
-                      if (incomplete > 0)
-                        l10n.financeIncompleteCount(incomplete),
-                      if (monthly.missingFx > 0)
-                        l10n.uiFinanceBannerMissingFx(monthly.missingFx),
-                    ].join(' · '),
-                    onTap: incomplete > 0
-                        ? () => detail(FinanceMetric.incomplete)
-                        : openFx,
-                  ),
               ],
             ),
+          ),
+          SliverToBoxAdapter(
+            child: _sectionTitle(context, l10n.financeUpcomingRenewals),
           ),
           _upcoming(context, c, scope.events),
           SliverList(
             delegate: SliverChildListDelegate([
               _distribution(context, c, scope),
-              _forecast(context, c, scope.forecast),
               _tools(context, c, scope.payments.length, scope.paid),
+              _forecast(context, c, scope.forecast),
               FinanceNote(
                 l10n.uiFinanceFootnote,
                 padding: const EdgeInsets.fromLTRB(32, 16, 32, 0),
@@ -282,6 +298,18 @@ class _FinancePageState extends State<FinancePage> {
         ],
       );
     },
+  );
+
+  Widget _sectionTitle(BuildContext context, String title) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+    child: Text(
+      title,
+      style: TextStyle(
+        fontSize: 19,
+        fontWeight: FontWeight.w600,
+        color: context.palette.text,
+      ),
+    ),
   );
 
   Widget _upcoming(
@@ -294,9 +322,8 @@ class _FinancePageState extends State<FinancePage> {
       key: const ValueKey('finance-upcoming'),
       sections: [
         AppListSection(
-          header: l10n.financeUpcomingRenewals,
           footer: l10n.financeRenewalEventNote(events.length),
-          topSpacing: 22,
+          topSpacing: 8,
           count: events.isEmpty ? 1 : events.length,
           itemKey: (i) => events.isEmpty
               ? const ValueKey('upcoming-empty')
@@ -338,54 +365,57 @@ class _FinancePageState extends State<FinancePage> {
               .toDouble()
               .clamp(0, 1)
               .toDouble();
-    return AppSection(
-      header: l10n.financeMonthlyDistribution,
-      dividers: false,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _sectionTitle(context, l10n.financeMonthlyDistribution),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-          child: AppSegmented<bool>(
-            key: const ValueKey('finance-split'),
-            margin: EdgeInsets.zero,
-            options: {true: l10n.financeByVendor, false: l10n.financeByGroup},
-            value: byVendor,
-            onChanged: (v) => setState(() => byVendor = v),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppSegmented<bool>(
+                key: const ValueKey('finance-split'),
+                margin: EdgeInsets.zero,
+                options: {
+                  true: l10n.financeByVendor,
+                  false: l10n.financeByGroup,
+                },
+                value: byVendor,
+                onChanged: (v) => setState(() => byVendor = v),
+              ),
+              if (entries.isEmpty)
+                AppEmptyState(
+                  compact: true,
+                  icon: Icons.pie_chart_outline_rounded,
+                  message: l10n.financeDistributionEmpty,
+                )
+              else ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 14, bottom: 4),
+                  child: FinanceStackBar(
+                    ratios: [for (final e in entries) ratioOf(e.total)],
+                    colors: [
+                      for (var i = 0; i < entries.length; i++)
+                        _sliceColor(p, i),
+                    ],
+                  ),
+                ),
+                for (var i = 0; i < entries.length; i++)
+                  _sliceRow(context, c, i, entries[i], ratioOf),
+              ],
+            ],
           ),
         ),
-        if (entries.isEmpty)
-          AppEmptyState(
-            compact: true,
-            icon: Icons.pie_chart_outline_rounded,
-            message: l10n.financeDistributionEmpty,
-          )
-        else ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: FinanceStackBar(
-              ratios: [for (final e in entries) ratioOf(e.total)],
-              colors: [
-                for (var i = 0; i < entries.length; i++) _sliceColor(p, i),
-              ],
-            ),
-          ),
-          for (var i = 0; i < entries.length; i++)
-            _sliceRow(context, c, i, entries[i], ratioOf),
-          const SizedBox(height: 4),
-        ],
       ],
     );
   }
 
-  /// Monochrome ramp: the accent at decreasing strength for the five largest
-  /// slices, grey for the long tail ("other"). Order + labels + percentages
-  /// in the legend carry the rest of the information.
+  /// Every provider or group keeps its own label and drilldown.
   static Color _sliceColor(AppPalette p, int index) {
     const ramp = [1.0, .74, .55, .4, .28];
-    if (index >= ramp.length) return Color.alphaBlend(p.fill, p.surface);
-    return Color.alphaBlend(
-      p.primary.withValues(alpha: ramp[index]),
-      p.surface,
-    );
+    if (index >= ramp.length) return Color.alphaBlend(p.fill, p.bg);
+    return Color.alphaBlend(p.primary.withValues(alpha: ramp[index]), p.bg);
   }
 
   Widget _sliceRow(
@@ -423,71 +453,83 @@ class _FinancePageState extends State<FinancePage> {
               label: byVendor ? label : null,
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: _sliceColor(p, index),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.financeSliceLabel(label, slice.servers.length),
-                          style: TextStyle(
-                            fontSize: 15,
-                            height: 1.3,
-                            color: p.text,
-                          ),
-                        ),
-                        if (partial)
-                          Text(
-                            l10n.financeCoverage(
-                              total.covered,
-                              total.total,
-                              total.missingFx,
-                            ),
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.3,
-                              color: p.text2,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    total.formatted,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: p.text,
-                      fontFeatures: kTabularFigures,
-                    ),
-                  ),
-                  SizedBox(
-                    width: 44,
-                    child: Text(
-                      total.covered == 0 && total.total > 0
-                          ? '—'
-                          : '${(ratio * 100).round()}%',
-                      textAlign: TextAlign.end,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: p.text2,
-                        fontFeatures: kTabularFigures,
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
+                  children: [
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: _sliceColor(p, index),
+                        shape: BoxShape.circle,
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.financeSliceLabel(label, slice.servers.length),
+                            style: TextStyle(
+                              fontSize: 15,
+                              height: 1.3,
+                              color: p.text,
+                            ),
+                          ),
+                          if (partial)
+                            Text(
+                              l10n.financeCoverage(
+                                total.covered,
+                                total.total,
+                                total.missingFx,
+                              ),
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.3,
+                                color: p.text2,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: box.maxWidth * .48),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                total.formatted,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.text,
+                                  fontFeatures: kTabularFigures,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            total.covered == 0 && total.total > 0
+                                ? '—'
+                                : '${(ratio * 100).round()}%',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: p.text2,
+                              fontFeatures: kTabularFigures,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -538,36 +580,45 @@ class _FinancePageState extends State<FinancePage> {
   ) {
     final l10n = context.l10n;
     final paidPartial = paymentCount > 0 && paid.covered < paid.total;
-    return AppSection(
-      header: l10n.uiFinanceToolsHeader,
-      children: [
-        AppRow(
-          key: const ValueKey('finance-recent-payments'),
-          icon: Icons.receipt_long_outlined,
-          title: l10n.financeRecentPayments,
-          subtitle: paymentCount == 0
-              ? l10n.financeUnrecordedNotZero
-              : [
-                  l10n.r3FinanceRecentSub(paymentCount),
-                  if (paidPartial)
-                    l10n.financeCoverage(
-                      paid.covered,
-                      paid.total,
-                      paid.missingFx,
-                    ),
-                ].join('\n'),
-          value: paymentCount == 0 ? '—' : paid.formatted,
-          chevron: true,
-          onTap: () => open(
-            (_) => PaymentListPage(
-              controller: c,
-              groupId: groupId,
-              period: PaymentPeriod.month,
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: Column(
+        children: [
+          SizedBox(height: .5, child: ColoredBox(color: p.separator)),
+          AppRow(
+            key: const ValueKey('finance-recent-payments'),
+            leading: Icon(
+              Icons.receipt_long_outlined,
+              size: 21,
+              color: p.text2,
+            ),
+            title: l10n.financeRecentPayments,
+            subtitle: paymentCount == 0
+                ? l10n.financeUnrecordedNotZero
+                : [
+                    l10n.r3FinanceRecentSub(paymentCount),
+                    if (paidPartial)
+                      l10n.financeCoverage(
+                        paid.covered,
+                        paid.total,
+                        paid.missingFx,
+                      ),
+                  ].join('\n'),
+            value: paymentCount == 0 ? '—' : paid.formatted,
+            chevron: true,
+            onTap: () => open(
+              (_) => PaymentListPage(
+                controller: c,
+                groupId: groupId,
+                period: PaymentPeriod.month,
+              ),
             ),
           ),
-        ),
-        _CalculatorEntry(onTap: openCalculator),
-      ],
+          SizedBox(height: .5, child: ColoredBox(color: p.separator)),
+          _CalculatorEntry(onTap: openCalculator),
+        ],
+      ),
     );
   }
 }
@@ -584,7 +635,11 @@ class _CalculatorEntry extends StatelessWidget implements AppSectionItem {
     button: true,
     child: AppRow(
       key: const ValueKey('finance-calculator-entry'),
-      icon: Icons.calculate_outlined,
+      leading: Icon(
+        Icons.calculate_outlined,
+        size: 21,
+        color: context.palette.text2,
+      ),
       title: context.l10n.remainingValueCalculator,
       subtitle: context.l10n.calculatorDescription,
       chevron: true,

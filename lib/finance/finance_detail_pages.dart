@@ -252,7 +252,9 @@ class RenewalsPage extends StatelessWidget {
                     child: RefreshFailureNotice(controller: c),
                   ),
                 const SizedBox(height: 12),
-                AppCard(child: FinanceTotalView(total: total)),
+                AppCard(
+                  child: FinanceTotalView(total: total, fx: c.fx),
+                ),
                 FinanceNote(
                   l10n.financeRenewalsScopeNote(
                     events.length,

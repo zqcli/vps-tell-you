@@ -461,6 +461,8 @@
   "financeTitle": "Costs",
   "financeScope": "Scope",
   "financeMonthlyReference": "Monthly cost reference",
+  "r21FinanceScopeCurrency": "Scope and currency",
+  "r21FinanceKnownPart": "Known portion",
   "financeMonthlyNotPaid": "Renewal prices spread monthly, plus metered estimates. Not what you paid this month.",
   "financeUpcomingRenewals": "Expected renewals in the next 30 days",
   "financeRecentPayments": "Payment Records",

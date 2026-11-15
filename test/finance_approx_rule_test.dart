@@ -128,15 +128,60 @@ void main() {
       'currency, "Approx." once one was converted', (tester) async {
     await mount(
       tester,
-      Scaffold(body: FinanceTotalView(total: total('USD', {'USD': 5000}))),
+      Scaffold(
+        body: FinanceTotalView(
+          total: total('USD', {'USD': 5000}),
+          fx: const FxSettings(displayCurrency: 'USD', usdToCny: '7.2'),
+        ),
+      ),
     );
     expect(find.textContaining('Approx.'), findsNothing);
     await mount(
       tester,
       Scaffold(
-        body: FinanceTotalView(total: total('USD', {'USD': 5000, 'CNY': 700})),
+        body: FinanceTotalView(
+          total: total('USD', {'USD': 5000, 'CNY': 700}),
+          fx: const FxSettings(displayCurrency: 'USD', usdToCny: '7.2'),
+        ),
       ),
     );
     expect(find.textContaining('Approx.'), findsOneWidget);
+  });
+
+  testWidgets('a missing foreign rate does not make a same-currency known '
+      'portion approximate', (tester) async {
+    const fx = FxSettings(displayCurrency: 'USD');
+    final partial = aggregateAmounts([
+      FinanceAmount.money(const Money('USD', 5000)),
+      FinanceAmount.money(const Money('EUR', 2400)),
+    ], fx);
+    await mount(
+      tester,
+      Scaffold(
+        body: FinanceTotalView(total: partial, fx: fx),
+      ),
+    );
+    expect(partial.formatted, r'$50.00');
+    expect(partial.missingFx, 1);
+    expect(find.textContaining('Approx.'), findsNothing);
+  });
+
+  testWidgets('a genuinely converted portion is still approximate when '
+      'another currency has no rate', (tester) async {
+    const fx = FxSettings(displayCurrency: 'USD', usdToCny: '7.2');
+    final partial = aggregateAmounts([
+      FinanceAmount.money(const Money('USD', 5000)),
+      FinanceAmount.money(const Money('CNY', 720)),
+      FinanceAmount.money(const Money('EUR', 2400)),
+    ], fx);
+    await mount(
+      tester,
+      Scaffold(
+        body: FinanceTotalView(total: partial, fx: fx),
+      ),
+    );
+    expect(partial.formatted, r'$51.00');
+    expect(partial.missingFx, 1);
+    expect(find.text('Approx. \$51.00 USD'), findsOneWidget);
   });
 }

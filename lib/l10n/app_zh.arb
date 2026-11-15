@@ -599,6 +599,8 @@
   "financeTitle": "费用",
   "financeScope": "统计范围",
   "financeMonthlyReference": "月费用参考",
+  "r21FinanceScopeCurrency": "范围与币种",
+  "r21FinanceKnownPart": "已知部分",
   "financeMonthlyNotPaid": "续费价摊月 + 按量估算，不等于本月实付。",
   "financeUpcomingRenewals": "未来 30 天预计续费",
   "financeRecentPayments": "付款记录",

@@ -1233,6 +1233,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get financeMonthlyReference => 'Monthly cost reference';
 
   @override
+  String get r21FinanceScopeCurrency => 'Scope and currency';
+
+  @override
+  String get r21FinanceKnownPart => 'Known portion';
+
+  @override
   String get financeMonthlyNotPaid =>
       'Renewal prices spread monthly, plus metered estimates. Not what you paid this month.';
 
