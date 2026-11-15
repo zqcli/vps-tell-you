@@ -76,7 +76,7 @@ class HardwareInformationCard extends StatelessWidget {
       title: context.l10n.r6IpIpv6,
       value: data?.ipv6,
       mono: true,
-      maxLines: 3,
+      wrap: true,
     );
     // Three columns need ~100 px per tile; large text or narrow screens fall
     // back to two (then one) columns instead of clipping values.
@@ -144,7 +144,7 @@ class _HardwareTile extends StatelessWidget {
     required this.value,
     this.known = true,
     this.mono = false,
-    this.maxLines = 1,
+    this.wrap = false,
   });
   final IconData icon;
   final String title;
@@ -155,21 +155,13 @@ class _HardwareTile extends StatelessWidget {
   /// `false` greys a composite value (traffic) whose quota is unknown.
   final bool known;
   final bool mono;
-  final int maxLines;
+  final bool wrap;
 
   /// Single-line tiles never break a value mid-token ("1000 GiB/" + "mo"):
   /// the value shrinks to fit, down to [_minFit] of its size, and only then
-  /// ellipsizes (long user values such as a hostname). The multi-line IPv6
-  /// tile ([maxLines] > 1) wraps instead.
+  /// ellipsizes (long user values such as a hostname). IPv6 wraps fully.
   Widget _value(BuildContext context, String text, TextStyle style) {
-    if (maxLines > 1) {
-      return Text(
-        text,
-        maxLines: maxLines,
-        overflow: TextOverflow.ellipsis,
-        style: style,
-      );
-    }
+    if (wrap) return Text(text, style: style);
     final lineHeight = MediaQuery.textScalerOf(context).scale(16) * 1.25;
     return SizedBox(
       height: lineHeight,

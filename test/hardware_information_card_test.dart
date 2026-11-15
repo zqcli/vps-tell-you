@@ -257,6 +257,76 @@ void main() {
     },
   );
 
+  testWidgets(
+    'long IPv6 wraps completely at 320 pt with real font and 2x text',
+    (tester) async {
+      const addresses = [
+        '2001:db8:1234:5678:90ab:cdef:1234:5678',
+        'fedc:ba98:7654:3210:fedc:ba98:7654:3210',
+      ];
+      expect(addresses.last.length, 39);
+      final fontPath =
+          Platform.environment['VPS_I18N_FONT'] ??
+          (File('/Library/Fonts/Arial Unicode.ttf').existsSync()
+              ? '/Library/Fonts/Arial Unicode.ttf'
+              : 'assets/fonts/DejaVuSansMono.ttf');
+      await tester.runAsync(() async {
+        // The address has an explicit Menlo family; load real glyphs for that
+        // family rather than accidentally measuring the default Ahem test font.
+        final loader = FontLoader('Menlo')
+          ..addFont(File(fontPath).readAsBytes().then(ByteData.sublistView));
+        await loader.load();
+      });
+      tester.view.physicalSize = const Size(320, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      for (final scale in [2.0, 3.0]) {
+        for (final address in addresses) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: appTheme(),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: HardwareInformationCard(
+                    ServerResources(ipv6: address),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final tile = find.byKey(const ValueKey('hardware-ipv6'));
+          final value = find.descendant(of: tile, matching: find.text(address));
+          expect(value, findsOneWidget);
+          await tester.ensureVisible(value);
+          await tester.pumpAndSettle();
+          final paragraph = tester.renderObject<RenderParagraph>(value);
+          expect(
+            paragraph.didExceedMaxLines,
+            isFalse,
+            reason: '$address must not be truncated at ${scale}x',
+          );
+          expect(
+            paragraph.size.height,
+            greaterThan(14 * scale * 1.25),
+            reason: 'address wraps',
+          );
+          expect(
+            tester.getRect(value).bottom,
+            lessThanOrEqualTo(tester.getRect(tile).bottom),
+          );
+          expect(tester.takeException(), isNull);
+        }
+      }
+    },
+  );
+
   for (final locale in ['en', 'zh']) {
     for (final width in [390.0, 440.0]) {
       testWidgets('$locale traffic value is one unbroken line at '
