@@ -386,7 +386,7 @@ class AppTabBarState extends State<AppTabBar>
         final w = (1 - (_lens.centre - i).abs()).clamp(0.0, 1.0);
         final color = Color.lerp(idle, p.primary, w)!;
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -404,6 +404,7 @@ class AppTabBarState extends State<AppTabBar>
                 style: TextStyle(
                   fontSize: 11,
                   height: 1.2,
+                  letterSpacing: 0,
                   fontWeight: w > .5 ? FontWeight.w600 : FontWeight.w400,
                   color: color,
                 ),
