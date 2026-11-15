@@ -1257,6 +1257,7 @@
       }
     }
   },
+  "r21ServersMonthlyKnownPart": "Monthly cost: known portion",
   "uiServersArchive": "Archive",
   "uiServersReset": "Reset",
   "uiServersShowCount": "{count, plural, one{Show 1 Server} other{Show {count} Servers}}",
@@ -3170,7 +3171,7 @@
   "r18PrivacyLinkCopied": "Privacy policy link copied",
   "r18PrivacyUnavailable": "Couldn’t load the privacy policy.",
   "r18PrivacyPublicFooter": "The same text is published at the link above.",
-  "r20ServersMonthlyCost": "Monthly cost",
+  "r20ServersMonthlyCost": "Cost/mo",
   "r20FxRatesSection": "Reference rates",
   "r20ToolsTcpTile": "TCP Test",
   "r20PeriodShortMonth": "mo",

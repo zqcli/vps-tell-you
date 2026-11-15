@@ -262,6 +262,10 @@ class _ServerListState extends State<ServerList> {
     final monthly = showStats && all.isNotEmpty
         ? FinanceScope.of(c, null).monthly
         : null;
+    final showMonthlyAmount =
+        monthly != null && monthly.covered > 0 && monthly.missingFx == 0;
+    final partialMonthly =
+        monthly != null && showMonthlyAmount && !monthly.complete;
     final big = MediaQuery.textScalerOf(context).scale(14) > 20;
     final activeFilters = <String>[
       if (c.listState.filter == ServerFilter.favorites) l10n.serverFavorites,
@@ -354,33 +358,52 @@ class _ServerListState extends State<ServerList> {
       if (monthly != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-          child: AppMetricStrip(
-            keepRow: true,
-            metrics: [
-              AppMetric(
-                label: l10n.serverExpired,
-                value: '${summary.overdue}',
-                valueColor: summary.overdue > 0 ? p.red : null,
-                onTap: () => selectDue(DueFilter.overdue),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppMetricStrip(
+                keepRow: true,
+                metrics: [
+                  AppMetric(
+                    label: l10n.serverExpired,
+                    value: '${summary.overdue}',
+                    valueColor: summary.overdue > 0 ? p.red : null,
+                    onTap: () => selectDue(DueFilter.overdue),
+                  ),
+                  AppMetric(
+                    label: l10n.uiServersDueSoon,
+                    value: '${summary.pending - summary.overdue}',
+                    semanticLabel: l10n.r21ServersDueSoonSemantics(
+                      summary.pending - summary.overdue,
+                    ),
+                    valueColor: summary.pending - summary.overdue > 0
+                        ? p.amber
+                        : null,
+                    onTap: () => selectDue(DueFilter.next30),
+                  ),
+                  AppMetric(
+                    label: l10n.r20ServersMonthlyCost,
+                    value: showMonthlyAmount ? monthly.formatted : '—',
+                    semanticLabel: partialMonthly
+                        ? '${l10n.r21ServersMonthlyKnownPart} ${monthly.formatted}'
+                        : showMonthlyAmount
+                        ? '${l10n.financeMonthlyReference} ${monthly.formatted}'
+                        : '${l10n.financeMonthlyReference}. ${l10n.financeUnknownZeroNote}',
+                    onTap: widget.onOpenCosts,
+                  ),
+                ],
               ),
-              AppMetric(
-                label: l10n.uiServersDueSoon,
-                value: '${summary.pending - summary.overdue}',
-                semanticLabel: l10n.r21ServersDueSoonSemantics(
-                  summary.pending - summary.overdue,
+              if (partialMonthly)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: ExcludeSemantics(
+                    child: Text(
+                      l10n.r21ServersMonthlyKnownPart,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(fontSize: 12.5, color: p.amber),
+                    ),
+                  ),
                 ),
-                valueColor: summary.pending - summary.overdue > 0
-                    ? p.amber
-                    : null,
-                onTap: () => selectDue(DueFilter.next30),
-              ),
-              AppMetric(
-                label: l10n.r20ServersMonthlyCost,
-                value: monthly.covered > 0 && monthly.missingFx == 0
-                    ? monthly.formatted
-                    : '—',
-                onTap: widget.onOpenCosts,
-              ),
             ],
           ),
         ),

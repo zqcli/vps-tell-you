@@ -1468,6 +1468,7 @@
       }
     }
   },
+  "r21ServersMonthlyKnownPart": "月费用仅含已知部分",
   "uiServersArchive": "归档",
   "uiServersReset": "重置",
   "uiServersShowCount": "显示 {count} 台",

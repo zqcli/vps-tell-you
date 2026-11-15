@@ -3996,6 +3996,12 @@ abstract class AppLocalizations {
   /// **'{count} 台服务器在今天至 29 天后到期，不包括已过期及 30 天后到期的服务器。'**
   String r21ServersDueSoonSemantics(int count);
 
+  /// No description provided for @r21ServersMonthlyKnownPart.
+  ///
+  /// In zh, this message translates to:
+  /// **'月费用仅含已知部分'**
+  String get r21ServersMonthlyKnownPart;
+
   /// No description provided for @uiServersArchive.
   ///
   /// In zh, this message translates to:

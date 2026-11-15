@@ -2192,6 +2192,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get r21ServersMonthlyKnownPart => '月费用仅含已知部分';
+
+  @override
   String get uiServersArchive => '归档';
 
   @override

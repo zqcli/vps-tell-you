@@ -2524,6 +2524,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get r21ServersMonthlyKnownPart => 'Monthly cost: known portion';
+
+  @override
   String get uiServersArchive => 'Archive';
 
   @override
@@ -5586,7 +5589,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The same text is published at the link above.';
 
   @override
-  String get r20ServersMonthlyCost => 'Monthly cost';
+  String get r20ServersMonthlyCost => 'Cost/mo';
 
   @override
   String get r20FxRatesSection => 'Reference rates';
