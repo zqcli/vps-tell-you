@@ -8,7 +8,7 @@
 
 **本地优先的个人 VPS 台账：记账、到期提醒，顺手 SSH / SFTP。**
 
-[![版本](https://img.shields.io/badge/version-0.8.0-blue)](CHANGELOG.md)
+[![版本](https://img.shields.io/badge/version-0.9.0-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/zqcli/vps-tell-you)](https://github.com/zqcli/vps-tell-you/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/zqcli/vps-tell-you/ci.yml?branch=dev&label=CI)](https://github.com/zqcli/vps-tell-you/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -18,6 +18,8 @@
 <img src="docs/images/zh/hero.png" alt="VPS Tell You 预览" width="800">
 
 </div>
+
+> 本页图片来自上一版界面；0.9.0 候选的实际验证范围见 [状态记录](docs/STATUS.md)。
 
 ## 为什么做它
 
@@ -131,7 +133,7 @@
 
 ## 安装
 
-本分支为 **0.8.0+2 集成候选（未发布）**，整合新版配色、导航与交互，以及数据、长列表和 SFTP 工程优化（见 [更新记录](CHANGELOG.md)）。从源码构建请使用 Flutter 3.47.6（stable）。
+本分支为 **0.9.0+1 集成候选（未发布）**，正在承接 G 界面与既有功能（见 [更新记录](CHANGELOG.md)）。从源码构建请使用 Flutter 3.47.6（stable）。
 
 ```sh
 git clone https://github.com/zqcli/vps-tell-you.git

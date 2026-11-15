@@ -8,7 +8,7 @@
 
 **A local-first ledger for your personal VPS fleet: costs, renewals, and quick SSH / SFTP.**
 
-[![Version](https://img.shields.io/badge/version-0.8.0-blue)](CHANGELOG.en.md)
+[![Version](https://img.shields.io/badge/version-0.9.0-blue)](CHANGELOG.en.md)
 [![Release](https://img.shields.io/github/v/release/zqcli/vps-tell-you)](https://github.com/zqcli/vps-tell-you/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/zqcli/vps-tell-you/ci.yml?branch=dev&label=CI)](https://github.com/zqcli/vps-tell-you/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -18,6 +18,8 @@
 <img src="docs/images/en/hero.png" alt="VPS Tell You preview" width="800">
 
 </div>
+
+> Images on this page show the previous interface; see [status](docs/STATUS.md) for the scope of 0.9.0 candidate verification.
 
 ## Why
 
@@ -131,7 +133,7 @@ For the full boundaries see the [developer guide](docs/DEVELOPMENT.md) (Chinese)
 
 ## Install
 
-This branch contains the **0.8.0+2 integration candidate (unreleased)**, combining the redesigned colours, navigation and interactions with data, long-list and SFTP engineering improvements (see the [changelog](CHANGELOG.en.md)). Build from source with Flutter 3.47.6 (stable).
+This branch contains the **0.9.0+1 integration candidate (unreleased)**, integrating the G interface with existing functionality (see the [changelog](CHANGELOG.en.md)). Build from source with Flutter 3.47.6 (stable).
 
 ```sh
 git clone https://github.com/zqcli/vps-tell-you.git

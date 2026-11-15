@@ -1,8 +1,8 @@
 # VPS Tell You 开发者指南
 
-> 面向使用者的介绍见根目录 [README](../README.md)（[English](../README.en.md)）。本文记录当前 0.8.0 开发分支的代码结构、数据规则与验证要求。
+> 面向使用者的介绍见根目录 [README](../README.md)（[English](../README.en.md)）。本文记录当前 0.9.0 集成候选的代码结构、数据规则与验证要求。
 
-VPS Tell You 是本地优先的个人 VPS 台账，Flutter 原生应用。当前集成候选为 **0.8.0+2（未发布）**，结合新版配色、导航和交互与工程组织、性能优化；数据库仍为 schema v14，备份写入 v2 并兼容读取 v1/v2，无新增依赖。界面规范见 [MOBILE_UI_REDESIGN](MOBILE_UI_REDESIGN.md)，更新记录见 [CHANGELOG](../CHANGELOG.md)。Android / iOS 是产品平台，Linux 用于开发与自动验证。
+VPS Tell You 是本地优先的个人 VPS 台账，Flutter 原生应用。当前集成候选为 **0.9.0+1（未发布）**，正在承接 G 界面及现有功能；数据库仍为 schema v14，备份写入 v2 并兼容读取 v1/v2，无新增依赖。界面规范见 [MOBILE_UI_REDESIGN](MOBILE_UI_REDESIGN.md)，更新记录见 [CHANGELOG](../CHANGELOG.md)。Android / iOS 是产品平台，Linux 用于开发与自动验证。
 
 ## 当前可以做什么
 
@@ -17,7 +17,7 @@ VPS Tell You 是本地优先的个人 VPS 台账，Flutter 原生应用。当前
 - 费用总览、原币小计、已知 / 未知 / 不适用 / 缺汇率覆盖率、厂商与分组分布、未来 30 天及六个自然月预测和明细
 - 已付款记录、1–3 个周期续期、重复提交保护与安全撤销；保留历史独立账户账单；只记账，不向厂商支付
 - 带日期的手动 USD / EUR 对 CNY 参考汇率；变更不重写历史原币金额
-- 独立 / 引用资料的剩余价值计算器（费用汇总下方和工具页均可打开）、可选报价及手续费结算、只含计算信息的复制与 PNG 预览 / 本地保存
+- 独立 / 引用资料的剩余价值计算器（费用页和工具页均可打开）、可选报价及手续费结算、只含计算信息的复制与 PNG 预览 / 分享
 
 - 密码 / SSH 私钥导入、编辑、搜索、关联查看、替换 / 解除及删除影响确认
 - 原生 SecretStore；SQLite 仅保存元数据与不透明引用，失败不降级到明文
