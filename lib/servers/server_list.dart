@@ -414,9 +414,15 @@ class _ServerListState extends State<ServerList> {
         child: LayoutBuilder(
           builder: (context, box) {
             // The segment receives 5/9 of the row after More (48pt) and the
-            // 8pt gap; each half has 2pt outer and 6pt label insets.
+            // 8pt gap; each half has 2pt outer and 6pt label insets plus
+            // Cupertino's 0.5pt divider allowance.
             final style = DefaultTextStyle.of(context).style.merge(
-              const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+              TextStyle(
+                fontSize: 13.5,
+                fontWeight: MediaQuery.boldTextOf(context)
+                    ? FontWeight.w700
+                    : FontWeight.w600,
+              ),
             );
             var widestLabel = 0.0;
             for (final label in categories.values) {
@@ -430,8 +436,8 @@ class _ServerListState extends State<ServerList> {
               painter.dispose();
             }
             widestLabel *= 1.02;
-            final rowLabelWidth = (box.maxWidth - 56) * 5 / 9 / 2 - 14;
-            final fullLabelWidth = box.maxWidth / 2 - 14;
+            final rowLabelWidth = (box.maxWidth - 56) * 5 / 9 / 2 - 14.5;
+            final fullLabelWidth = box.maxWidth / 2 - 14.5;
             final stack =
                 big || box.maxWidth < 320 || widestLabel > rowLabelWidth;
             final multiline =

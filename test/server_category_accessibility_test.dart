@@ -39,14 +39,16 @@ void main() {
   });
 
   for (final locale in ['en', 'zh']) {
-    for (final (width, scale, total, favoriteCount) in [
-      (320.0, 2.0, 14, 12),
-      (390.0, 1.3, 14, 12),
-      (390.0, 1.0, 102, 100),
-      (390.0, 1.0, 4, 2),
+    for (final (width, scale, total, favoriteCount, boldText) in [
+      (320.0, 2.0, 14, 12, false),
+      (390.0, 1.3, 14, 12, false),
+      (390.0, 1.0, 102, 100, false),
+      (390.0, 1.0, 4, 2, false),
+      (395.0, 1.0, 4, 2, true),
+      (408.5, 1.0, 4, 2, true),
     ]) {
       testWidgets(
-        '$locale category labels fit at $width / ${scale}x ($total/$favoriteCount)',
+        '$locale category labels fit at $width / ${scale}x ($total/$favoriteCount, bold=$boldText)',
         (tester) async {
           for (var index = 0; index < total; index++) {
             await store.saveServer(
@@ -96,8 +98,10 @@ void main() {
                   ),
                 ),
                 builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(context)
-                      .copyWith(textScaler: TextScaler.linear(scale)),
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: TextScaler.linear(scale),
+                    boldText: boldText,
+                  ),
                   child: child!,
                 ),
                 home: ServerList(controller: ledger),
@@ -115,6 +119,9 @@ void main() {
             void expectWhole(Finder text) {
               expect(text, findsOneWidget);
               final paragraph = tester.renderObject<RenderParagraph>(text);
+              if (boldText) {
+                expect(paragraph.text.style?.fontWeight, FontWeight.w700);
+              }
               expect(paragraph.didExceedMaxLines, isFalse);
               expect(
                 paragraph.size.height + 0.1,
@@ -141,6 +148,28 @@ void main() {
               expect(node.hasAction(ui.SemanticsAction.tap), isTrue);
             }
 
+            if (boldText &&
+                locale == 'en' &&
+                fontPath == '/System/Library/Fonts/SFNS.ttf') {
+              final paragraph = tester.renderObject<RenderParagraph>(favorites);
+              final widths = <FontWeight, double>{};
+              for (final weight in [FontWeight.w600, FontWeight.w700]) {
+                final painter = TextPainter(
+                  text: TextSpan(
+                    text: 'Favorites $favoriteCount',
+                    style: paragraph.text.style?.copyWith(fontWeight: weight),
+                  ),
+                  textDirection: TextDirection.ltr,
+                  textScaler: TextScaler.linear(scale),
+                )..layout();
+                widths[weight] = painter.width;
+                painter.dispose();
+              }
+              expect(
+                widths[FontWeight.w700]!,
+                greaterThan(widths[FontWeight.w600]!),
+              );
+            }
             expectWhole(all);
             expectWhole(favorites);
             if (locale == 'en' &&
