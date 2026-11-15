@@ -378,6 +378,9 @@ class _FinancePageState extends State<FinancePage> {
               AppSegmented<bool>(
                 key: const ValueKey('finance-split'),
                 margin: EdgeInsets.zero,
+                maxLines: MediaQuery.textScalerOf(context).scale(13.5) > 20
+                    ? 2
+                    : 1,
                 options: {
                   true: l10n.financeByVendor,
                   false: l10n.financeByGroup,

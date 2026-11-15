@@ -125,6 +125,7 @@ void main() {
     required Brightness brightness,
     double width = 390,
     double scale = 1,
+    bool inheritRealFont = false,
   }) async {
     tester.view.physicalSize = Size(width, 844);
     tester.view.devicePixelRatio = 1;
@@ -166,7 +167,14 @@ void main() {
               .copyWith(textScaler: TextScaler.linear(scale)),
           child: RepaintBoundary(
             key: const ValueKey('finance-summary-evidence'),
-            child: child,
+            child: inheritRealFont
+                ? DefaultTextStyle.merge(
+                    style: const TextStyle(
+                      fontFamily: 'Finance summary review',
+                    ),
+                    child: child!,
+                  )
+                : child,
           ),
         ),
         home: HomeShell(controller: ledger),
@@ -1014,6 +1022,199 @@ void main() {
     expect(find.text(l10n.financeNoKnownRenewals), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final language in ['zh', 'en']) {
+    for (final brightness in Brightness.values) {
+      for (final size in [(390.0, 1.0), (320.0, 2.0)]) {
+        testWidgets(
+          '$language ${brightness.name} distribution labels stay readable and '
+          'interactive at ${size.$1}px/${size.$2}x',
+          (tester) async {
+            await store.saveGroup('East group');
+            await store.saveGroup('West group');
+            final groups = await store.groups();
+            final east = groups.firstWhere((g) => g.name == 'East group');
+            final west = groups.firstWhere((g) => g.name == 'West group');
+            for (final item in [
+              ('east', 'East provider', east.id, 12000),
+              ('west', 'West provider', west.id, 6000),
+            ]) {
+              await store.saveServer(
+                ServerRecord(
+                  id: item.$1,
+                  name: 'Server ${item.$1}',
+                  vendor: item.$2,
+                  groupId: item.$3,
+                  billing: BillingKind.metered,
+                  currency: 'CNY',
+                  amountMinor: item.$4,
+                  createdAt: now,
+                  updatedAt: now,
+                ),
+                isNew: true,
+              );
+            }
+            await ledger.refresh();
+            final before = (await store.exportLedgerBackup()).encode();
+            final semantics = tester.ensureSemantics();
+            try {
+              await mount(
+                tester,
+                language: language,
+                brightness: brightness,
+                width: size.$1,
+                scale: size.$2,
+                inheritRealFont: true,
+              );
+              final split = find.byKey(const ValueKey('finance-split'));
+              await reveal(tester, split);
+              final l10n = AppLocalizations.of(tester.element(split));
+              final labels = [l10n.financeByVendor, l10n.financeByGroup];
+              Finder label(String text) =>
+                  find.descendant(of: split, matching: find.text(text));
+              await capture(
+                tester,
+                '$language-${brightness.name}-${size.$1.toInt()}x${size.$2.toInt()}-distribution-provider',
+              );
+
+              void checkLabels({required bool vendorSelected}) {
+                final bounds = tester.getRect(split);
+                for (var i = 0; i < labels.length; i++) {
+                  final target = label(labels[i]);
+                  expect(target, findsOneWidget);
+                  final paragraph = tester.renderObject<RenderParagraph>(
+                    target,
+                  );
+                  expect(
+                    paragraph.text.style?.fontFamily,
+                    'Finance summary review',
+                  );
+                  expect(paragraph.textScaler.scale(13.5), 13.5 * size.$2);
+                  expect(
+                    paragraph.didExceedMaxLines,
+                    isFalse,
+                    reason: labels[i],
+                  );
+                  expect(
+                    tester.widget<Text>(target).maxLines,
+                    size.$2 == 1 ? 1 : 2,
+                  );
+                  expect(
+                    tester.getSemantics(target),
+                    isSemantics(
+                      label: labels[i],
+                      isButton: true,
+                      hasTapAction: true,
+                      isInMutuallyExclusiveGroup: true,
+                      isSelected: (i == 0) == vendorSelected,
+                    ),
+                  );
+                  // Each whole word must have glyph boxes on one line and stay
+                  // inside its own segment, including after selection changes.
+                  final origin = paragraph.localToGlobal(Offset.zero);
+                  var start = 0;
+                  for (final word in labels[i].split(' ')) {
+                    final boxes = paragraph.getBoxesForSelection(
+                      TextSelection(
+                        baseOffset: start,
+                        extentOffset: start + word.length,
+                      ),
+                    );
+                    expect(boxes, hasLength(1), reason: word);
+                    final box = boxes.single;
+                    expect(
+                      origin.dx + box.left,
+                      greaterThanOrEqualTo(
+                        (i == 0 ? bounds.left : bounds.center.dx) - .5,
+                      ),
+                    );
+                    expect(
+                      origin.dx + box.right,
+                      lessThanOrEqualTo(
+                        (i == 0 ? bounds.center.dx : bounds.right) + .5,
+                      ),
+                    );
+                    expect(
+                      origin.dy + box.top,
+                      greaterThanOrEqualTo(bounds.top - .5),
+                    );
+                    expect(
+                      origin.dy + box.bottom,
+                      lessThanOrEqualTo(bounds.bottom + .5),
+                    );
+                    start += word.length + 1;
+                  }
+                }
+              }
+
+              checkLabels(vendorSelected: true);
+              final vendorSlice = find.byKey(
+                const ValueKey('finance-slice-vendor-legacy:East provider'),
+              );
+              await reveal(tester, vendorSlice);
+              await tester.tap(vendorSlice);
+              await tester.pumpAndSettle();
+              expect(
+                tester
+                    .widget<FinanceDetailPage>(find.byType(FinanceDetailPage))
+                    .vendor,
+                'legacy:East provider',
+              );
+              expect(find.text('Server east'), findsOneWidget);
+              expect(find.text('Server west'), findsNothing);
+              await tester.tap(
+                find.byKey(const ValueKey('app-nav-back')).hitTestable(),
+              );
+              await tester.pumpAndSettle();
+
+              await reveal(tester, split);
+              await tester.tap(label(l10n.financeByGroup));
+              await tester.pumpAndSettle();
+              checkLabels(vendorSelected: false);
+              await capture(
+                tester,
+                '$language-${brightness.name}-${size.$1.toInt()}x${size.$2.toInt()}-distribution-group',
+              );
+              final groupSlice = find.byKey(
+                ValueKey('finance-slice-group-${west.id}'),
+              );
+              await reveal(tester, groupSlice);
+              await tester.tap(groupSlice);
+              await tester.pumpAndSettle();
+              expect(
+                tester
+                    .widget<FinanceDetailPage>(find.byType(FinanceDetailPage))
+                    .groupId,
+                west.id,
+              );
+              expect(find.text('Server west'), findsOneWidget);
+              expect(find.text('Server east'), findsNothing);
+              await tester.tap(
+                find.byKey(const ValueKey('app-nav-back')).hitTestable(),
+              );
+              await tester.pumpAndSettle();
+
+              await reveal(tester, split);
+              checkLabels(vendorSelected: false);
+              await tester.tap(label(l10n.financeByVendor));
+              await tester.pumpAndSettle();
+              checkLabels(vendorSelected: true);
+              expect(
+                find.byKey(
+                  const ValueKey('finance-slice-vendor-legacy:East provider'),
+                ),
+                findsOneWidget,
+              );
+              expect((await store.exportLedgerBackup()).encode(), before);
+              expect(tester.takeException(), isNull);
+            } finally {
+              semantics.dispose();
+            }
+          },
+        );
+      }
+    }
+  }
 
   testWidgets('320px double-text distribution renders ordinary and maximum '
       'amounts without losing their drilldowns', (tester) async {
