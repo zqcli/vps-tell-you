@@ -249,7 +249,8 @@ class AppSegmented<T extends Object> extends StatelessWidget {
     required this.onChanged,
     this.compact = false,
     this.margin,
-  });
+    this.maxLines = 1,
+  }) : assert(maxLines > 0);
 
   /// Ordered map of value → label.
   final Map<T, String> options;
@@ -263,9 +264,47 @@ class AppSegmented<T extends Object> extends StatelessWidget {
   /// [compact].
   final EdgeInsetsGeometry? margin;
 
+  /// Maximum lines for each segment label. Defaults to one. Multiline labels
+  /// reserve this many lines so Cupertino does not clip wrapped text.
+  final int maxLines;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    Widget label(MapEntry<T, String> option) {
+      final style = TextStyle(
+        fontSize: compact ? 13.0 : 13.5,
+        fontWeight: option.key == value ? FontWeight.w600 : FontWeight.w500,
+        color: p.text,
+      );
+      final text = Text(
+        option.value,
+        maxLines: maxLines,
+        textAlign: maxLines == 1 ? null : TextAlign.center,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      );
+      if (maxLines == 1) return text;
+
+      // Cupertino measures segment height at the control's full width, even
+      // though the label wraps within one segment. Reserve its line height.
+      final painter = TextPainter(
+        text: TextSpan(
+          text: option.value,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final height = painter.height * maxLines;
+      painter.dispose();
+      return SizedBox(
+        height: height,
+        child: Center(child: text),
+      );
+    }
+
     final control = CupertinoSlidingSegmentedControl<T>(
       groupValue: options.containsKey(value) ? value : null,
       backgroundColor: p.fill,
@@ -283,16 +322,7 @@ class AppSegmented<T extends Object> extends StatelessWidget {
               horizontal: compact ? 9 : 6,
               vertical: compact ? 4 : 6,
             ),
-            child: Text(
-              e.value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: compact ? 13 : 13.5,
-                fontWeight: e.key == value ? FontWeight.w600 : FontWeight.w500,
-                color: p.text,
-              ),
-            ),
+            child: label(e),
           ),
       },
     );
