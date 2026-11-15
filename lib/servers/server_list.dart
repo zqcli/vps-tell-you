@@ -310,6 +310,7 @@ class _ServerListState extends State<ServerList> {
     final segment = AppSegmented<ServerFilter>(
       key: const ValueKey('server-category'),
       margin: EdgeInsets.zero,
+      maxLines: big ? 2 : 1,
       options: {
         ServerFilter.all: '${l10n.serverAll} ${all.length}',
         ServerFilter.favorites: '${l10n.serverFavorites} ${summary.favorites}',

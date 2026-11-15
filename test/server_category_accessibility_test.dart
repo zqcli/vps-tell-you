@@ -1,0 +1,185 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:vps_tell_you/core/app_theme.dart';
+import 'package:vps_tell_you/data/ledger_store.dart';
+import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
+import 'package:vps_tell_you/servers/ledger_controller.dart';
+import 'package:vps_tell_you/servers/server_list.dart';
+import 'package:vps_tell_you/servers/server_list_state.dart';
+import 'package:vps_tell_you/servers/server_record.dart';
+
+void main() {
+  late Directory directory;
+  late LedgerStore store;
+  late LedgerController ledger;
+  final now = DateTime(2026, 10, 6, 8);
+
+  setUp(() async {
+    sqfliteFfiInit();
+    directory = await Directory.systemTemp.createTemp('server-category-');
+    store = await LedgerStore.open(
+      factory: databaseFactoryFfiNoIsolate,
+      path: '${directory.path}/ledger.sqlite3',
+      clock: () => now,
+    );
+    for (var index = 0; index < 14; index++) {
+      await store.saveServer(
+        ServerRecord(
+          id: 'server-$index',
+          name: 'Server $index',
+          vendor: '',
+          createdAt: now,
+          updatedAt: now,
+          favorite: index < 12,
+        ),
+        isNew: true,
+      );
+    }
+    ledger = LedgerController(store, clock: () => now);
+    await ledger.refresh();
+  });
+
+  tearDown(() async {
+    ledger.dispose();
+    await store.close();
+    await directory.delete(recursive: true);
+  });
+
+  for (final locale in ['en', 'zh']) {
+    testWidgets(
+      '$locale category labels and counts fit and remain accessible',
+      (tester) async {
+        final fontPath =
+            Platform.environment['VPS_I18N_FONT'] ??
+            (File('/Library/Fonts/Arial Unicode.ttf').existsSync()
+                ? '/Library/Fonts/Arial Unicode.ttf'
+                : 'assets/fonts/DejaVuSansMono.ttf');
+        await tester.runAsync(() async {
+          final bytes = File(fontPath).readAsBytes();
+          for (final family in ['Category test font', 'CupertinoSystemText']) {
+            final loader = FontLoader(family)
+              ..addFont(bytes.then(ByteData.sublistView));
+            await loader.load();
+          }
+        });
+        tester.view.physicalSize = const Size(320, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final theme = appTheme();
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            MaterialApp(
+              locale: Locale(locale),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              theme: theme.copyWith(
+                textTheme: theme.textTheme.apply(
+                  fontFamily: 'Category test font',
+                ),
+              ),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(2)),
+                child: child!,
+              ),
+              home: ServerList(controller: ledger),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final all = find.text(locale == 'en' ? 'All 14' : '全部 14');
+          final favorites = find.text(
+            locale == 'en' ? 'Favorites 12' : '常用 12',
+          );
+          final control = find.byType(
+            CupertinoSlidingSegmentedControl<ServerFilter>,
+          );
+
+          void expectWhole(Finder text) {
+            expect(text, findsOneWidget);
+            final paragraph = tester.renderObject<RenderParagraph>(text);
+            expect(paragraph.didExceedMaxLines, isFalse);
+            expect(
+              paragraph.size.height + 0.1,
+              greaterThanOrEqualTo(paragraph.textSize.height),
+              reason: 'the segmented control must allocate full wrapped height',
+            );
+            final rect = tester.getRect(text);
+            final bounds = tester.getRect(control);
+            expect(rect.left, greaterThanOrEqualTo(0));
+            expect(rect.right, lessThanOrEqualTo(320));
+            expect(rect.top, greaterThanOrEqualTo(bounds.top));
+            expect(rect.bottom, lessThanOrEqualTo(bounds.bottom));
+          }
+
+          void expectSelection(Finder text, bool selected) {
+            final node = tester.getSemantics(text).getSemanticsData();
+            expect(node.label, tester.widget<Text>(text).data);
+            expect(node.flagsCollection.isButton, isTrue);
+            expect(
+              node.flagsCollection.isSelected,
+              selected ? ui.Tristate.isTrue : ui.Tristate.isFalse,
+            );
+            expect(node.hasAction(ui.SemanticsAction.tap), isTrue);
+          }
+
+          expectWhole(all);
+          expectWhole(favorites);
+          expectSelection(all, true);
+          expectSelection(favorites, false);
+          await tester.tap(favorites);
+          await tester.pumpAndSettle();
+          expect(ledger.listState.filter, ServerFilter.favorites);
+          expectWhole(all);
+          expectWhole(favorites);
+          expectSelection(all, false);
+          expectSelection(favorites, true);
+          final allNode = tester.getSemantics(all);
+          allNode.owner!.performAction(allNode.id, ui.SemanticsAction.tap);
+          await tester.pumpAndSettle();
+          expect(ledger.listState.filter, ServerFilter.all);
+          expectSelection(all, true);
+          expectSelection(favorites, false);
+
+          ledger.listState.updateFilters(category: ServerFilter.pending);
+          await tester.pumpAndSettle();
+          expect(
+            tester
+                .widget<CupertinoSlidingSegmentedControl<ServerFilter>>(control)
+                .groupValue,
+            isNull,
+          );
+          expectSelection(all, false);
+          expectSelection(favorites, false);
+
+          ledger.listState.updateFilters(category: ServerFilter.all);
+          ledger.listState.setGroup('');
+          await tester.pumpAndSettle();
+          expect(
+            tester
+                .widget<CupertinoSlidingSegmentedControl<ServerFilter>>(control)
+                .groupValue,
+            isNull,
+          );
+          expectSelection(all, false);
+          expectSelection(favorites, false);
+          await tester.tap(favorites);
+          await tester.pumpAndSettle();
+          expect(ledger.listState.groupFilter, isNull);
+          expect(ledger.listState.filter, ServerFilter.favorites);
+          expect(tester.takeException(), isNull);
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
+  }
+}
