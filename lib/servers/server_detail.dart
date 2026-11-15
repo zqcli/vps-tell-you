@@ -700,6 +700,71 @@ class ServerDetail extends StatelessWidget {
     return proxy == null ? base : '$base · ${l10n.r13ProxyVia(proxy.name)}';
   }
 
+  Widget _basicInfoSection(BuildContext context, ServerRecord s, String group) {
+    final l10n = context.l10n;
+    return LayoutBuilder(
+      builder: (context, box) {
+        Widget field(String label, String value, {String? placeholder}) {
+          if (!_isNarrow(context, box)) {
+            return AppKeyValueRow(
+              label: label,
+              value: value,
+              placeholder: placeholder,
+            );
+          }
+          final p = context.palette;
+          final empty = value.isEmpty;
+          return AppRow.custom(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(fontSize: 16, height: 1.3, color: p.text),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    empty ? (placeholder ?? '—') : value,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.35,
+                      color: empty ? p.text3 : p.text2,
+                      fontFeatures: kTabularFigures,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return AppSection(
+          header: l10n.serverBasicInfo,
+          children: [
+            field(
+              l10n.serverOperatingSystem,
+              s.os,
+              placeholder: l10n.serverNotEntered,
+            ),
+            field(l10n.serverGroup, group),
+            field(
+              l10n.uiDetailPurpose,
+              s.purpose,
+              placeholder: l10n.serverNotEntered,
+            ),
+            field(
+              l10n.uiDetailRegion,
+              s.region,
+              placeholder: l10n.serverNotEntered,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _connectionSection(BuildContext context, ServerRecord s) {
     final l10n = context.l10n;
     final config = controller.security.configFor(s.id);
@@ -1035,27 +1100,7 @@ class ServerDetail extends StatelessWidget {
                 },
               ),
             ),
-          AppSection(
-            header: l10n.serverBasicInfo,
-            children: [
-              AppKeyValueRow(
-                label: l10n.serverOperatingSystem,
-                value: s.os,
-                placeholder: l10n.serverNotEntered,
-              ),
-              AppKeyValueRow(label: l10n.serverGroup, value: groupName),
-              AppKeyValueRow(
-                label: l10n.uiDetailPurpose,
-                value: s.purpose,
-                placeholder: l10n.serverNotEntered,
-              ),
-              AppKeyValueRow(
-                label: l10n.uiDetailRegion,
-                value: s.region,
-                placeholder: l10n.serverNotEntered,
-              ),
-            ],
-          ),
+          _basicInfoSection(context, s, groupName),
           ServerProviderCard(controller: controller, server: s),
           if (s.notes.isNotEmpty) ...[
             DetailSectionHeader(l10n.serverNotes),
