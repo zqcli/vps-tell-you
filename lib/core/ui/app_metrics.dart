@@ -50,6 +50,7 @@ class AppMetric {
     required this.label,
     required this.value,
     this.valueColor,
+    this.semanticLabel,
     this.onTap,
   });
 
@@ -62,6 +63,10 @@ class AppMetric {
 
   /// Overrides the primary text colour (for example red for "overdue").
   final Color? valueColor;
+
+  /// Complete spoken label, including the value. Defaults to [label] and
+  /// [value] together when the visible caption needs no expansion.
+  final String? semanticLabel;
 
   /// Makes the column tappable (filters, drill-down). Keep the column's
   /// semantics as a button.
@@ -209,7 +214,7 @@ class AppMetricStrip extends StatelessWidget {
         Widget semantic(AppMetric m, Widget child) => Semantics(
           container: true,
           button: m.onTap != null,
-          label: '${m.label} ${m.value}',
+          label: m.semanticLabel ?? '${m.label} ${m.value}',
           excludeSemantics: true,
           onTap: m.onTap,
           child: m.onTap == null

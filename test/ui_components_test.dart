@@ -976,6 +976,59 @@ void main() {
       });
     }
 
+    for (final keepRow in [false, true]) {
+      testWidgets('complete spoken metric label keeps one tappable node '
+          '(keepRow: $keepRow)', (tester) async {
+        final semantics = tester.ensureSemantics();
+        try {
+          tester.view.physicalSize = const Size(320, 800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          var taps = 0;
+          const spoken = 'Due today through day 29, 2 servers';
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: appTheme(),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(2)),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: AppMetricStrip(
+                  keepRow: keepRow,
+                  metrics: [
+                    const AppMetric(label: 'Overdue', value: '1'),
+                    AppMetric(
+                      label: 'Due <30d',
+                      value: '2',
+                      semanticLabel: spoken,
+                      onTap: () => taps++,
+                    ),
+                    const AppMetric(label: 'Monthly', value: '3'),
+                  ],
+                ),
+              ),
+            ),
+          );
+          expect(find.text('Due <30d'), findsOneWidget);
+          expect(find.semantics.byLabel(spoken), findsOne);
+          expect(find.semantics.byLabel('Due <30d 2'), findsNothing);
+          expect(find.semantics.byLabel('Overdue 1'), findsOne);
+          expect(
+            tester.getSemantics(find.text('Due <30d')),
+            isSemantics(label: spoken, isButton: true, hasTapAction: true),
+          );
+          tester.semantics.tap(find.semantics.byLabel(spoken));
+          expect(taps, 1);
+          expect(tester.takeException(), isNull);
+        } finally {
+          semantics.dispose();
+        }
+      });
+    }
+
     testWidgets('tappable columns call back; onGradient renders white', (
       tester,
     ) async {
