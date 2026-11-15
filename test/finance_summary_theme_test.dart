@@ -490,8 +490,8 @@ void main() {
     for (final brightness in Brightness.values) {
       for (final size in [(390.0, 1.0), (320.0, 2.0)]) {
         testWidgets(
-          '$language ${brightness.name} forecast exposes unknown eligibility '
-          'and missing rates at ${size.$1}px/${size.$2}x',
+          '$language ${brightness.name} forecast exposes unknown eligibility, '
+          'missing rates and unknown amounts at ${size.$1}px/${size.$2}x',
           (tester) async {
             await addPrepaid(
               id: 'undated',
@@ -517,8 +517,29 @@ void main() {
               amount: 15000,
               due: const LedgerDate(2026, 11, 12),
             );
-            await ledger.refresh();
+            await addPrepaid(
+              id: 'unknown-amount',
+              currency: 'CNY',
+              amount: 12300,
+              due: const LedgerDate(2026, 10, 14),
+            );
             final before = (await store.exportLedgerBackup()).encode();
+            // A synthetic null amount is permitted by the schema, though the
+            // current form and backup validator cannot create this record.
+            final raw = await databaseFactoryFfiNoIsolate.openDatabase(
+              '${directory.path}/ledger.db',
+            );
+            expect(
+              await raw.update(
+                'servers',
+                {'amount_minor': null},
+                where: 'id = ?',
+                whereArgs: ['unknown-amount'],
+              ),
+              1,
+            );
+            final beforeRows = await raw.query('servers', orderBy: 'id');
+            await ledger.refresh();
             await mount(
               tester,
               language: language,
@@ -533,8 +554,10 @@ void main() {
                 find.descendant(of: chart, matching: find.text(text));
             final unknown = reason(l10n.r21FinanceRenewalsUnknown);
             final missing = reason(l10n.uiFinanceGapMissingFx(1));
+            final unknownAmount = reason(l10n.uiFinanceGapUnknown(1));
             expect(unknown, findsOneWidget);
             expect(missing, findsOneWidget);
+            expect(unknownAmount, findsOneWidget);
             expect(reason('¥120.00'), findsOneWidget);
             expect(
               find.descendant(
@@ -546,7 +569,7 @@ void main() {
 
             final semantics = tester.ensureSemantics();
             try {
-              for (final target in [unknown, missing]) {
+              for (final target in [unknown, missing, unknownAmount]) {
                 await reveal(tester, target);
                 final text = tester.widget<Text>(target);
                 final paragraph = tester.renderObject<RenderParagraph>(target);
@@ -591,6 +614,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(reason(l10n.r21FinanceRenewalsUnknown), findsOneWidget);
             expect(reason(l10n.uiFinanceGapMissingFx(1)), findsNothing);
+            expect(reason(l10n.uiFinanceGapUnknown(1)), findsNothing);
             expect(reason('¥150.00'), findsOneWidget);
             final open = find.byKey(const ValueKey('forecast-open'));
             await reveal(tester, open);
@@ -608,6 +632,16 @@ void main() {
             await tester.pumpAndSettle();
             await reveal(tester, find.byKey(const ValueKey('forecast-open')));
             expect(reason('¥150.00'), findsOneWidget);
+            expect(await raw.query('servers', orderBy: 'id'), beforeRows);
+            expect(
+              await raw.update(
+                'servers',
+                {'amount_minor': 12300},
+                where: 'id = ?',
+                whereArgs: ['unknown-amount'],
+              ),
+              1,
+            );
             expect((await store.exportLedgerBackup()).encode(), before);
             expect(tester.takeException(), isNull);
           },
