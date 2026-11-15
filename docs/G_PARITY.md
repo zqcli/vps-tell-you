@@ -9,7 +9,7 @@
 | S01, S07 | 首页添加、空台账/示例确认、无结果和失败状态 | `servers/server_list.dart`, `servers/server_add.dart`; `widget_test.dart`, `server_list_ui_test.dart` |
 | S02 | 搜索名称、地址/IPv6、提供商及其他字段，与筛选交集 | `servers/ledger_controller.dart`, `servers/server_list_state.dart`; `ipv6_search_test.dart`, `server_address_ui_test.dart` |
 | S03, S04, S05 | 全部/常用、独立待核对、分组/状态草稿、四种排序和两种不同清除语义 | `servers/server_list.dart`, `servers/server_list_state.dart`; `server_list_ui_test.dart`, `ledger_test.dart` |
-| S06 | 统计分别打开过期、未来 `[0,30)` 筛选和费用 tab | `servers/server_list.dart`, `home_shell.dart`; `server_list_ui_test.dart`（点击和日期边界；完整朗读语义修复进行中） |
+| S06 | 统计分别打开过期、未来 `[0,30)` 筛选和费用 tab | `servers/server_list.dart`, `home_shell.dart`; `server_list_ui_test.dart`, `ui_components_test.dart`（点击、边界与双语朗读语义） |
 | S08, S09, S10 | 行手势/菜单、复制地址或服务器、归档及限时撤销 | `servers/server_row.dart`, `servers/server_duplicate.dart`, `servers/server_archive.dart`; `server_duplicate_test.dart`, `server_list_ui_test.dart` |
 | S11 | 设置 → 分组管理；删除分组不删除服务器 | `settings/settings_page.dart`, `servers/server_management_pages.dart`; `tools_settings_navigation_test.dart`, `widget_test.dart`, `ledger_test.dart` |
 | S12, S13, S14 | 新建/编辑基本资料、硬件地址、计费与账期保护 | `servers/server_form.dart`, `servers/server_resource_fields.dart`; `server_resource_fields_test.dart`, `billing_due_auto_test.dart`, `finance_store_test.dart` |
