@@ -590,6 +590,68 @@ void main() {
       },
     );
 
+    for (final direction in TextDirection.values) {
+      testWidgets('large-title action remains tappable through collapse at '
+          '320px and 2x text ($direction)', (tester) async {
+        var taps = 0;
+        await mount(
+          tester,
+          Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2)),
+              child: Directionality(
+                textDirection: direction,
+                child: AppScaffold(
+                  title: 'Servers',
+                  actions: [
+                    AppNavButton.icon(
+                      Icons.add,
+                      key: const ValueKey('aligned-add'),
+                      primary: true,
+                      onPressed: () => taps++,
+                    ),
+                  ],
+                  children: [
+                    for (var i = 0; i < 30; i++) AppRow(title: 'row $i'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        tester.view.physicalSize = const Size(320, 844);
+        await tester.pumpAndSettle();
+
+        final add = find.byKey(const ValueKey('aligned-add'));
+        final title = tester.getRect(find.text('Servers').first);
+        final expanded = tester.getRect(add);
+        if (direction == TextDirection.rtl) {
+          expect(expanded.right, lessThan(title.left));
+        } else {
+          expect(title.right, lessThan(expanded.left));
+        }
+
+        final position = tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position;
+        var previousY = expanded.center.dy;
+        var expectedTaps = 0;
+        for (final offset in [0.0, 20.0, 40.0, 60.0, 200.0]) {
+          position.jumpTo(offset);
+          await tester.pumpAndSettle();
+          final rect = tester.getRect(add);
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(320));
+          expect(rect.center.dy, lessThanOrEqualTo(previousY));
+          previousY = rect.center.dy;
+          await tester.tap(add);
+          expect(taps, ++expectedTaps, reason: 'action at offset $offset');
+          expect(tester.takeException(), isNull);
+        }
+      });
+    }
+
     for (final glass in AppGlassStyle.values) {
       testWidgets('large title collapses into the inline title ($glass)', (
         tester,
