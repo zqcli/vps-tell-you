@@ -3,6 +3,7 @@ import 'support/provider_fixture.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -24,6 +25,7 @@ import 'package:vps_tell_you/security/credential_form.dart';
 import 'package:vps_tell_you/security/security_pages.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
 import 'package:vps_tell_you/servers/server_list.dart';
+import 'package:vps_tell_you/servers/server_list_state.dart';
 
 import 'security_store_test.dart' show FakeDeviceAuth, FakeSecretStore;
 import 'terminal_widget_test.dart' show SpySshService;
@@ -381,16 +383,76 @@ void main() {
               if (page.key == 'server list') {
                 final p = appTheme(brightness: brightness)
                     .extension<AppPalette>()!;
-                final chips = tester.widgetList<AppChip>(find.byType(AppChip));
-                expect(chips, isNotEmpty);
-                for (final chip in chips) {
-                  // Selected: inverted fill; others sit on the surface (the
-                  // outlined filter chip on the page background).
-                  final (fg, bg) = chip.selected
-                      ? (p.surface, p.text)
-                      : (chip.outlined ? (p.text2, p.bg) : (p.text, p.surface));
-                  expect(_contrast(fg, bg), greaterThanOrEqualTo(4.5));
+                final category = find.byKey(const ValueKey('server-category'));
+                final options = tester
+                    .widget<AppSegmented<ServerFilter>>(category)
+                    .options;
+                expect(options.keys, [
+                  ServerFilter.all,
+                  ServerFilter.favorites,
+                ]);
+                final control = find.descendant(
+                  of: category,
+                  matching: find.byType(
+                    CupertinoSlidingSegmentedControl<ServerFilter>,
+                  ),
+                );
+                final filter = tester.widget<IconButton>(
+                  find.byKey(const ValueKey('server-filter')),
+                );
+                expect(filter.onPressed, isNotNull);
+                expect(
+                  _contrast(filter.color!, p.bg),
+                  greaterThanOrEqualTo(4.5),
+                );
+
+                void checkCategoryContrast(ServerFilter selected) {
+                  final segmented = tester
+                      .widget<CupertinoSlidingSegmentedControl<ServerFilter>>(
+                        control,
+                      );
+                  expect(segmented.groupValue, selected);
+                  for (final entry in options.entries) {
+                    final label = find.descendant(
+                      of: category,
+                      matching: find.text(entry.value),
+                    );
+                    final foreground = tester.widget<Text>(label).style!.color!;
+                    final background = entry.key == selected
+                        ? segmented.thumbColor
+                        : segmented.backgroundColor;
+                    expect(
+                      _contrast(foreground, background),
+                      greaterThanOrEqualTo(4.5),
+                      reason: '${entry.key} category text',
+                    );
+                  }
                 }
+
+                await tester.ensureVisible(category);
+                await tester.pumpAndSettle();
+                checkCategoryContrast(ServerFilter.all);
+                await tester.tap(find.text(options[ServerFilter.favorites]!));
+                await tester.pumpAndSettle();
+                expect(ledger.listState.filter, ServerFilter.favorites);
+                checkCategoryContrast(ServerFilter.favorites);
+                await tester.ensureVisible(
+                  find.text(options[ServerFilter.all]!),
+                );
+                await tester.pumpAndSettle();
+                await tester.tap(find.text(options[ServerFilter.all]!));
+                await tester.pumpAndSettle();
+                expect(ledger.listState.filter, ServerFilter.all);
+                checkCategoryContrast(ServerFilter.all);
+                final scrollable = tester.state<ScrollableState>(
+                  find
+                      .byWidgetPredicate(
+                        (w) => w is Scrollable && w.axis == Axis.vertical,
+                      )
+                      .first,
+                );
+                scrollable.position.jumpTo(0);
+                await tester.pumpAndSettle();
               }
               await _scanPage(tester, page.key);
             }
