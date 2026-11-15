@@ -1272,6 +1272,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get r21FinanceKnownPart => 'Known portion';
 
   @override
+  String get r21FinanceRenewalsUnknown =>
+      'Unknown billing or renewal dates are not included.';
+
+  @override
   String get financeMonthlyNotPaid =>
       'Renewal prices spread monthly, plus metered estimates. Not what you paid this month.';
 

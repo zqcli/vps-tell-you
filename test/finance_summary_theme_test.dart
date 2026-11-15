@@ -12,6 +12,7 @@ import 'package:vps_tell_you/core/app_theme.dart';
 import 'package:vps_tell_you/core/ui/ui.dart' show AppBanner;
 import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
+import 'package:vps_tell_you/finance/finance_cards.dart';
 import 'package:vps_tell_you/finance/finance_detail_pages.dart';
 import 'package:vps_tell_you/finance/finance_widgets.dart';
 import 'package:vps_tell_you/finance/fx_page.dart';
@@ -98,7 +99,8 @@ void main() {
     required String id,
     required String currency,
     required int amount,
-    required LedgerDate due,
+    required LedgerDate? due,
+    String? groupId,
   }) => store.saveServer(
     ServerRecord(
       id: id,
@@ -108,8 +110,9 @@ void main() {
       currency: currency,
       amountMinor: amount,
       cycleMonths: 12,
-      startDate: due.addMonths(-12),
+      startDate: due?.addMonths(-12),
       dueDate: due,
+      groupId: groupId,
       createdAt: now,
       updatedAt: now,
     ),
@@ -480,6 +483,391 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(FxPage), findsOneWidget);
     expect(ledger.fx.eurToCny, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an undated prepaid server makes empty renewals unknown in the '
+      'overview, forecast, and both details', (tester) async {
+    await addPrepaid(id: 'undated', currency: 'CNY', amount: 12000, due: null);
+    await ledger.refresh();
+    final before = (await store.exportLedgerBackup()).encode();
+    await mount(
+      tester,
+      language: 'en',
+      brightness: Brightness.light,
+      width: 320,
+      scale: 2,
+    );
+    final l10n = AppLocalizations.of(tester.element(summary));
+    final renewals = find.byKey(const ValueKey('metric-renewals'));
+    await reveal(tester, renewals);
+    expect(
+      find.descendant(of: renewals, matching: find.text('—')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: renewals, matching: find.text('¥0.00')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: renewals,
+        matching: find.text(l10n.r21FinanceRenewalsUnknown),
+      ),
+      findsOneWidget,
+    );
+    await capture(tester, 'en-light-320x2-renewals-unknown');
+
+    await tester.tap(renewals);
+    await tester.pumpAndSettle();
+    expect(find.byType(RenewalsPage), findsOneWidget);
+    expect(
+      find.text(l10n.financeTotalAmount('no', '—', 'CNY')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.financeCoverage(0, 0, 0)), findsNothing);
+    expect(find.text(l10n.r21FinanceRenewalsUnknown), findsOneWidget);
+    expect(find.text(l10n.financeNoKnownRenewals), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('app-nav-back')).hitTestable());
+    await tester.pumpAndSettle();
+
+    await reveal(tester, find.byKey(const ValueKey('forecast-open')));
+    final chart = find.byType(FinanceForecastChart);
+    expect(
+      find.descendant(of: chart, matching: find.text('—')),
+      findsNWidgets(7),
+    );
+    expect(
+      find.descendant(
+        of: chart,
+        matching: find.text(l10n.r21FinanceRenewalsUnknown),
+      ),
+      findsOneWidget,
+    );
+    await capture(tester, 'en-light-320x2-forecast-unknown');
+    final bar = find.byKey(const ValueKey('forecast-2026-10-01'));
+    final barSemantics = tester.widget<Semantics>(
+      find.ancestor(of: bar, matching: find.byType(Semantics)).first,
+    );
+    expect(barSemantics.properties.label, contains('—'));
+    await tester.tap(find.byKey(const ValueKey('forecast-open')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<RenewalsPage>(find.byType(RenewalsPage)).month,
+      const LedgerDate(2026, 10, 1),
+    );
+    expect(
+      find.text(l10n.financeTotalAmount('no', '—', 'CNY')),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.financeCoverage(0, 0, 0)), findsNothing);
+    expect(find.text(l10n.r21FinanceRenewalsUnknown), findsOneWidget);
+    expect((await store.exportLedgerBackup()).encode(), before);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('undated and dated servers mark their known renewal total as '
+      'partial without losing the event', (tester) async {
+    await addPrepaid(id: 'undated', currency: 'CNY', amount: 9000, due: null);
+    await addPrepaid(
+      id: 'known',
+      currency: 'CNY',
+      amount: 12000,
+      due: const LedgerDate(2026, 10, 12),
+    );
+    await ledger.refresh();
+    await mount(tester, language: 'en', brightness: Brightness.light);
+    final l10n = AppLocalizations.of(tester.element(summary));
+    final renewals = find.byKey(const ValueKey('metric-renewals'));
+    await reveal(tester, renewals);
+    expect(
+      find.descendant(of: renewals, matching: find.text('¥120.00')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: renewals,
+        matching: find.textContaining(l10n.r21FinanceKnownPart),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: renewals,
+        matching: find.text(l10n.r21FinanceRenewalsUnknown),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(renewals);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.r21FinanceKnownPart), findsOneWidget);
+    expect(find.text(l10n.r21FinanceRenewalsUnknown), findsOneWidget);
+    expect(find.text('Synthetic known'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('app-nav-back')).hitTestable());
+    await tester.pumpAndSettle();
+    await reveal(tester, find.byKey(const ValueKey('forecast-open')));
+    final chart = find.byType(FinanceForecastChart);
+    expect(
+      find.descendant(
+        of: chart,
+        matching: find.textContaining(l10n.r21FinanceKnownPart),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: chart, matching: find.text('¥120.00')),
+      findsOneWidget,
+    );
+    final bar = find.byKey(const ValueKey('forecast-2026-10-01'));
+    final barSemantics = tester.widget<Semantics>(
+      find.ancestor(of: bar, matching: find.byType(Semantics)).first,
+    );
+    expect(barSemantics.properties.label, contains(l10n.r21FinanceKnownPart));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unknown billing remains uncertain even when a due date exists', (
+    tester,
+  ) async {
+    await store.saveServer(
+      ServerRecord(
+        id: 'unknown-billing',
+        name: 'Unknown billing',
+        vendor: 'Synthetic provider',
+        billing: BillingKind.unknown,
+        dueDate: const LedgerDate(2026, 10, 12),
+        createdAt: now,
+        updatedAt: now,
+      ),
+      isNew: true,
+    );
+    await ledger.refresh();
+    await mount(tester, language: 'en', brightness: Brightness.light);
+    final l10n = AppLocalizations.of(tester.element(summary));
+    final renewals = find.byKey(const ValueKey('metric-renewals'));
+    await reveal(tester, renewals);
+    expect(
+      find.descendant(of: renewals, matching: find.text('—')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: renewals,
+        matching: find.text(l10n.r21FinanceRenewalsUnknown),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a known zero-price renewal remains a labelled known portion', (
+    tester,
+  ) async {
+    await addPrepaid(id: 'undated', currency: 'CNY', amount: 9000, due: null);
+    await addPrepaid(
+      id: 'free',
+      currency: 'CNY',
+      amount: 0,
+      due: const LedgerDate(2026, 10, 12),
+    );
+    await ledger.refresh();
+    await mount(tester, language: 'en', brightness: Brightness.light);
+    final l10n = AppLocalizations.of(tester.element(summary));
+    final renewals = find.byKey(const ValueKey('metric-renewals'));
+    await reveal(tester, renewals);
+    expect(
+      find.descendant(of: renewals, matching: find.text('¥0.00')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: renewals,
+        matching: find.textContaining(l10n.r21FinanceKnownPart),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'fully known records without near renewals still show a real zero',
+    (tester) async {
+      await addPrepaid(
+        id: 'later',
+        currency: 'CNY',
+        amount: 12000,
+        due: const LedgerDate(2027, 1, 1),
+      );
+      await ledger.refresh();
+      await mount(tester, language: 'en', brightness: Brightness.light);
+      final l10n = AppLocalizations.of(tester.element(summary));
+      final renewals = find.byKey(const ValueKey('metric-renewals'));
+      await reveal(tester, renewals);
+      expect(
+        find.descendant(of: renewals, matching: find.text('¥0.00')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: renewals,
+          matching: find.text(l10n.r21FinanceRenewalsUnknown),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: renewals,
+          matching: find.textContaining(l10n.r21FinanceKnownPart),
+        ),
+        findsNothing,
+      );
+      await tester.tap(renewals);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10n.financeTotalAmount('no', '¥0.00', 'CNY')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.r21FinanceRenewalsUnknown), findsNothing);
+      expect(find.text(l10n.financeNoKnownRenewals), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('uncertain renewal eligibility follows the selected group', (
+    tester,
+  ) async {
+    await store.saveGroup('Undated group');
+    await store.saveGroup('Dated group');
+    final groups = await store.groups();
+    final undatedGroup = groups.firstWhere((g) => g.name == 'Undated group').id;
+    final datedGroup = groups.firstWhere((g) => g.name == 'Dated group').id;
+    await addPrepaid(
+      id: 'undated',
+      currency: 'CNY',
+      amount: 9000,
+      due: null,
+      groupId: undatedGroup,
+    );
+    await addPrepaid(
+      id: 'known',
+      currency: 'CNY',
+      amount: 12000,
+      due: const LedgerDate(2026, 10, 12),
+      groupId: datedGroup,
+    );
+    await ledger.refresh();
+    await mount(tester, language: 'en', brightness: Brightness.light);
+    final l10n = AppLocalizations.of(tester.element(summary));
+    final renewals = find.byKey(const ValueKey('metric-renewals'));
+
+    Future<void> selectGroup(String id) async {
+      await tester.tap(find.byKey(const ValueKey('finance-filter')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('finance-scope')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('finance-group-$id')));
+      await tester.pumpAndSettle();
+      await reveal(tester, renewals);
+    }
+
+    await reveal(tester, renewals);
+    expect(
+      find.descendant(
+        of: renewals,
+        matching: find.textContaining(l10n.r21FinanceKnownPart),
+      ),
+      findsOneWidget,
+    );
+    await selectGroup(datedGroup);
+    expect(
+      find.descendant(of: renewals, matching: find.text('¥120.00')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: renewals,
+        matching: find.text(l10n.r21FinanceRenewalsUnknown),
+      ),
+      findsNothing,
+    );
+    await selectGroup(undatedGroup);
+    expect(
+      find.descendant(of: renewals, matching: find.text('—')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: renewals,
+        matching: find.text(l10n.r21FinanceRenewalsUnknown),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(renewals);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<RenewalsPage>(find.byType(RenewalsPage)).groupId,
+      undatedGroup,
+    );
+    expect(find.text(l10n.financeNoKnownRenewals), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('320px double-text distribution renders ordinary and maximum '
+      'amounts without losing their drilldowns', (tester) async {
+    for (final item in [
+      ('Maximum provider', Money.maxMinor),
+      ('Ordinary provider', 12345),
+    ]) {
+      await store.saveServer(
+        ServerRecord(
+          id: item.$1,
+          name: item.$1,
+          vendor: item.$1,
+          billing: BillingKind.metered,
+          currency: 'CNY',
+          amountMinor: item.$2,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        isNew: true,
+      );
+    }
+    await ledger.refresh();
+    await mount(
+      tester,
+      language: 'en',
+      brightness: Brightness.light,
+      width: 320,
+      scale: 2,
+    );
+    final maximum = find.byKey(
+      const ValueKey('finance-slice-vendor-legacy:Maximum provider'),
+    );
+    await reveal(tester, maximum);
+    final maximumAmount = find.descendant(
+      of: maximum,
+      matching: find.text('¥9999999999.99'),
+    );
+    expect(maximumAmount, findsOneWidget);
+    expect(
+      find.ancestor(of: maximumAmount, matching: find.byType(FittedBox)),
+      findsNothing,
+    );
+    await capture(tester, 'en-light-320x2-distribution-maximum');
+    final ordinary = find.byKey(
+      const ValueKey('finance-slice-vendor-legacy:Ordinary provider'),
+    );
+    await reveal(tester, ordinary);
+    expect(
+      find.descendant(of: ordinary, matching: find.text('¥123.45')),
+      findsOneWidget,
+    );
+    await capture(tester, 'en-light-320x2-distribution-ordinary');
+    await tester.tap(ordinary);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<FinanceDetailPage>(find.byType(FinanceDetailPage)).vendor,
+      'legacy:Ordinary provider',
+    );
+    expect(find.text('Ordinary provider'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

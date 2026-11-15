@@ -2282,6 +2282,12 @@ abstract class AppLocalizations {
   /// **'已知部分'**
   String get r21FinanceKnownPart;
 
+  /// No description provided for @r21FinanceRenewalsUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'计费方式或续费日期未知的项目未计入。'**
+  String get r21FinanceRenewalsUnknown;
+
   /// No description provided for @financeMonthlyNotPaid.
   ///
   /// In zh, this message translates to:

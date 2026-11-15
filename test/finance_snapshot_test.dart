@@ -91,4 +91,41 @@ void main() {
     ledger.payments = [...ledger.payments];
     expect(FinanceScope.of(ledger, null), isNot(same(first)));
   });
+
+  test(
+    'unknown renewal eligibility only considers active records in scope',
+    () {
+      ServerRecord record(
+        String id,
+        BillingKind billing, {
+        String? group,
+        bool archived = false,
+      }) => ServerRecord(
+        id: id,
+        name: id,
+        vendor: '',
+        groupId: group,
+        billing: billing,
+        amountMinor: billing == BillingKind.metered ? 100 : null,
+        archivedAt: archived ? now : null,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final metered = record('metered', BillingKind.metered, group: 'known');
+      final archived = record('archived', BillingKind.unknown, archived: true);
+      final unknown = record('unknown', BillingKind.unknown, group: 'unknown');
+      ledger.records = [metered, archived, unknown];
+      expect(
+        FinanceScope.of(ledger, 'known').renewalEligibilityUnknown,
+        isFalse,
+      );
+      expect(
+        FinanceScope.of(ledger, 'unknown').renewalEligibilityUnknown,
+        isTrue,
+      );
+      expect(FinanceScope.of(ledger, null).renewalEligibilityUnknown, isTrue);
+      ledger.records = [metered, archived];
+      expect(FinanceScope.of(ledger, null).renewalEligibilityUnknown, isFalse);
+    },
+  );
 }

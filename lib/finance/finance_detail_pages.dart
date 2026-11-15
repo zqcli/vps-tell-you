@@ -253,7 +253,31 @@ class RenewalsPage extends StatelessWidget {
                   ),
                 const SizedBox(height: 12),
                 AppCard(
-                  child: FinanceTotalView(total: total, fx: c.fx),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if ((!total.complete ||
+                              scope.renewalEligibilityUnknown) &&
+                          total.covered > 0)
+                        Text(
+                          l10n.r21FinanceKnownPart,
+                          style: context.footnoteStyle,
+                        ),
+                      FinanceTotalView(
+                        total: total,
+                        fx: c.fx,
+                        emptyIsUnknown: scope.renewalEligibilityUnknown,
+                      ),
+                      if (scope.renewalEligibilityUnknown)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            l10n.r21FinanceRenewalsUnknown,
+                            style: context.footnoteStyle,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
                 FinanceNote(
                   l10n.financeRenewalsScopeNote(

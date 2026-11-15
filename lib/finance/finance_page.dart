@@ -264,6 +264,7 @@ class _FinancePageState extends State<FinancePage> {
                   monthly: monthly,
                   values: scope.value,
                   renewals: scope.renewals,
+                  renewalEligibilityUnknown: scope.renewalEligibilityUnknown,
                   fx: c.fx,
                   incomplete: incomplete,
                   scopeLabel: groupId == null ? null : scopeLabel,
@@ -288,7 +289,7 @@ class _FinancePageState extends State<FinancePage> {
             delegate: SliverChildListDelegate([
               _distribution(context, c, scope),
               _tools(context, c, scope.payments.length, scope.paid),
-              _forecast(context, c, scope.forecast),
+              _forecast(context, c, scope),
               FinanceNote(
                 l10n.uiFinanceFootnote,
                 padding: const EdgeInsets.fromLTRB(32, 16, 32, 0),
@@ -455,81 +456,102 @@ class _FinancePageState extends State<FinancePage> {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: LayoutBuilder(
-                builder: (context, box) => Row(
-                  children: [
-                    Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: _sliceColor(p, index),
-                        shape: BoxShape.circle,
+                builder: (context, box) {
+                  final scale = MediaQuery.textScalerOf(context).scale(1);
+                  final stacked = box.maxWidth < 320 * scale;
+                  final figures = Wrap(
+                    alignment: stacked
+                        ? WrapAlignment.start
+                        : WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 2,
+                    children: [
+                      Text(
+                        total.formatted,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: p.text,
+                          fontFeatures: kTabularFigures,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.financeSliceLabel(label, slice.servers.length),
-                            style: TextStyle(
-                              fontSize: 15,
-                              height: 1.3,
-                              color: p.text,
-                            ),
+                      Text(
+                        total.covered == 0 && total.total > 0
+                            ? '—'
+                            : '${(ratio * 100).round()}%',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: p.text2,
+                          fontFeatures: kTabularFigures,
+                        ),
+                      ),
+                    ],
+                  );
+                  return Row(
+                    crossAxisAlignment: stacked
+                        ? CrossAxisAlignment.start
+                        : CrossAxisAlignment.center,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.only(top: stacked ? 5 * scale : 0),
+                        child: Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(
+                            color: _sliceColor(p, index),
+                            shape: BoxShape.circle,
                           ),
-                          if (partial)
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              l10n.financeCoverage(
-                                total.covered,
-                                total.total,
-                                total.missingFx,
+                              l10n.financeSliceLabel(
+                                label,
+                                slice.servers.length,
                               ),
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 15,
                                 height: 1.3,
-                                color: p.text2,
+                                color: p.text,
                               ),
                             ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: box.maxWidth * .48),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                total.formatted,
+                            if (partial)
+                              Text(
+                                l10n.financeCoverage(
+                                  total.covered,
+                                  total.total,
+                                  total.missingFx,
+                                ),
                                 style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.text,
-                                  fontFeatures: kTabularFigures,
+                                  fontSize: 12,
+                                  height: 1.3,
+                                  color: p.text2,
                                 ),
                               ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            total.covered == 0 && total.total > 0
-                                ? '—'
-                                : '${(ratio * 100).round()}%',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: p.text2,
-                              fontFeatures: kTabularFigures,
-                            ),
-                          ),
-                        ],
+                            if (stacked) ...[
+                              const SizedBox(height: 4),
+                              figures,
+                            ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                      if (!stacked) ...[
+                        const SizedBox(width: 8),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: box.maxWidth * .48,
+                          ),
+                          child: figures,
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -541,9 +563,10 @@ class _FinancePageState extends State<FinancePage> {
   Widget _forecast(
     BuildContext context,
     LedgerController c,
-    List<ForecastMonth> forecast,
+    FinanceScope scope,
   ) {
     final l10n = context.l10n;
+    final forecast = scope.forecast;
     final selected = forecast[forecastIndex.clamp(0, forecast.length - 1)];
     return AppSection(
       header: l10n.financeSixMonthTitle,
@@ -551,6 +574,7 @@ class _FinancePageState extends State<FinancePage> {
         FinanceForecastChart(
           forecast: forecast,
           selected: forecast.indexOf(selected),
+          eligibilityUnknown: scope.renewalEligibilityUnknown,
           onSelect: (i) => setState(() => forecastIndex = i),
         ),
         AppRow(

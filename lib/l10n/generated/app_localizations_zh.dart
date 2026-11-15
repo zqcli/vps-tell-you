@@ -1173,6 +1173,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r21FinanceKnownPart => '已知部分';
 
   @override
+  String get r21FinanceRenewalsUnknown => '计费方式或续费日期未知的项目未计入。';
+
+  @override
   String get financeMonthlyNotPaid => '续费价摊月 + 按量估算，不等于本月实付。';
 
   @override

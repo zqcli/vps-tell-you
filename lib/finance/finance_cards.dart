@@ -14,6 +14,7 @@ class FinanceSummary extends StatelessWidget {
     required this.monthly,
     required this.values,
     required this.renewals,
+    required this.renewalEligibilityUnknown,
     required this.fx,
     required this.incomplete,
     required this.scopeLabel,
@@ -24,6 +25,7 @@ class FinanceSummary extends StatelessWidget {
     required this.onIncomplete,
   });
   final FinanceTotal monthly, values, renewals;
+  final bool renewalEligibilityUnknown;
   final FxSettings fx;
   final int incomplete;
   final String? scopeLabel;
@@ -158,6 +160,7 @@ class FinanceSummary extends StatelessWidget {
                 key: const ValueKey('metric-renewals'),
                 label: l10n.uiFinanceTileRenewals,
                 total: renewals,
+                eligibilityUnknown: renewalEligibilityUnknown,
                 fx: fx,
                 onTap: onRenewals,
               );
@@ -208,11 +211,13 @@ class _SummaryTile extends StatelessWidget {
     required this.total,
     required this.fx,
     required this.onTap,
+    this.eligibilityUnknown = false,
   });
   final String label;
   final FinanceTotal total;
   final FxSettings fx;
   final VoidCallback onTap;
+  final bool eligibilityUnknown;
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -226,7 +231,7 @@ class _SummaryTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                !total.complete && total.covered > 0
+                (!total.complete || eligibilityUnknown) && total.covered > 0
                     ? '$label · ${context.l10n.r21FinanceKnownPart}'
                     : label,
                 style: TextStyle(color: p.text2, fontSize: 13, height: 1.3),
@@ -236,7 +241,20 @@ class _SummaryTile extends StatelessWidget {
                 total: total,
                 fx: fx,
                 layout: FinanceTotalLayout.tile,
+                emptyIsUnknown: eligibilityUnknown,
               ),
+              if (eligibilityUnknown)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    context.l10n.r21FinanceRenewalsUnknown,
+                    style: TextStyle(
+                      color: p.text2,
+                      fontSize: 11.5,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -440,24 +458,29 @@ class FinanceStackBar extends StatelessWidget {
 
 /// Six-month prepaid renewal chart: tappable bars, the selected month's
 /// amount and renewal count above. Months whose total is partial (missing
-/// exchange rate or unknown amount) are drawn in amber with a gap pill.
+/// exchange rate, unknown amount or unknown eligibility) are drawn in amber.
 class FinanceForecastChart extends StatelessWidget {
   const FinanceForecastChart({
     super.key,
     required this.forecast,
     required this.selected,
+    required this.eligibilityUnknown,
     required this.onSelect,
   });
   final List<ForecastMonth> forecast;
   final int selected;
+  final bool eligibilityUnknown;
   final ValueChanged<int> onSelect;
 
   static bool _gaps(FinanceTotal t) => t.missingFx > 0 || t.unknown > 0;
 
   /// Compact bar caption with the display-currency symbol: `¥676`, `¥1.2k`,
   /// `¥3.4M`; '—' when nothing in the month could be converted.
-  static String _caption(FinanceTotal t) {
-    if (t.covered == 0 && t.total > 0) return '—';
+  static String _caption(FinanceTotal t, bool eligibilityUnknown) {
+    if ((t.covered == 0 && t.total > 0) ||
+        (eligibilityUnknown && t.total == 0)) {
+      return '—';
+    }
     final symbol = currencySymbol(t.currency);
     final whole = (t.convertedMinor / Rational.of(100)).round();
     String scaled(int divisor, String unit) {
@@ -480,6 +503,15 @@ class FinanceForecastChart extends StatelessWidget {
     final l10n = context.l10n;
     final p = context.palette;
     final sel = forecast[selected];
+    final monthLabel = l10n.financeForecastMonth(
+      sel.month.year,
+      sel.month.month,
+      sel.events.length,
+    );
+    final title =
+        (!sel.total.complete || eligibilityUnknown) && sel.total.covered > 0
+        ? '$monthLabel · ${l10n.r21FinanceKnownPart}'
+        : monthLabel;
     final maxValue = forecast.fold<double>(
       0,
       (m, f) => f.total.convertedMinor.toDouble() > m
@@ -487,6 +519,7 @@ class FinanceForecastChart extends StatelessWidget {
           : m,
     );
     final gapParts = [
+      if (eligibilityUnknown) l10n.financeDataUnknown,
       if (sel.total.missingFx > 0)
         l10n.uiFinanceGapMissingFx(sel.total.missingFx),
       if (sel.total.unknown > 0) l10n.uiFinanceGapUnknown(sel.total.unknown),
@@ -503,16 +536,11 @@ class FinanceForecastChart extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text(title, style: TextStyle(fontSize: 13, color: p.text2)),
                     Text(
-                      l10n.financeForecastMonth(
-                        sel.month.year,
-                        sel.month.month,
-                        sel.events.length,
-                      ),
-                      style: TextStyle(fontSize: 13, color: p.text2),
-                    ),
-                    Text(
-                      sel.total.formatted,
+                      eligibilityUnknown && sel.total.total == 0
+                          ? '—'
+                          : sel.total.formatted,
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
@@ -540,6 +568,14 @@ class FinanceForecastChart extends StatelessWidget {
               ),
             ],
           ),
+          if (eligibilityUnknown)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                l10n.r21FinanceRenewalsUnknown,
+                style: TextStyle(fontSize: 12.5, color: p.text2),
+              ),
+            ),
           const SizedBox(height: 12),
           SizedBox(
             height: 140,
@@ -556,8 +592,9 @@ class FinanceForecastChart extends StatelessWidget {
                           : forecast[i].total.convertedMinor.toDouble() /
                                 maxValue,
                       selected: i == selected,
-                      caption: _caption(forecast[i].total),
-                      gaps: _gaps(forecast[i].total),
+                      caption: _caption(forecast[i].total, eligibilityUnknown),
+                      gaps: _gaps(forecast[i].total) || eligibilityUnknown,
+                      eligibilityUnknown: eligibilityUnknown,
                       onTap: () => onSelect(i),
                     ),
                   ),
@@ -578,11 +615,12 @@ class _ForecastBar extends StatelessWidget {
     required this.selected,
     required this.caption,
     required this.gaps,
+    required this.eligibilityUnknown,
     required this.onTap,
   });
   final ForecastMonth month;
   final double ratio;
-  final bool selected, gaps;
+  final bool selected, gaps, eligibilityUnknown;
   final String caption;
   final VoidCallback onTap;
   @override
@@ -591,11 +629,19 @@ class _ForecastBar extends StatelessWidget {
     final p = context.palette;
     final base = gaps ? p.amberSolid : p.primary;
     final monthLabel = l10n.uiFinanceMonthShort('${month.month.month}');
+    final total = month.total;
+    final amount = eligibilityUnknown && total.total == 0
+        ? '—'
+        : total.formatted;
+    final knownPart =
+        (!total.complete || eligibilityUnknown) && total.covered > 0
+        ? '${l10n.r21FinanceKnownPart} '
+        : '';
     return Semantics(
       button: true,
       selected: selected,
       excludeSemantics: true,
-      label: '$monthLabel ${month.total.formatted}',
+      label: '$monthLabel $knownPart$amount',
       onTap: onTap,
       child: GestureDetector(
         key: ValueKey('forecast-${month.month}'),

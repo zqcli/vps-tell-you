@@ -96,6 +96,13 @@ class FinanceScope {
     _today,
     _today.addDays(30),
   );
+
+  /// Records for which it is unknown whether a renewal belongs in a forecast.
+  late final bool renewalEligibilityUnknown = records.any(
+    (s) =>
+        s.billing == BillingKind.unknown ||
+        (s.billing == BillingKind.prepaid && s.dueDate == null),
+  );
   late final FinanceTotal renewals = aggregateAmounts(
     events.map((e) => e.amount),
     _fx,

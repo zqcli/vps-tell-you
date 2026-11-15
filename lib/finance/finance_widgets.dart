@@ -184,11 +184,18 @@ class FinanceTotalView extends StatelessWidget {
     this.emphasize = false,
     this.compact = false,
     this.layout = FinanceTotalLayout.detail,
+    this.emptyIsUnknown = false,
   });
   final FinanceTotal total;
   final FxSettings fx;
   final bool emphasize, compact;
   final FinanceTotalLayout layout;
+
+  /// An empty aggregate can omit records whose eligibility is unknown.
+  final bool emptyIsUnknown;
+
+  bool get _unknownEmpty => emptyIsUnknown && total.total == 0;
+  String get _formatted => _unknownEmpty ? '—' : total.formatted;
 
   String get _originals => total.originals.entries
       .map((e) => '${e.key} ${formatRational(e.value)}')
@@ -209,7 +216,7 @@ class FinanceTotalView extends StatelessWidget {
         fit: BoxFit.scaleDown,
         alignment: AlignmentDirectional.centerStart,
         child: Text(
-          total.formatted,
+          _formatted,
           style: TextStyle(
             color: p.text,
             fontSize: 52,
@@ -234,7 +241,7 @@ class FinanceTotalView extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              total.formatted,
+              _formatted,
               style: TextStyle(
                 color: p.text,
                 fontSize: 23,
@@ -276,7 +283,7 @@ class FinanceTotalView extends StatelessWidget {
                     )
                 ? 'yes'
                 : 'no',
-            total.formatted,
+            _formatted,
             total.currency,
           ),
           style: TextStyle(
@@ -286,15 +293,17 @@ class FinanceTotalView extends StatelessWidget {
             fontFeatures: kTabularFigures,
           ),
         ),
-        const SizedBox(height: 5),
-        Text(
-          context.l10n.financeCoverage(
-            total.covered,
-            total.total,
-            total.missingFx,
+        if (!_unknownEmpty) ...[
+          const SizedBox(height: 5),
+          Text(
+            context.l10n.financeCoverage(
+              total.covered,
+              total.total,
+              total.missingFx,
+            ),
+            style: secondary,
           ),
-          style: secondary,
-        ),
+        ],
         if (total.unknown + total.notApplicable > 0)
           Text(
             context.l10n.financeUnknownExcluded(
