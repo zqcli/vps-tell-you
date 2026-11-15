@@ -147,11 +147,26 @@ class _SettingsPageState extends State<SettingsPage> {
       };
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+      // Keep the current value below its label when the two cannot fit well.
+      return _buildSettings(constraints.maxWidth < 360 * scale);
+    },
+  );
+
+  Widget _buildSettings(bool stackPreferences) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
       final l10n = context.l10n;
       final p = context.palette;
+      final appearanceValue = themeName(context, controller.themeMode);
+      final languageValue = languageName(
+        context,
+        controller.languagePreference,
+      );
+      final remindersValue = notificationValue(context);
+      final currencyValue = controller.fx.displayCurrency.toString();
       return AppScaffold(
         title: l10n.settings,
         children: [
@@ -220,7 +235,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 key: const ValueKey('settings-appearance'),
                 icon: Icons.brightness_6_outlined,
                 title: l10n.appearance,
-                value: themeName(context, controller.themeMode),
+                subtitle: stackPreferences ? appearanceValue : null,
+                value: stackPreferences ? null : appearanceValue,
                 chevron: true,
                 enabled: controller.canMutate,
                 onTap: () => appearance(context),
@@ -229,7 +245,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 key: const ValueKey('language-setting'),
                 icon: Icons.language,
                 title: l10n.language,
-                value: languageName(context, controller.languagePreference),
+                subtitle: stackPreferences ? languageValue : null,
+                value: stackPreferences ? null : languageValue,
                 chevron: true,
                 enabled: controller.canMutate && !controller.savingLanguage,
                 onTap: () => language(context),
@@ -238,7 +255,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 key: const ValueKey('settings-notifications'),
                 icon: Icons.notifications_none,
                 title: l10n.notificationAccess,
-                value: notificationValue(context),
+                subtitle: stackPreferences ? remindersValue : null,
+                value: stackPreferences ? null : remindersValue,
                 chevron: true,
                 onTap: () =>
                     push((_) => NotificationPage(controller: controller)),
@@ -247,7 +265,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 key: const ValueKey('settings-rates'),
                 icon: Icons.currency_exchange,
                 title: l10n.currenciesReferenceRates,
-                value: controller.fx.displayCurrency.toString(),
+                subtitle: stackPreferences ? currencyValue : null,
+                value: stackPreferences ? null : currencyValue,
                 chevron: true,
                 onTap: () => showAppModal<void>(
                   context,
