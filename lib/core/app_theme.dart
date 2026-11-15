@@ -67,7 +67,7 @@ ThemeData _buildTheme(Brightness brightness) {
   final p = AppPalette.of(brightness);
   final colors =
       ColorScheme.fromSeed(
-        seedColor: AppColors.blue,
+        seedColor: p.primary,
         brightness: brightness,
       ).copyWith(
         primary: p.primary,
@@ -77,21 +77,13 @@ ThemeData _buildTheme(Brightness brightness) {
         surface: p.surface,
         onSurface: p.text,
         onSurfaceVariant: p.text2,
-        outline: dark ? const Color(0xFF8997AD) : const Color(0xFF7C8496),
-        outlineVariant: dark
-            ? const Color(0xFF262A33)
-            : const Color(0xFFE3E5EB),
+        outline: p.text3,
+        outlineVariant: p.separator,
         surfaceContainerLowest: p.surface,
         surfaceContainerLow: p.surface2,
-        surfaceContainer: dark
-            ? const Color(0xFF1E222B)
-            : const Color(0xFFEEF0F4),
-        surfaceContainerHigh: dark
-            ? const Color(0xFF262B35)
-            : const Color(0xFFE8EAF0),
-        surfaceContainerHighest: dark
-            ? const Color(0xFF2D323D)
-            : const Color(0xFFE2E5EC),
+        surfaceContainer: p.fill2,
+        surfaceContainerHigh: p.fill,
+        surfaceContainerHighest: p.fill,
         tertiary: p.amber,
         onTertiary: dark ? const Color(0xFF442B07) : Colors.white,
         tertiaryContainer: p.amberSoft,

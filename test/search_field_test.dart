@@ -13,6 +13,7 @@ Future<void> pumpField(
   double scale = 1,
   bool reduceMotion = false,
   AppGlassStyle? glass,
+  Brightness brightness = Brightness.light,
 }) async {
   tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1;
@@ -20,7 +21,7 @@ Future<void> pumpField(
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     MaterialApp(
-      theme: appTheme(),
+      theme: appTheme(brightness: brightness),
       locale: Locale(locale),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -83,6 +84,24 @@ void main() {
       expect(node(tester).hasFocus, isFalse);
       expect(cancel, findsNothing);
     });
+  }
+
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'frosted search uses the grouped surface (${brightness.name})',
+      (tester) async {
+        await pumpField(
+          tester,
+          page(TextEditingController(), []),
+          glass: AppGlassStyle.frosted,
+          brightness: brightness,
+        );
+        final field = tester.widget<CupertinoSearchTextField>(
+          find.byType(CupertinoSearchTextField),
+        );
+        expect(field.backgroundColor, AppPalette.of(brightness).surface);
+      },
+    );
   }
 
   testWidgets('Cancel is plain accent text, not a capsule', (tester) async {

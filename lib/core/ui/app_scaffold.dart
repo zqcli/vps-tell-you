@@ -739,72 +739,41 @@ class _BarDelegate extends SliverPersistentHeaderDelegate {
       inlineOpacity = revealTitleOnScroll ? _ramp(s, 40, 70) : 1;
     }
 
-    final inline = Padding(
-      padding: EdgeInsets.only(top: _top),
-      child: SizedBox(
-        height: 44,
-        child: _BarToolbar(
-          leading: leading,
-          trailing: trailing,
-          middle: Opacity(
-            opacity: inlineOpacity,
-            child: ExcludeSemantics(
-              excluding: inlineOpacity < .5,
-              child: Semantics(
-                header: true,
-                // Bars keep a dynamic-type ceiling, like UIKit's.
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.3,
-                  child: _BarTitle(title: title, color: palette.text),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
     Widget? largeTitle;
     if (large > 0) {
       final slide = _ramp(s, large * .25, large * .85);
       final stretch = s < 0 ? (-s).clamp(0.0, 90.0) / 90 * .06 : 0.0;
       final scale = 1 - .06 * slide + stretch;
-      largeTitle = Positioned(
-        left: 0,
-        right: 0,
-        top: _toolbar,
-        bottom: 0,
-        // Clipped at the toolbar: the title slides *under* the bar.
-        child: ClipRect(
-          child: Align(
-            alignment: AlignmentDirectional.bottomStart,
-            child: Opacity(
-              opacity: 1 - slide,
-              child: Transform.scale(
-                scale: scale,
-                alignment: AlignmentDirectional.bottomStart,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: 20,
-                    end: 20,
-                    bottom: 8,
-                  ),
-                  child: ExcludeSemantics(
-                    excluding: inlineOpacity >= .5,
-                    child: Semantics(
-                      header: true,
-                      child: MediaQuery.withClampedTextScaling(
-                        maxScaleFactor: 1.3,
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: _kLargeTitleSize,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: .2,
-                            color: palette.text,
-                          ),
+      // Clipped at the toolbar: the title slides *under* the bar.
+      largeTitle = ClipRect(
+        child: Align(
+          alignment: AlignmentDirectional.bottomStart,
+          child: Opacity(
+            opacity: 1 - slide,
+            child: Transform.scale(
+              scale: scale,
+              alignment: AlignmentDirectional.bottomStart,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: 20,
+                  end: 20,
+                  bottom: 8,
+                ),
+                child: ExcludeSemantics(
+                  excluding: inlineOpacity >= .5,
+                  child: Semantics(
+                    header: true,
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.3,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: _kLargeTitleSize,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: .2,
+                          color: palette.text,
                         ),
                       ),
                     ),
@@ -822,8 +791,29 @@ class _BarDelegate extends SliverPersistentHeaderDelegate {
       fit: StackFit.expand,
       children: [
         Positioned.fill(child: AppScrollEdge(amount: edge)),
-        ?largeTitle,
-        Positioned(top: 0, left: 0, right: 0, height: _toolbar, child: inline),
+        Positioned.fill(
+          child: _BarToolbar(
+            topInset: _top,
+            trailingOffset: large > 0 ? math.max(0, large - s) : 0,
+            leading: leading,
+            trailing: trailing,
+            largeTitle: largeTitle,
+            middle: Opacity(
+              opacity: inlineOpacity,
+              child: ExcludeSemantics(
+                excluding: inlineOpacity < .5,
+                child: Semantics(
+                  header: true,
+                  // Bars keep a dynamic-type ceiling, like UIKit's.
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.3,
+                    child: _BarTitle(title: title, color: palette.text),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -883,39 +873,63 @@ Future<T?> showAppModal<T>(
 /// ellipsised early, and only truncates when the space between the buttons is
 /// really used up.
 class _BarToolbar extends StatelessWidget {
-  const _BarToolbar({this.leading, this.middle, this.trailing});
+  const _BarToolbar({
+    required this.topInset,
+    required this.trailingOffset,
+    this.leading,
+    this.middle,
+    this.trailing,
+    this.largeTitle,
+  });
 
-  final Widget? leading, middle, trailing;
+  final double topInset, trailingOffset;
+  final Widget? leading, middle, trailing, largeTitle;
 
   @override
   Widget build(BuildContext context) => CustomMultiChildLayout(
-    delegate: _BarToolbarLayout(Directionality.of(context)),
+    delegate: _BarToolbarLayout(
+      Directionality.of(context),
+      topInset,
+      trailingOffset,
+    ),
     children: [
+      if (largeTitle != null) LayoutId(id: #large, child: largeTitle!),
       if (leading != null) LayoutId(id: #leading, child: leading!),
-      if (trailing != null) LayoutId(id: #trailing, child: trailing!),
       if (middle != null) LayoutId(id: #middle, child: middle!),
+      if (trailing != null) LayoutId(id: #trailing, child: trailing!),
     ],
   );
 }
 
 class _BarToolbarLayout extends MultiChildLayoutDelegate {
-  _BarToolbarLayout(this.direction);
+  _BarToolbarLayout(this.direction, this.topInset, this.trailingOffset);
 
   final TextDirection direction;
+  final double topInset, trailingOffset;
   static const _gap = 6.0;
+  static const _barHeight = 44.0;
 
   @override
   void performLayout(Size size) {
     final rtl = direction == TextDirection.rtl;
     double place(Symbol id, {required bool atStart}) {
       if (!hasChild(id)) return 0;
-      final child = layoutChild(id, BoxConstraints.loose(size));
+      final child = layoutChild(
+        id,
+        BoxConstraints(maxWidth: size.width, maxHeight: _barHeight),
+      );
       final onLeft = atStart != rtl;
+      final offset = atStart
+          ? 0.0
+          : math.min(
+              trailingOffset,
+              math.max(0, size.height - topInset - _barHeight),
+            );
       positionChild(
         id,
         Offset(
           onLeft ? 0 : size.width - child.width,
-          (size.height - child.height) / 2,
+          topInset + (_barHeight - child.height) / 2 + offset,
         ),
       );
       return child.width;
@@ -923,6 +937,15 @@ class _BarToolbarLayout extends MultiChildLayoutDelegate {
 
     final lead = place(#leading, atStart: true);
     final trail = place(#trailing, atStart: false);
+    if (hasChild(#large)) {
+      final width = math.max(0.0, size.width - (trail > 0 ? trail + _gap : 0));
+      final height = math.max(0.0, size.height - topInset - _barHeight);
+      layoutChild(#large, BoxConstraints.tight(Size(width, height)));
+      positionChild(
+        #large,
+        Offset(rtl ? size.width - width : 0, topInset + _barHeight),
+      );
+    }
     if (!hasChild(#middle)) return;
     // Space between the buttons, in physical left/right terms.
     final left = (rtl ? trail : lead) + (lead + trail > 0 ? _gap : 0);
@@ -931,17 +954,23 @@ class _BarToolbarLayout extends MultiChildLayoutDelegate {
     final available = (right - left).clamp(0.0, size.width);
     final title = layoutChild(
       #middle,
-      BoxConstraints(maxWidth: available, maxHeight: size.height),
+      BoxConstraints(maxWidth: available, maxHeight: _barHeight),
     );
     final centred = (size.width - title.width) / 2;
     final x = centred
         .clamp(left, math.max(left, right - title.width))
         .toDouble();
-    positionChild(#middle, Offset(x, (size.height - title.height) / 2));
+    positionChild(
+      #middle,
+      Offset(x, topInset + (_barHeight - title.height) / 2),
+    );
   }
 
   @override
-  bool shouldRelayout(_BarToolbarLayout old) => old.direction != direction;
+  bool shouldRelayout(_BarToolbarLayout old) =>
+      old.direction != direction ||
+      old.topInset != topInset ||
+      old.trailingOffset != trailingOffset;
 }
 
 /// Inline bar title. It is 17 pt semibold; when it does not fit between the

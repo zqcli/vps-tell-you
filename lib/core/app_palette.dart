@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 
 /// Semantic colour roles of the redesigned UI (light + dark).
 ///
-/// The values mirror the CSS variables of the approved demo
-/// (`docs/ui-redesign/style.css`). Pages must read colours from here
-/// (`context.palette`) instead of hardcoding hex values, so dark mode and
-/// future tweaks work everywhere.
+/// The colours follow the approved G design. Pages read them through
+/// `context.palette` rather than hardcoding colours, so both themes stay
+/// consistent.
 ///
 /// Soft tints (`primarySoft`, `greenSoft`, …) are opaque colours that are
 /// already blended over [surface], so they are safe to use as pill / banner
@@ -27,6 +26,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.text2,
     required this.text3,
     required this.separator,
+    required this.teal,
     required this.green,
     required this.greenSoft,
     required this.amber,
@@ -63,7 +63,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// Slightly different surface for pressed rows and alert backgrounds.
   final Color surface2;
 
-  /// Translucent grey fill for search fields, segmented tracks, ✕ buttons.
+  /// Quiet fill for segmented tracks, controls and neutral backgrounds.
   final Color fill;
 
   /// Lighter [fill] used for pressed rows and neutral pills.
@@ -80,6 +80,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   /// Hairline separator colour (use with 0.5 logical px thickness).
   final Color separator;
+
+  /// Category accent for connection and utility glyphs, not a success state.
+  final Color teal;
 
   /// Success / verified.
   final Color green;
@@ -119,68 +122,65 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   static final light = AppPalette(
     brightness: Brightness.light,
-    primary: const Color(0xFF2F5BEA),
+    primary: const Color(0xFF2466C9),
     onPrimary: Colors.white,
-    primarySoft: const Color(0xFFE9EFFF),
-    onPrimarySoft: const Color(0xFF2347C4),
-    bg: const Color(0xFFF2F3F7),
+    primarySoft: const Color(0xFFE9F0FC),
+    onPrimarySoft: const Color(0xFF2466C9),
+    bg: const Color(0xFFF5F6F8),
     surface: Colors.white,
-    surface2: const Color(0xFFF6F7FA),
-    fill: const Color(0x1F767680),
-    fill2: const Color(0x14767680),
-    text: const Color(0xFF0F1726),
-    // Slightly darker than the demo (#687083) so secondary text keeps 4.5:1
-    // on the grey page background.
-    text2: const Color(0xFF636B7E),
-    // Tertiary text is still text: 4.5:1 on surface (placeholders, captions).
-    // Decorative glyphs (chevrons) fade it with alpha instead.
-    text3: const Color(0xFF6C7487),
-    separator: const Color(0x213C3C43),
-    // Green / amber / red text colours are tuned to reach 4.5:1 on their soft
-    // backgrounds; the hue stays the demo's.
+    surface2: const Color(0xFFF9FAFB),
+    fill: const Color(0xFFE9EDF2),
+    fill2: const Color(0xFFF0F2F5),
+    text: const Color(0xFF20262E),
+    text2: const Color(0xFF626B76),
+    // Tertiary text still needs 4.5:1 on the surface.
+    text3: const Color(0xFF626B76),
+    separator: const Color(0xFFE3E7EB),
+    teal: const Color(0xFF237772),
     green: const Color(0xFF167A45),
     greenSoft: const Color(0xFFE3F5EA),
-    amber: const Color(0xFFA65A07),
-    amberSoft: const Color(0xFFFFF1DC),
+    amber: const Color(0xFF965507),
+    amberSoft: const Color(0xFFFFF2DC),
     amberSolid: const Color(0xFFF59E0B),
-    red: const Color(0xFFC62F38),
-    redSoft: const Color(0xFFFDE9EA),
-    barBg: const Color(0xD1F9F9FB),
+    red: const Color(0xFFAC3435),
+    redSoft: const Color(0xFFFBE9E9),
+    barBg: const Color(0xEBFFFFFF),
     segmentThumb: Colors.white,
-    toast: const Color(0xEB1E2026),
+    toast: const Color(0xEB20262E),
   );
 
   static final dark = _buildDark();
 
   static AppPalette _buildDark() {
-    const surface = Color(0xFF171A21);
+    const surface = Color(0xFF1D1F21);
     Color soft(Color c, double a) =>
         Color.alphaBlend(c.withValues(alpha: a), surface);
     return AppPalette(
       brightness: Brightness.dark,
-      primary: const Color(0xFF6F95FF),
-      onPrimary: const Color(0xFF071233),
-      primarySoft: soft(const Color(0xFF6F95FF), .16),
-      onPrimarySoft: const Color(0xFFA9C0FF),
-      bg: const Color(0xFF0A0C10),
+      primary: const Color(0xFF8BB7FF),
+      onPrimary: const Color(0xFF071B37),
+      primarySoft: const Color(0xFF253345),
+      onPrimarySoft: const Color(0xFF8BB7FF),
+      bg: const Color(0xFF121314),
       surface: surface,
-      surface2: const Color(0xFF1E222B),
-      fill: const Color(0x38788096),
-      fill2: const Color(0x24788096),
-      text: const Color(0xFFF1F3F8),
-      text2: const Color(0xFF98A1B3),
-      text3: const Color(0xFF7F889B),
-      separator: const Color(0x14FFFFFF),
+      surface2: const Color(0xFF242628),
+      fill: const Color(0xFF2B2E32),
+      fill2: const Color(0xFF24272A),
+      text: const Color(0xFFF1F3F5),
+      text2: const Color(0xFFABB2BB),
+      text3: const Color(0xFFA0A8B1),
+      separator: const Color(0xFF34383C),
+      teal: const Color(0xFF83C7C1),
       green: const Color(0xFF3DD08A),
       greenSoft: soft(const Color(0xFF3DD08A), .14),
-      amber: const Color(0xFFFFB547),
-      amberSoft: soft(const Color(0xFFFFB547), .14),
-      amberSolid: const Color(0xFFFFB547),
-      red: const Color(0xFFFF6B72),
-      redSoft: soft(const Color(0xFFFF6B72), .15),
-      barBg: const Color(0xD112141A),
-      segmentThumb: const Color(0xFF3A3F4B),
-      toast: const Color(0xEB1E2026),
+      amber: const Color(0xFFEFB568),
+      amberSoft: const Color(0xFF392D1C),
+      amberSolid: const Color(0xFFEFB568),
+      red: const Color(0xFFF19B9B),
+      redSoft: const Color(0xFF3A2425),
+      barBg: const Color(0xEB1D1F21),
+      segmentThumb: const Color(0xFF50565E),
+      toast: const Color(0xEB20262E),
     );
   }
 
@@ -213,6 +213,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? text2,
     Color? text3,
     Color? separator,
+    Color? teal,
     Color? green,
     Color? greenSoft,
     Color? amber,
@@ -238,6 +239,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     text2: text2 ?? this.text2,
     text3: text3 ?? this.text3,
     separator: separator ?? this.separator,
+    teal: teal ?? this.teal,
     green: green ?? this.green,
     greenSoft: greenSoft ?? this.greenSoft,
     amber: amber ?? this.amber,
@@ -269,6 +271,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       text2: l(text2, other.text2),
       text3: l(text3, other.text3),
       separator: l(separator, other.separator),
+      teal: l(teal, other.teal),
       green: l(green, other.green),
       greenSoft: l(greenSoft, other.greenSoft),
       amber: l(amber, other.amber),

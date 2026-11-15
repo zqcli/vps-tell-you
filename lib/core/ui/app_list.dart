@@ -95,6 +95,37 @@ class AppIconSquare extends StatelessWidget implements AppLeading {
   }
 }
 
+/// A compact line icon for grouped rows; unlike [AppIconSquare], it has no
+/// coloured tile. Legacy [AppTints] remain valid, as do actual palette colours.
+class _AppRowIcon extends StatelessWidget implements AppLeading {
+  const _AppRowIcon({required this.icon, required this.color});
+
+  final IconData icon;
+  final Color color;
+
+  @override
+  double get leadingExtent => 24;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final foreground = color == AppTints.accent
+        ? p.primary
+        : color == AppTints.amber
+        ? p.amber
+        : color == AppTints.red
+        ? p.red
+        : color == AppTints.neutral
+        ? p.text2
+        : color;
+    return SizedBox(
+      width: leadingExtent,
+      height: 24,
+      child: Icon(icon, size: 21, color: foreground),
+    );
+  }
+}
+
 /// Small text button used for section header actions ("Edit", "All").
 class AppLinkButton extends StatelessWidget {
   const AppLinkButton({super.key, required this.label, this.onPressed});
@@ -289,8 +320,8 @@ class AppSection extends StatelessWidget {
   }
 }
 
-/// A row of an [AppSection]: optional leading icon square / avatar, title,
-/// subtitle, trailing value text, chevron.
+/// A row of an [AppSection]: optional line icon / avatar, title, subtitle,
+/// trailing value text and chevron.
 ///
 /// ```dart
 /// AppRow(
@@ -304,7 +335,7 @@ class AppRow extends StatelessWidget implements AppSectionItem {
     super.key,
     this.leading,
     this.icon,
-    this.iconColor = AppTints.accent,
+    this.iconColor = AppTints.neutral,
     required this.title,
     this.subtitle,
     this.subtitleMaxLines,
@@ -345,8 +376,10 @@ class AppRow extends StatelessWidget implements AppSectionItem {
   /// Custom leading widget (e.g. `ProviderAvatar`). Overrides [icon].
   final Widget? leading;
 
-  /// Convenience: shows an [AppIconSquare] with [iconColor].
+  /// Convenience: shows a small line icon, neutral by default.
   final IconData? icon;
+
+  /// A palette colour or one of the legacy [AppTints] roles.
   final Color iconColor;
 
   final String title;
@@ -384,7 +417,7 @@ class AppRow extends StatelessWidget implements AppSectionItem {
 
   Widget? _leading() =>
       leading ??
-      (icon == null ? null : AppIconSquare(icon: icon!, color: iconColor));
+      (icon == null ? null : _AppRowIcon(icon: icon!, color: iconColor));
 
   @override
   double get separatorInset {
@@ -516,7 +549,7 @@ class AppSwitchRow extends StatelessWidget implements AppSectionItem {
   const AppSwitchRow({
     super.key,
     this.icon,
-    this.iconColor = AppTints.accent,
+    this.iconColor = AppTints.neutral,
     required this.title,
     this.subtitle,
     required this.value,
@@ -533,7 +566,7 @@ class AppSwitchRow extends StatelessWidget implements AppSectionItem {
   final ValueChanged<bool>? onChanged;
 
   @override
-  double get separatorInset => icon == null ? 16 : 58;
+  double get separatorInset => icon == null ? 16 : 52;
 
   @override
   Widget build(BuildContext context) => AppRow(

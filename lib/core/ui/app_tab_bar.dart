@@ -23,8 +23,8 @@ class AppTabItem {
   final String label;
 }
 
-/// iOS 26/27 tab bar: a floating glass capsule (iOS ≥ 26, see [AppGlass]) or a
-/// flat blurred bar, with a *lens* that marks the selected tab.
+/// Floating tab bar with an animated accent behind the selected icon.
+/// [AppGlass] chooses the appropriate translucent finish.
 ///
 /// * The lens is a pill that slides to the new tab on a spring: its leading
 ///   edge moves on a stiffer spring than the trailing one, so it stretches
@@ -353,8 +353,9 @@ class AppTabBarState extends State<AppTabBar>
   ) {
     if (count == 0 || size.isEmpty) return Rect.zero;
     final tabWidth = size.width / count;
-    var x0 = start * tabWidth;
-    var x1 = (end + 1) * tabWidth;
+    final markerWidth = math.min(52.0, math.max(0.0, tabWidth - 8));
+    var x0 = (start + .5) * tabWidth - markerWidth / 2;
+    var x1 = (end + .5) * tabWidth + markerWidth / 2;
     if (rtl) {
       final flipped = size.width - x1;
       x1 = size.width - x0;
@@ -363,9 +364,9 @@ class AppTabBarState extends State<AppTabBar>
     final grow = 3 * lift.clamp(0.0, 1.3);
     return Rect.fromLTRB(
       (x0 - grow).clamp(-4.0, size.width + 4),
-      -grow,
+      1 - grow,
       (x1 + grow).clamp(-4.0, size.width + 4),
-      size.height + grow,
+      math.min(size.height, 31.0) + grow,
     );
   }
 
@@ -374,7 +375,7 @@ class AppTabBarState extends State<AppTabBar>
     final p = context.palette;
     final liquid = context.glassStyle.isLiquid;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    final idle = p.isDark ? p.text3 : const Color(0xFF8E939E);
+    final idle = p.text2;
     final items = widget.items;
     final lens = _lens;
 
@@ -385,16 +386,13 @@ class AppTabBarState extends State<AppTabBar>
         final w = (1 - (_lens.centre - i).abs()).clamp(0.0, 1.0);
         final color = Color.lerp(idle, p.primary, w)!;
         return Padding(
-          padding: EdgeInsets.symmetric(
-            vertical: liquid ? 4 : 2,
-            horizontal: 2,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 w > .5 ? items[i].selectedIcon : items[i].icon,
-                size: 26,
+                size: 23,
                 color: color,
               ),
               const SizedBox(height: 2),
@@ -404,9 +402,9 @@ class AppTabBarState extends State<AppTabBar>
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 11,
                   height: 1.2,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: w > .5 ? FontWeight.w600 : FontWeight.w400,
                   color: color,
                 ),
               ),
@@ -463,29 +461,15 @@ class AppTabBarState extends State<AppTabBar>
       maxScaleFactor: 1.3,
       child: strip,
     );
-    if (liquid) {
-      // iOS 26: a capsule floating above the home indicator, inset from the
-      // edges. The transparent margin is part of this widget, so the
-      // Scaffold's `extendBody` inset still covers it and nothing scrolls
-      // out of reach beneath the bar.
-      final bottom = MediaQuery.paddingOf(context).bottom;
-      return Padding(
-        padding: EdgeInsets.fromLTRB(16, 4, 16, bottom > 12 ? bottom - 12 : 8),
-        child: AppGlass(
-          kind: AppGlassKind.floating,
-          borderRadius: AppGlass.capsule,
-          child: Padding(padding: const EdgeInsets.all(4), child: scaled),
-        ),
-      );
-    }
-    return AppGlass(
-      edge: AppGlassEdge.top,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
-          child: scaled,
-        ),
+    // The transparent margin is included in the bottom navigation inset, so
+    // content can scroll clear of the floating bar on both glass styles.
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 4, 16, bottom > 12 ? bottom - 12 : 8),
+      child: AppGlass(
+        kind: AppGlassKind.floating,
+        borderRadius: AppGlass.capsule,
+        child: Padding(padding: const EdgeInsets.all(4), child: scaled),
       ),
     );
   }
@@ -525,21 +509,8 @@ class _LensPainter extends CustomPainter {
       Radius.circular(rect.shortestSide / 2),
     );
 
-    Color rest;
-    Color raised;
-    if (liquid) {
-      // iOS 26: a neutral glass thumb that turns clearer and brighter while
-      // it is held.
-      rest = dark
-          ? Colors.white.withValues(alpha: .13)
-          : const Color(0xFF787880).withValues(alpha: .16);
-      raised = dark
-          ? Colors.white.withValues(alpha: .22)
-          : Colors.white.withValues(alpha: .62);
-    } else {
-      rest = palette.primary.withValues(alpha: dark ? .20 : .11);
-      raised = palette.primary.withValues(alpha: dark ? .30 : .18);
-    }
+    final rest = palette.primarySoft;
+    final raised = Color.lerp(palette.primarySoft, palette.primary, .14)!;
 
     if (lifted > 0.01) {
       canvas.drawRRect(

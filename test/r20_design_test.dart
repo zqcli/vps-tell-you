@@ -106,20 +106,52 @@ void main() {
       expect(tester.widget<Icon>(find.byIcon(Icons.delete)).color, p.red);
     });
 
-    testWidgets('AppRow uses the default tile', (tester) async {
-      await pump(
-        tester,
-        const Scaffold(
-          body: AppSection(
-            children: [AppRow(icon: Icons.folder_outlined, title: 'Groups')],
+    for (final brightness in Brightness.values) {
+      testWidgets('grouped rows use neutral line icons and semantic accents '
+          '(${brightness.name})', (tester) async {
+        final p = AppPalette.of(brightness);
+        var taps = 0;
+        await pump(
+          tester,
+          Scaffold(
+            body: AppSection(
+              children: [
+                AppRow(
+                  icon: Icons.folder_outlined,
+                  title: 'Groups',
+                  onTap: () => taps++,
+                ),
+                AppRow(icon: Icons.code, iconColor: p.teal, title: 'Snippets'),
+                const AppRow(
+                  icon: Icons.delete_outline,
+                  iconColor: AppTints.red,
+                  title: 'Delete',
+                ),
+              ],
+            ),
           ),
-        ),
-      );
-      expect(
-        tileColor(tester),
-        AppIconSquare.colorsFor(AppPalette.light, AppTints.accent).$1,
-      );
-    });
+          brightness: brightness,
+        );
+        expect(find.byType(AppIconSquare), findsNothing);
+        expect(
+          tester.widget<Icon>(find.byIcon(Icons.folder_outlined)).color,
+          p.text2,
+        );
+        expect(tester.widget<Icon>(find.byIcon(Icons.code)).color, p.teal);
+        expect(
+          tester.widget<Icon>(find.byIcon(Icons.delete_outline)).color,
+          p.red,
+        );
+        expect(
+          tester
+              .widget<AppRow>(find.widgetWithText(AppRow, 'Groups'))
+              .separatorInset,
+          52,
+        );
+        await tester.tap(find.text('Groups'));
+        expect(taps, 1);
+      });
+    }
   });
 
   group('expiry pill', () {

@@ -122,8 +122,8 @@ enum AppGlassKind {
   /// Full-width chrome docked to an edge (footer bar, collapsed nav bar).
   bar,
 
-  /// Detached bar that floats above content (iOS 26 tab bar). Gets a faint
-  /// ambient shadow in [AppGlassStyle.liquid].
+  /// Detached bar that floats above content. Gets a faint ambient shadow in
+  /// [AppGlassStyle.liquid].
   floating,
 
   /// Small control: nav buttons, search field, close button.
@@ -292,7 +292,10 @@ class AppGlass extends StatelessWidget {
     final decorated = DecoratedBox(
       decoration: BoxDecoration(
         color: tint ?? p.barBg,
-        border: _hairline(p.separator, .5),
+        borderRadius: kind == AppGlassKind.floating ? borderRadius : null,
+        border: kind == AppGlassKind.floating
+            ? Border.all(color: p.separator, width: .5)
+            : _hairline(p.separator, .5),
       ),
       child: child,
     );

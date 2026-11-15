@@ -403,9 +403,9 @@ void main() {
         appTheme(brightness: brightness).scaffoldBackgroundColor,
       );
     }
-    expect(AppPalette.light.bg, const Color(0xFFF2F3F7));
-    expect(AppPalette.dark.surface, const Color(0xFF171A21));
-    expect(AppPalette.dark.primary, const Color(0xFF6F95FF));
+    expect(AppPalette.light.bg, const Color(0xFFF5F6F8));
+    expect(AppPalette.dark.surface, const Color(0xFF1D1F21));
+    expect(AppPalette.dark.primary, const Color(0xFF8BB7FF));
   });
 
   testWidgets('theme uses Cupertino transitions and bouncing physics', (

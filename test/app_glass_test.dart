@@ -291,13 +291,18 @@ void main() {
             expect(rect.right, lessThanOrEqualTo(320));
             expect(rect.bottom, lessThanOrEqualTo(640));
           }
-          // Only liquid floats inset from the edges.
+          // Both finishes use the same inset floating layout.
           final first = tester.getRect(find.byKey(const ValueKey('tab-0')));
           final last = tester.getRect(find.byKey(const ValueKey('tab-3')));
-          expect(
-            first.left > 8 && last.right < 312,
-            style == AppGlassStyle.liquid,
+          expect(first.left, greaterThan(8));
+          expect(last.right, lessThan(312));
+          final barGlass = tester.widget<AppGlass>(
+            find.descendant(
+              of: find.byType(AppTabBar),
+              matching: find.byType(AppGlass),
+            ),
           );
+          expect(barGlass.kind, AppGlassKind.floating);
 
           // Settings tab: scroll to the end; the last section must end
           // above the bar.

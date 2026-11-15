@@ -13,7 +13,7 @@ import 'app_glass.dart';
 import 'app_press.dart';
 import 'app_swipe_row.dart';
 
-/// iOS search field (grey rounded fill, magnifier, clear button) that behaves
+/// iOS search field (rounded surface, magnifier, clear button) that behaves
 /// like `UISearchBar`:
 ///
 /// * while it has focus – or holds a query – a plain accent **Cancel** button
@@ -116,7 +116,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    // iOS 26: the field is a glass capsule; before that a grey rounded fill.
+    // iOS 26: the field is a glass capsule; before that a rounded surface.
     final liquid = context.glassStyle.isLiquid;
     final reduce = MediaQuery.disableAnimationsOf(context);
     final field = CupertinoSearchTextField(
@@ -126,7 +126,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
       placeholder: widget.placeholder,
       onChanged: widget.onChanged,
       onSubmitted: _submitted,
-      backgroundColor: liquid ? Colors.transparent : p.fill,
+      backgroundColor: liquid ? Colors.transparent : p.surface,
       borderRadius: liquid ? AppGlass.capsule : BorderRadius.circular(11),
       itemColor: p.text2,
       itemSize: 18,

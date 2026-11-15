@@ -1,7 +1,8 @@
 # `lib/core/ui` – design-system components
 
-iOS look on both platforms, no `Platform` / `TargetPlatform` branching (the one exception is `app_glass.dart`, which reads the iOS version to pick the glass style). Visual
-source of truth: `docs/ui-redesign/{style.css,app.js}`.
+iOS look on both platforms, with the approved G 清朗微彩 design as the visual
+source of truth. There is no visual `Platform` / `TargetPlatform` branching
+except the existing iOS-version glass-style gate in `app_glass.dart`.
 
 ```dart
 import '../core/ui/ui.dart';      // everything below + AppPalette / context.palette
@@ -14,16 +15,17 @@ chips, buttons), `app_widgets` (card, pill, banner, empty state, progress), `app
 
 ## Rules of thumb
 
-* **Colours**: never hardcode hex. `final p = context.palette;` →
-  `p.bg, p.surface, p.text, p.text2, p.text3, p.separator, p.fill, p.primary,
-  p.primarySoft, p.green/greenSoft, p.amber/amberSoft, p.red/redSoft`.
-  `AppTints.{accent,amber,red,neutral}` select the `AppIconSquare` tile (soft background + coloured glyph); default = accent, `red` only for destructive rows, `amber` only for attention. Colour roles: accent = interactive/selected, amber = due ≤ 30 days, red = overdue/error/destructive, green = real success/online only, everything else neutral. `AppColors` (in
-  `app_theme.dart`) is only for the PNG export renderer – do not use it in UI.
+* **Colours**: use `final p = context.palette;` rather than hardcoded colours.
+  `p.bg`, `p.surface`, text, separator, fill and `p.primary` supply the neutral
+  surfaces and blue actions. `p.teal` is a category accent; `p.green` means
+  actual success/online, `p.amber` attention, and `p.red` overdue/error or
+  destructive action. Use colour with a descriptive label, not on its own.
+  `AppColors` in `app_theme.dart` is only for the PNG export renderer.
 * **Numbers** (money, days, counters): `TextStyle(fontFeatures: kTabularFigures)`.
   Monospace (host, fingerprint): `kMonoTextStyle`.
 * **Horizontal margin**: top-level blocks (`AppSection`, `AppCard`,
-  `AppSearchField`, `AppMetricStrip`, `AppBanner`) already
-  include the 16 px page margin. Do **not** pad the page body again.
+  `AppSearchField`, `AppBanner`) already include the 16 px page margin.
+  `AppMetricStrip` itself has no outer margin. Do **not** pad a page body twice.
   `AppChipRow` scrolls edge to edge with its own 16 px padding.
 * **No outlined buttons / text fields.** Fields live in `AppFormRow`; actions
   are rows (`AppRow(center: true)`), `AppButton` (primary / tonal / plain) or
@@ -47,13 +49,13 @@ chips, buttons), `app_widgets` (card, pill, banner, empty state, progress), `app
 | Component | Usage |
 |---|---|
 | `AppSection` | `AppSection(header: 'Ledger', headerAction: AppLinkButton(label: 'Edit', onPressed: edit), footer: 'Explanatory footnote', children: [rows])` – inset hairlines, radius 14, no border. `footerWidget:` for rich footers. |
-| `AppRow` | `AppRow(icon: Icons.folder_outlined, title: 'Groups', subtitle: '…', value: '3', chevron: true, onTap: open)`; `leading: ProviderAvatar(...)`; `trailing: StatusPill(...)`; `destructive: true`; `center: true` (blue centred button row); `enabled: false`; `AppRow.custom(child: …)` for special content inside the row chrome. |
+| `AppRow` | `AppRow(icon: Icons.folder_outlined, title: 'Groups', subtitle: '…', value: '3', chevron: true, onTap: open)`; icons are small unboxed neutral glyphs. Set `iconColor: context.palette.teal` (or another palette role) for a meaningful category; existing `AppTints` roles remain supported. `leading: ProviderAvatar(...)`, `trailing: StatusPill(...)`, `destructive: true`, `center: true`, `enabled: false` and `AppRow.custom(child: …)` remain available. |
 | `AppSwitchRow` | `AppSwitchRow(title: 'Notifications', value: on, onChanged: setOn)` (tap anywhere toggles). |
 | `AppFormRow` | `AppFormRow(label: 'Name', required: true, errorText: err, child: AppTextField(controller: c, hint: 'HK-01'))`; `AppFormRow.pick(label: 'Provider', value: name, placeholder: 'Unspecified', onTap: choose)`; `stacked: true` for multi-line notes. |
 | `AppPinnedSearch` + `AppLazySections` | Long searchable lists (hundreds of rows): `AppScaffold(title: …, slivers: [AppPinnedSearch(controller: q, placeholder: …, onChanged: (_) => setState(() {})), AppLazySections(sections: [AppListSection(header: 'Mine', count: n, itemBuilder: (ctx, i) => AppRow(...))])])`. The search field is pinned under the bar (autofocus off by default); sections look like `AppSection` but rows are built lazily; empty sections vanish. `AppListMessage('No matches.')` for an empty result. Matching helpers (accent/case/width-folded, CJK substring, `2 GB` ≙ `2gb`): `lib/core/search_match.dart`. Also used inside `AppScaffold.modal` for full-height pickers. |
 | `AppTextField` | Borderless right-aligned `TextField` wrapper (`textAlign: TextAlign.start` for notes, `label:` = a11y label). |
 | `AppKeyValueRow` | `AppKeyValueRow(label: 'OS', value: 'Debian 12', mono: false, onLongPress: copy)`; empty value shows "—". |
-| `AppIconSquare` | `AppIconSquare(icon: Icons.key)` (30 px; 38 for tool tiles); `color: AppTints.red` for destructive. |
+| `AppIconSquare` | A soft icon tile for existing specialised uses. Prefer `AppRow(icon: ...)` for ordinary grouped lists rather than adding a tile to every row. |
 
 ## Content components
 
@@ -69,7 +71,7 @@ chips, buttons), `app_widgets` (card, pill, banner, empty state, progress), `app
 | `AppStepper` | `AppStepper(value: vcpu, min: 1, max: 128, onChanged: set)`. |
 | `AppSwitch` | `AppSwitch(value: v, onChanged: set, semanticLabel: '…')`. |
 | `AppChip` / `AppChipRow` | `AppChipRow(children: [AppChip(label: 'All', count: 6, selected: true, onTap: …), AppChip(label: 'Filter', icon: Icons.tune_rounded, outlined: true)])` – selected = dark filled. |
-| `AppMetricStrip` | **The rule for any "several small KPIs in a row"** (remaining value / days left / daily rate, counters …): `AppCard(child: AppMetricStrip(metrics: [AppMetric(label: 'Value left', value: r'$12.40'), AppMetric(label: 'Days left', value: '7 days'), AppMetric(label: 'Daily', value: r'$0.1370')]))`. 2–4 equal-width columns split by 0.5 px hairlines, **caption and figure both centered** (caption 13 secondary above figure 17 semibold tabular). Keep captions to 1–2 short words and figures pre-formatted (unknown → `—`). It measures real text and falls back to rows of two columns, then to caption-left / figure-right lines, so nothing clips at 320 px / 2× text. Never build ad-hoc `Row`s of `Column`s for this. `AppMetric(onTap:)` makes a column tappable (filters / drill-down, e.g. the server list counters, reminder overview); `onGradient: true` is the white-on-gradient variant. |
+| `AppMetricStrip` | `AppMetricStrip(metrics: [AppMetric(label: 'Value left', value: r'$12.40'), AppMetric(label: 'Days left', value: '7 days')])` uses equal-width centred columns and tabular figures. By default it reflows when text does not fit; `keepRow: true` retains a single row for page summaries, wrapping captions and fitting long figures. `AppMetric(onTap:)` makes a column tappable with button semantics. Put it directly on the page or inside an `AppCard` as appropriate. |
 | `AppButton` | `AppButton(label: 'Add', icon: Icons.add, kind: AppButtonKind.tonal, compact: true, destructive: false, busy: saving, expand: true, onPressed: …)`. |
 | `AppProgressBar` | `AppProgressBar(value: .92, tone: AppTone.amber)`. |
 | `AppBanner` | `AppBanner(tone: AppTone.amber, icon: Icons.warning_amber_rounded, text: '…', onTap: …)`; `action:` puts a control with its own tap target (44 pt) where the chevron would be – connection errors use `ErrorBanner(text:, details:)` (lib/connections/error_details_ui.dart), which adds the ⓘ "Error Details" button. |
@@ -157,6 +159,6 @@ sheet top) – never for rows, cards or content. `context.glassStyle.isLiquid` f
 
 ## Motion & navigation (iOS 26/27)
 
-* **`AppTabBar` + `AppTabPages`** (`app_tab_bar.dart`, `app_tab_pages.dart`; used by `HomeShell`). The tab bar is a floating glass capsule (iOS ≥ 26) or flat blurred bar with a *lens* under the selected tab. A tap springs the lens to the new tab: its leading edge on a stiff spring, the trailing edge on a softer one (stretch along the travel direction, ~3 % overshoot, ≈ 0.4 s). Press-and-drag scrubs the lens (it lifts and follows the finger almost directly), gives `selectionClick` per tab passed and selects on release; a plain tap gives one `selectionClick`; re-tapping the selected tab calls `onSelect` again (the shell scrolls the page to the top via `AppTabPagesState.scrollToTop`). Icon / label colours follow the lens position. Springs are integrated by hand (`_Spring`) and only repaint the bar – pages are never rebuilt during the animation. `AppTabPages` keeps visited pages alive, hands out identical widget instances and switches with a 120 ms cross-dissolve (no slide). Reduce Motion: lens jumps, no lift, instant page switch. Keys: tabs `ValueKey('tab-$i')`, pages `ValueKey('tab-page-$i')`, lens `ValueKey('tab-lens')`.
-* **Nav bar** (`AppScaffold`): large title, inline title and the **scroll-edge effect** (`AppScrollEdge(amount:)`) are continuous functions of the scroll offset – the large title slides under the bar fading / shrinking slightly, the inline title fades in; blur + tint + soft edge (glass) or the classic bar fill + hairline (no glass) grow while content passes under the bar. Back button and action capsules are wrapped in `AppBarItemsTransition`: on push the incoming page's items fade / scale in and the covered page's items fade / scale out, driven by the route animations (an interactive edge swipe drags them along). Sheets (`AppScaffold.modal`) are not wrapped. A covered page no longer sprouts a back button (`route.isFirst` instead of `Navigator.canPop`).
+* **`AppTabBar` + `AppTabPages`** (`app_tab_bar.dart`, `app_tab_pages.dart`; used by `HomeShell`). Both glass styles use an inset floating bar with a small blue marker behind the selected icon. A tap springs the marker to the new tab; press-and-drag scrubs it, gives `selectionClick` per tab passed and selects on release. A plain tap gives one selection haptic; re-tapping the selected tab calls `onSelect` again so the shell scrolls it to the top. Icon/label colours follow the marker; animation repaints only the bar. `AppTabPages` retains visited pages and switches with a 120 ms cross-dissolve. Reduce Motion jumps the marker and switches instantly. Keys: `tab-$i`, `tab-page-$i`, `tab-lens`.
+* **Nav bar** (`AppScaffold`): the trailing action aligns with an expanded large title and moves into the toolbar as it collapses. Large title, inline title and the **scroll-edge effect** (`AppScrollEdge(amount:)`) vary continuously with the scroll offset; the large title fades / shrinks as the inline title and blurred edge appear. Back button and action capsules are wrapped in `AppBarItemsTransition`: on push the incoming page's items fade / scale in and the covered page's items fade / scale out, driven by the route animations (an interactive edge swipe drags them along). Sheets (`AppScaffold.modal`) are not wrapped. A covered page no longer sprouts a back button (`route.isFirst` instead of `Navigator.canPop`).
 * Tests: lens geometry via `tester.state<AppTabBarState>(find.byType(AppTabBar)).lensRect` (strip-local) – see `test/r20_motion_test.dart`. Pump once after starting an animation before measuring (tickers start on the next frame).

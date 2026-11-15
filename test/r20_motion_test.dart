@@ -163,9 +163,12 @@ void main() {
       ) async {
         final haptics = captureHaptics(tester);
         await mount(tester, const _Harness(), glass: glass);
-        // At rest the lens covers exactly the selected tab cell.
-        expect(lens(tester).left, closeTo(tab(tester, 0).left, .01));
-        expect(lens(tester).width, closeTo(tab(tester, 0).width, .01));
+        // At rest the compact marker is centred on the selected icon, while
+        // the full tab remains the hit target.
+        final markerWidth = lens(tester).width;
+        expect(lens(tester).center.dx, closeTo(tab(tester, 0).center.dx, .01));
+        expect(markerWidth, lessThan(tab(tester, 0).width));
+        expect(lens(tester).bottom, lessThan(tab(tester, 0).bottom));
 
         await tester.tap(find.byKey(const ValueKey('tab-2')));
         expect(haptics, [_selection]);
@@ -180,11 +183,11 @@ void main() {
         } while (tester.binding.hasScheduledFrame && frames < 200);
 
         final target = tab(tester, 2);
-        expect(lens(tester).left, closeTo(target.left, .5));
-        expect(lens(tester).right, closeTo(target.right, .5));
+        expect(lens(tester).center.dx, closeTo(target.center.dx, .5));
+        expect(lens(tester).width, closeTo(markerWidth, .5));
         // Stretched along the direction of travel, overshot slightly.
-        expect(maxWidth, greaterThan(target.width * 1.3));
-        expect(maxRight, greaterThan(target.right + .5));
+        expect(maxWidth, greaterThan(markerWidth * 1.3));
+        expect(maxRight, greaterThan(target.center.dx + markerWidth / 2 + .5));
         // ~0.4 s spring, comfortably settled within a second.
         expect(frames, lessThan(60));
         expect(haptics, [_selection], reason: 'one haptic per change');
@@ -250,7 +253,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(selected, [3]);
         expect(haptics.length, 3, reason: 'release adds no haptic');
-        expect(lens(tester).left, closeTo(tab(tester, 3).left, .5));
+        expect(lens(tester).center.dx, closeTo(tab(tester, 3).center.dx, .5));
         expect(find.byKey(const ValueKey('tab-page-3')), findsOneWidget);
         expect(barOf(tester).isLifted, isFalse);
       },
@@ -267,7 +270,7 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
       expect(selected, isEmpty);
-      expect(lens(tester).left, closeTo(tab(tester, 0).left, .5));
+      expect(lens(tester).center.dx, closeTo(tab(tester, 0).center.dx, .5));
     });
 
     testWidgets(
@@ -280,7 +283,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(selected, [0]);
         expect(haptics, isEmpty);
-        expect(lens(tester).left, closeTo(tab(tester, 0).left, .01));
+        expect(lens(tester).center.dx, closeTo(tab(tester, 0).center.dx, .01));
       },
     );
 
@@ -290,8 +293,8 @@ void main() {
       await mount(tester, const _Harness(), reduceMotion: true);
       await tester.tap(find.byKey(const ValueKey('tab-3')));
       await tester.pump(); // rebuild only – no animation frames needed
-      expect(lens(tester).left, closeTo(tab(tester, 3).left, .01));
-      expect(lens(tester).width, closeTo(tab(tester, 3).width, .01));
+      expect(lens(tester).center.dx, closeTo(tab(tester, 3).center.dx, .01));
+      expect(lens(tester).width, lessThan(tab(tester, 3).width));
       final gesture = await tester.startGesture(tab(tester, 3).center);
       await tester.pump();
       expect(barOf(tester).isLifted, isFalse);
@@ -320,10 +323,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(lens(tester).left, closeTo(tab(tester, 0).left, .01));
+      expect(lens(tester).center.dx, closeTo(tab(tester, 0).center.dx, .01));
       await tester.tap(find.byKey(const ValueKey('tab-1')));
       await tester.pumpAndSettle();
-      expect(lens(tester).left, closeTo(tab(tester, 1).left, .5));
+      expect(lens(tester).center.dx, closeTo(tab(tester, 1).center.dx, .5));
       expect(tab(tester, 1).left, lessThan(tab(tester, 0).left));
     });
   });
@@ -480,7 +483,7 @@ void main() {
       await mount(tester, HomeShell(controller: controller));
       await tester.tap(find.byKey(const ValueKey('tab-3')));
       await tester.pumpAndSettle();
-      expect(lens(tester).left, closeTo(tab(tester, 3).left, .5));
+      expect(lens(tester).center.dx, closeTo(tab(tester, 3).center.dx, .5));
       await tester.drag(
         find
             .descendant(
@@ -548,6 +551,44 @@ void main() {
 
     double edge(WidgetTester tester) =>
         tester.widget<AppScrollEdge>(find.byType(AppScrollEdge).first).amount;
+
+    testWidgets(
+      'large-title action stays aligned and tappable as it collapses',
+      (tester) async {
+        var taps = 0;
+        await mount(
+          tester,
+          AppScaffold(
+            title: 'Servers',
+            actions: [
+              AppNavButton.icon(
+                Icons.add,
+                key: const ValueKey('aligned-add'),
+                primary: true,
+                onPressed: () => taps++,
+              ),
+            ],
+            children: [for (var i = 0; i < 30; i++) AppRow(title: 'row $i')],
+          ),
+        );
+        final add = find.byKey(const ValueKey('aligned-add'));
+        final title = tester.getRect(find.text('Servers').first);
+        final expanded = tester.getRect(add);
+        expect((title.center.dy - expanded.center.dy).abs(), lessThan(10));
+        expect(title.right, lessThan(expanded.left));
+        await tester.tap(add);
+        expect(taps, 1);
+
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position
+            .jumpTo(200);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(add).center.dy, lessThan(expanded.center.dy));
+        await tester.tap(add);
+        expect(taps, 2);
+      },
+    );
 
     for (final glass in AppGlassStyle.values) {
       testWidgets('large title collapses into the inline title ($glass)', (

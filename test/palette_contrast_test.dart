@@ -35,12 +35,18 @@ void main() {
         expectAA('amber', p.amber, p.surface);
         expectAA('red', p.red, p.surface);
         expectAA('green', p.green, p.surface);
+        expectAA('teal category', p.teal, p.surface);
         expectAA('accent', p.primary, p.surface);
       });
 
       test('text2 and text on the page background', () {
         expectAA('text', p.text, p.bg);
         expectAA('text2', p.text2, p.bg);
+        expectAA('teal category', p.teal, p.bg);
+      });
+
+      test('primary button foreground contrasts with its fill', () {
+        expectAA('onPrimary/primary', p.onPrimary, p.primary);
       });
 
       test('status text on its soft fill', () {
