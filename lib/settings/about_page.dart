@@ -9,7 +9,7 @@ import 'changelog_page.dart';
 import 'open_source_page.dart';
 import 'privacy_page.dart';
 
-/// Small neutral pill with the version label (settings banner and About page).
+/// Small version label on the About page.
 class VersionPill extends StatelessWidget {
   const VersionPill(this.text, {super.key});
   final String text;

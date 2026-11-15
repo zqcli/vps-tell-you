@@ -314,6 +314,66 @@ abstract class AppLocalizations {
   /// **'检查失败'**
   String get uiTabsNotifyFailed;
 
+  /// No description provided for @r21ToolsConnections.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接与诊断'**
+  String get r21ToolsConnections;
+
+  /// No description provided for @r21ToolsProductivity.
+  ///
+  /// In zh, this message translates to:
+  /// **'效率与估算'**
+  String get r21ToolsProductivity;
+
+  /// No description provided for @r21ToolsDanger.
+  ///
+  /// In zh, this message translates to:
+  /// **'危险操作'**
+  String get r21ToolsDanger;
+
+  /// No description provided for @r21ToolsSshHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接已保存服务器或临时目标'**
+  String get r21ToolsSshHint;
+
+  /// No description provided for @r21ToolsSnippetsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理常用命令，仅插入终端草稿'**
+  String get r21ToolsSnippetsHint;
+
+  /// No description provided for @r21ToolsCalculatorHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'独立试算，或引用服务器账期'**
+  String get r21ToolsCalculatorHint;
+
+  /// No description provided for @r21ToolsPowerHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'经 SSH 重启或关机，执行前需确认目标'**
+  String get r21ToolsPowerHint;
+
+  /// No description provided for @r21ToolsSftpHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件传输请从服务器详情或已连接终端进入。'**
+  String get r21ToolsSftpHint;
+
+  /// No description provided for @r21SettingsSecurity.
+  ///
+  /// In zh, this message translates to:
+  /// **'凭据与主机信任'**
+  String get r21SettingsSecurity;
+
+  /// No description provided for @r21SettingsDataAbout.
+  ///
+  /// In zh, this message translates to:
+  /// **'数据与关于'**
+  String get r21SettingsDataAbout;
+
   /// No description provided for @usageContinue.
   ///
   /// In zh, this message translates to:

@@ -510,17 +510,19 @@ over two lines.
       await directory.delete(recursive: true);
     });
 
-    testWidgets('the banner shows the shared version and opens About', (
-      tester,
-    ) async {
-      await mount(tester, Scaffold(body: SettingsPage(controller: ledger)));
-      expect(find.text(kAppName), findsOneWidget);
-      expect(find.text('Version $kAppVersion'), findsOneWidget);
-      expect(find.byType(AppChevron), findsWidgets);
-      await tester.tap(find.text(kAppName));
-      await settle(tester);
-      expect(find.byType(AboutPage), findsOneWidget);
-    });
+    testWidgets(
+      'settings has no duplicate banner and shows the About version',
+      (tester) async {
+        await mount(tester, Scaffold(body: SettingsPage(controller: ledger)));
+        expect(find.text(kAppName), findsNothing);
+        expect(find.byType(AppLogo), findsNothing);
+        await reveal(tester, find.byKey(const ValueKey('settings-about')));
+        final row = tester.widget<AppRow>(
+          find.byKey(const ValueKey('settings-about')),
+        );
+        expect(row.value, kAppVersion);
+      },
+    );
 
     testWidgets('the About row in the last section opens About', (
       tester,

@@ -125,6 +125,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get uiTabsNotifyFailed => 'Check failed';
 
   @override
+  String get r21ToolsConnections => 'Connections & Diagnostics';
+
+  @override
+  String get r21ToolsProductivity => 'Productivity & Estimates';
+
+  @override
+  String get r21ToolsDanger => 'Dangerous Actions';
+
+  @override
+  String get r21ToolsSshHint => 'Use a saved server or temporary target';
+
+  @override
+  String get r21ToolsSnippetsHint =>
+      'Manage commands; insert into a terminal draft';
+
+  @override
+  String get r21ToolsCalculatorHint => 'Estimate freely or use a server term';
+
+  @override
+  String get r21ToolsPowerHint =>
+      'Restart or shut down over SSH; confirm the target first';
+
+  @override
+  String get r21ToolsSftpHint =>
+      'Open SFTP from server details or a connected terminal.';
+
+  @override
+  String get r21SettingsSecurity => 'Credentials & Host Trust';
+
+  @override
+  String get r21SettingsDataAbout => 'Data & About';
+
+  @override
   String get usageContinue => 'Keep using';
 
   @override

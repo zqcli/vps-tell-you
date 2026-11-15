@@ -118,6 +118,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get uiTabsNotifyFailed => '检查失败';
 
   @override
+  String get r21ToolsConnections => '连接与诊断';
+
+  @override
+  String get r21ToolsProductivity => '效率与估算';
+
+  @override
+  String get r21ToolsDanger => '危险操作';
+
+  @override
+  String get r21ToolsSshHint => '连接已保存服务器或临时目标';
+
+  @override
+  String get r21ToolsSnippetsHint => '管理常用命令，仅插入终端草稿';
+
+  @override
+  String get r21ToolsCalculatorHint => '独立试算，或引用服务器账期';
+
+  @override
+  String get r21ToolsPowerHint => '经 SSH 重启或关机，执行前需确认目标';
+
+  @override
+  String get r21ToolsSftpHint => '文件传输请从服务器详情或已连接终端进入。';
+
+  @override
+  String get r21SettingsSecurity => '凭据与主机信任';
+
+  @override
+  String get r21SettingsDataAbout => '数据与关于';
+
+  @override
   String get usageContinue => '继续使用';
 
   @override

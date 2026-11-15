@@ -398,7 +398,7 @@ void main() {
         expect(paragraph.size.width, lessThanOrEqualTo(80), reason: labels[i]);
       }
     });
-    testWidgets('$locale settings banner shows the logo and slogan', (
+    testWidgets('$locale settings has no banner and keeps About reachable', (
       tester,
     ) async {
       await mount(
@@ -406,11 +406,22 @@ void main() {
         Scaffold(body: SettingsPage(controller: ledger)),
         locale: locale,
       );
-      expect(find.byType(AppLogo), findsOneWidget);
+      expect(find.byType(AppLogo), findsNothing);
       expect(
         find.text(
           locale == 'zh' ? '每台 VPS，心里有数' : 'Know every VPS at a glance',
         ),
+        findsNothing,
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('settings-about')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+        maxScrolls: 40,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('settings-about')).hitTestable(),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

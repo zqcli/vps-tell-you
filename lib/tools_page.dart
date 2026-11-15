@@ -18,161 +18,138 @@ class ToolsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final p = context.palette;
     return AppScaffold(
       title: l10n.tools,
       children: [
-        const SizedBox(height: 4),
-        _ToolTile(
-          wide: true,
-          icon: Icons.calculate_outlined,
-          title: l10n.remainingValueCalculator,
-          subtitle: l10n.uiTabsCalculatorTile,
-          onTap: () =>
-              _open(context, (_) => CalculatorPage(controller: controller)),
-        ),
-        _ToolRow(
-          left: _ToolTile(
-            icon: Icons.terminal,
-            title: l10n.sshQuickConnect,
-            subtitle: l10n.uiTabsSshTile,
-            onTap: () =>
-                _open(context, (_) => SshConnectPage(ledger: controller)),
-          ),
-          right: _ToolTile(
-            key: const ValueKey('tools-tcp'),
-            icon: Icons.monitor_heart_outlined,
-            title: l10n.r20ToolsTcpTile,
-            subtitle: l10n.uiTabsTcpTile,
-            onTap: () => _open(context, (_) => TcpTestPage(ledger: controller)),
-          ),
-        ),
-        _ToolRow(
-          left: _ToolTile(
-            icon: Icons.code,
-            title: l10n.commandSnippets,
-            subtitle: l10n.uiTabsSnippetsTile,
-            onTap: () =>
-                _open(context, (_) => SnippetListPage(store: controller.store)),
-          ),
-          right: _ToolTile(
-            icon: Icons.power_settings_new,
-            color: AppTints.red,
-            title: l10n.powerControl,
-            subtitle: l10n.uiTabsPowerTile,
-            onTap: () => _open(
+        AppSection(
+          header: l10n.r21ToolsConnections,
+          children: [
+            _toolRow(
               context,
-              (_) => SshConnectPage(ledger: controller, powerMode: true),
+              key: const ValueKey('tools-ssh'),
+              icon: Icons.terminal,
+              color: p.primary,
+              title: l10n.sshQuickConnect,
+              subtitle: l10n.r21ToolsSshHint,
+              onTap: () =>
+                  _open(context, (_) => SshConnectPage(ledger: controller)),
             ),
-          ),
+            _toolRow(
+              context,
+              key: const ValueKey('tools-tcp'),
+              icon: Icons.cable_outlined,
+              color: p.primary,
+              title: l10n.tcpConnectionTest,
+              subtitle: l10n.uiTabsTcpTile,
+              onTap: () =>
+                  _open(context, (_) => TcpTestPage(ledger: controller)),
+            ),
+          ],
+        ),
+        AppSection(
+          header: l10n.r21ToolsProductivity,
+          children: [
+            _toolRow(
+              context,
+              key: const ValueKey('tools-snippets'),
+              icon: Icons.code,
+              color: p.teal,
+              title: l10n.commandSnippets,
+              subtitle: l10n.r21ToolsSnippetsHint,
+              onTap: () => _open(
+                context,
+                (_) => SnippetListPage(store: controller.store),
+              ),
+            ),
+            _toolRow(
+              context,
+              key: const ValueKey('tools-calculator'),
+              icon: Icons.calculate_outlined,
+              color: p.teal,
+              title: l10n.remainingValueCalculator,
+              subtitle: l10n.r21ToolsCalculatorHint,
+              onTap: () =>
+                  _open(context, (_) => CalculatorPage(controller: controller)),
+            ),
+          ],
+        ),
+        AppSection(
+          header: l10n.r21ToolsDanger,
+          footer: l10n.powerControlWarning,
+          children: [
+            _toolRow(
+              context,
+              key: const ValueKey('tools-power'),
+              icon: Icons.power_settings_new,
+              color: p.red,
+              title: l10n.powerControl,
+              subtitle: l10n.r21ToolsPowerHint,
+              destructive: true,
+              onTap: () => _open(
+                context,
+                (_) => SshConnectPage(ledger: controller, powerMode: true),
+              ),
+            ),
+          ],
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(32, 12, 32, 0),
-          child: Text(l10n.powerControlWarning, style: context.footnoteStyle),
+          padding: const EdgeInsets.fromLTRB(32, 16, 32, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.folder_outlined, size: 17, color: p.text2),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  l10n.r21ToolsSftpHint,
+                  style: context.footnoteStyle,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
-}
 
-/// Two equally tall square-ish tiles side by side.
-class _ToolRow extends StatelessWidget {
-  const _ToolRow({required this.left, required this.right});
-  final Widget left, right;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-    child: IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: left),
-          const SizedBox(width: 10),
-          Expanded(child: right),
-        ],
-      ),
-    ),
-  );
-}
-
-/// Tile of the tools grid: coloured icon square, title and a short caption.
-/// [wide] tiles span the full width (icon left, chevron right).
-class _ToolTile extends StatelessWidget {
-  const _ToolTile({
-    super.key,
-    required this.icon,
-    this.color = AppTints.accent,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.wide = false,
-  });
-  final IconData icon;
-  final Color color;
-  final String title, subtitle;
-  final VoidCallback onTap;
-  final bool wide;
-
-  @override
-  Widget build(BuildContext context) {
+  AppRow _toolRow(
+    BuildContext context, {
+    required Key key,
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    bool destructive = false,
+  }) {
     final p = context.palette;
-    final titleText = Text(
-      title,
-      style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600),
-    );
-    final subtitleText = Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Text(
-        subtitle,
-        style: TextStyle(fontSize: 12.5, height: 1.35, color: p.text2),
-      ),
-    );
-    final Widget content = wide
-        ? Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                AppIconSquare(icon: icon, color: color, size: 38),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [titleText, subtitleText],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const AppChevron(),
-              ],
-            ),
-          )
-        : ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 118),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppIconSquare(icon: icon, color: color, size: 38),
-                  // Top-aligned: titles line up across a row whatever the
-                  // subtitle length (EN wraps more than zh).
-                  const SizedBox(height: 14),
-                  titleText,
-                  subtitleText,
-                ],
+    return AppRow.custom(
+      key: key,
+      leading: SizedBox(width: 30, child: Icon(icon, size: 24, color: color)),
+      chevron: true,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                fontSize: 17,
+                height: 1.3,
+                fontWeight: FontWeight.w600,
+                color: destructive ? p.red : p.text,
               ),
             ),
-          );
-    return Padding(
-      padding: wide
-          ? const EdgeInsets.symmetric(horizontal: 16)
-          : EdgeInsets.zero,
-      child: Material(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        clipBehavior: Clip.antiAlias,
-        child: Semantics(
-          button: true,
-          child: InkWell(onTap: onTap, child: content),
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: TextStyle(fontSize: 13, height: 1.4, color: p.text2),
+            ),
+          ],
         ),
       ),
     );

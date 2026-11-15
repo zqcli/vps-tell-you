@@ -151,6 +151,7 @@ class _SettingsPageState extends State<SettingsPage> {
     listenable: controller,
     builder: (context, _) {
       final l10n = context.l10n;
+      final p = context.palette;
       return AppScaffold(
         title: l10n.settings,
         children: [
@@ -159,17 +160,12 @@ class _SettingsPageState extends State<SettingsPage> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: RefreshFailureNotice(controller: controller),
             ),
-          _AppInfoCard(
-            name: kAppName,
-            slogan: l10n.r11AppSlogan,
-            description: l10n.appDescription,
-            version: l10n.developmentVersion(kAppVersion),
-            onTap: () => push((_) => const AboutPage()),
-          ),
           AppSection(
             header: l10n.uiTabsLedgerSection,
+            topSpacing: 14,
             children: [
               AppRow(
+                key: const ValueKey('settings-groups'),
                 icon: Icons.folder_outlined,
                 title: l10n.manageGroups,
                 value: controller.groups.length.toString(),
@@ -177,6 +173,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 onTap: () => push((_) => GroupsPage(controller: controller)),
               ),
               AppRow(
+                key: const ValueKey('settings-archived'),
                 icon: Icons.inventory_2_outlined,
                 title: l10n.archivedRecords,
                 value: controller.archived.length.toString(),
@@ -195,19 +192,21 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           AppSection(
             header: l10n.uiTabsSecuritySection,
+            topSpacing: 14,
             children: [
               AppRow(
-                icon: Icons.shield_outlined,
-                title: l10n.keysSecurity,
-                subtitle: l10n.keysSecurityDescription,
+                key: const ValueKey('settings-security'),
+                icon: Icons.key_outlined,
+                iconColor: p.teal,
+                title: l10n.r21SettingsSecurity,
                 chevron: true,
                 onTap: () => push((_) => SecurityPage(ledger: controller)),
               ),
               AppRow(
                 key: const ValueKey('settings-proxies'),
                 icon: proxyIcon,
+                iconColor: p.teal,
                 title: l10n.r13ProxiesTitle,
-                subtitle: l10n.r13ProxiesSubtitle,
                 chevron: true,
                 onTap: () => push((_) => ProxyListPage(ledger: controller)),
               ),
@@ -215,26 +214,10 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           AppSection(
             header: l10n.uiTabsPreferencesSection,
+            topSpacing: 14,
             children: [
               AppRow(
-                icon: Icons.currency_exchange,
-                title: l10n.currenciesReferenceRates,
-                value: controller.fx.displayCurrency.toString(),
-                chevron: true,
-                onTap: () => showAppModal<void>(
-                  context,
-                  builder: (_) => FxPage(controller: controller),
-                ),
-              ),
-              AppRow(
-                icon: Icons.notifications_none,
-                title: l10n.notificationAccess,
-                value: notificationValue(context),
-                chevron: true,
-                onTap: () =>
-                    push((_) => NotificationPage(controller: controller)),
-              ),
-              AppRow(
+                key: const ValueKey('settings-appearance'),
                 icon: Icons.brightness_6_outlined,
                 title: l10n.appearance,
                 value: themeName(context, controller.themeMode),
@@ -251,23 +234,42 @@ class _SettingsPageState extends State<SettingsPage> {
                 enabled: controller.canMutate && !controller.savingLanguage,
                 onTap: () => language(context),
               ),
+              AppRow(
+                key: const ValueKey('settings-notifications'),
+                icon: Icons.notifications_none,
+                title: l10n.notificationAccess,
+                value: notificationValue(context),
+                chevron: true,
+                onTap: () =>
+                    push((_) => NotificationPage(controller: controller)),
+              ),
+              AppRow(
+                key: const ValueKey('settings-rates'),
+                icon: Icons.currency_exchange,
+                title: l10n.currenciesReferenceRates,
+                value: controller.fx.displayCurrency.toString(),
+                chevron: true,
+                onTap: () => showAppModal<void>(
+                  context,
+                  builder: (_) => FxPage(controller: controller),
+                ),
+              ),
             ],
           ),
           AppSection(
-            header: l10n.uiTabsDataSection,
+            header: l10n.r21SettingsDataAbout,
+            topSpacing: 14,
             footer: l10n.appLocalDataHelp,
             children: [
               AppRow(
+                key: const ValueKey('settings-backup'),
                 icon: Icons.save_alt,
+                iconColor: p.primary,
                 title: l10n.ledgerBackupRestore,
                 subtitle: l10n.backupExclusionsSummary,
                 chevron: true,
                 onTap: () => push((_) => BackupPage(controller: controller)),
               ),
-            ],
-          ),
-          AppSection(
-            children: [
               AppRow(
                 key: const ValueKey('settings-privacy'),
                 icon: Icons.privacy_tip_outlined,
@@ -279,6 +281,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 key: const ValueKey('settings-about'),
                 icon: Icons.info_outline,
                 title: l10n.about,
+                value: kAppVersion,
                 chevron: true,
                 onTap: () => push((_) => const AboutPage()),
               ),
@@ -288,75 +291,4 @@ class _SettingsPageState extends State<SettingsPage> {
       );
     },
   );
-}
-
-/// Header group of the settings page: gradient app icon, name and version.
-class _AppInfoCard extends StatelessWidget {
-  const _AppInfoCard({
-    required this.name,
-    required this.slogan,
-    required this.description,
-    required this.version,
-    required this.onTap,
-  });
-  final String name, slogan, description, version;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return AppCard(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
-      onTap: onTap,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const AppLogo(size: 64),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      name,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                        color: p.text,
-                      ),
-                    ),
-                    VersionPill(version),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  slogan,
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.3,
-                    fontWeight: FontWeight.w600,
-                    color: p.text,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  description,
-                  style: TextStyle(fontSize: 13, height: 1.35, color: p.text2),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 4),
-          const Padding(padding: EdgeInsets.only(top: 22), child: AppChevron()),
-        ],
-      ),
-    );
-  }
 }
