@@ -97,7 +97,7 @@ As the number of VPS grows, the details scatter: which provider, when it expires
 
 - JSON ledger export (with a preview of what is included) and restore into an empty ledger
 - Providers, language, appearance and reminder permission live in Settings
-- Settings › About › What's New lists versions newest first; opening one shows the notes of the GitHub release with the same tag, plus the license and open-source components
+- Settings › About › What's New lists versions newest first; released notes match the GitHub release with the same tag, while unreleased entries have no release link. The license and open-source components are also available
 
 <table>
   <tr>
