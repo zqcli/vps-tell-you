@@ -23,9 +23,9 @@
 | 审查 ID | 真实入口 / 行为 | 实现与相关测试 |
 | --- | --- | --- |
 | F01, F02 | 费用范围/显示币种与三指标下钻 | `finance/finance_page.dart`, `finance/finance_detail_pages.dart`; `provider_finance_scope_test.dart`, `finance_widget_test.dart` |
-| F03, F04, F05 | 金额附近覆盖与不完整/缺汇率警告、指标及 30 天明细 | `finance/finance_page.dart`, `finance/finance_widgets.dart`, `finance/finance_detail_pages.dart`; `finance_widget_test.dart`, `finance_math_test.dart` |
-| F06, F07 | 提供商/分组分布、六个月预测与月份明细 | `finance/finance_page.dart`, `finance/finance_cards.dart`; `finance_widget_test.dart`, `finance_snapshot_test.dart` |
-| F08, F09, F10 | 近 30 天实付、手动汇率与计算规则 | `finance/finance_page.dart`, `finance/fx_page.dart`, `finance/payment_pages.dart`; `finance_widget_test.dart`, `finance_math_test.dart` |
+| F03, F04, F05 | 金额附近覆盖与不完整/缺汇率警告、指标及 30 天明细 | `finance/finance_page.dart`, `finance/finance_widgets.dart`, `finance/finance_detail_pages.dart`; `finance_widget_test.dart`, `finance_summary_theme_test.dart`, `finance_approx_rule_test.dart`, `finance_math_test.dart` |
+| F06, F07 | 提供商/分组分布、六个月预测与月份明细 | `finance/finance_page.dart`, `finance/finance_cards.dart`; `finance_widget_test.dart`, `finance_summary_theme_test.dart`, `finance_snapshot_test.dart` |
+| F08, F09, F10 | 近 30 天实付、手动汇率与计算规则 | `finance/finance_page.dart`, `finance/fx_page.dart`, `finance/payment_pages.dart`; `finance_widget_test.dart`, `finance_approx_rule_test.dart`, `finance_math_test.dart` |
 | B01, B02, B03 | 服务器登记续费、付款列表的入口范围/筛选与记录详情 | `finance/payment_pages.dart`, `finance/payment_detail_page.dart`; `finance_widget_test.dart`, `finance_store_test.dart` |
 | B04, B05, B06 | 付款编辑、删除/可选账期回滚与孤立尾期修复 | `finance/payment_detail_page.dart`, `finance/payment_pages.dart`; `finance_widget_test.dart`, `finance_store_test.dart` |
 | B07 | 历史独立账户账单可查看/编辑/删除；不新增未经确认的创建入口 | `finance/payment_pages.dart`, `finance/payment_detail_page.dart`; `finance_widget_test.dart`, `finance_store_test.dart` |
