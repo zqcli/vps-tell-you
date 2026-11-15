@@ -11,11 +11,11 @@
 | S03, S04, S05 | 全部/常用、独立待核对、分组/状态草稿、四种排序和两种不同清除语义 | `servers/server_list.dart`, `servers/server_list_state.dart`; `server_list_ui_test.dart`, `ledger_test.dart` |
 | S06 | 目标：统计分别打开过期、未来 `[0,30)` 筛选和费用 tab | `servers/server_list.dart`, `home_shell.dart`; 指标点击回归待服务器改造提交 |
 | S08, S09, S10 | 行手势/菜单、复制地址或服务器、归档及限时撤销 | `servers/server_row.dart`, `servers/server_duplicate.dart`, `servers/server_archive.dart`; `server_duplicate_test.dart`, `server_list_ui_test.dart` |
-| S11 | 设置 → 分组管理；删除分组不删除服务器 | `servers/server_management_pages.dart`; `widget_test.dart`, `ledger_test.dart` |
+| S11 | 设置 → 分组管理；删除分组不删除服务器 | `settings/settings_page.dart`, `servers/server_management_pages.dart`; `tools_settings_navigation_test.dart`, `widget_test.dart`, `ledger_test.dart` |
 | S12, S13, S14 | 新建/编辑基本资料、硬件地址、计费与账期保护 | `servers/server_form.dart`, `servers/server_resource_fields.dart`; `server_resource_fields_test.dart`, `billing_due_auto_test.dart`, `finance_store_test.dart` |
 | S15, S16 | 详情身份/完整资料、备注、原币账期和估值 | `servers/server_detail.dart`, `servers/hardware_information_card.dart`; `server_address_ui_test.dart`, `hardware_information_card_test.dart`, `finance_widget_test.dart` |
 | S17, S18 | 详情付款＋/记录/计算器、提醒、SSH/SFTP、配置与其他连接操作 | `servers/server_detail.dart`, `settings/reminder_page.dart`; `finance_calculator_entry_test.dart`, `sftp_entry_test.dart`, `reminder_widget_test.dart` |
-| P01, P02, P03 | 首页更多/设置 → 提供商，在用及目录、搜索和管理 | `providers/provider_lists.dart`, `providers/provider_pages.dart`; `provider_ui_test.dart`, `provider_directory_ui_test.dart` |
+| P01, P02, P03 | 首页更多/设置 → 提供商，在用及目录、搜索和管理 | `settings/settings_page.dart`, `providers/provider_lists.dart`, `providers/provider_pages.dart`; `tools_settings_navigation_test.dart`, `provider_ui_test.dart`, `provider_directory_ui_test.dart` |
 | P04, P05, P06 | 提供商详情与服务器回路、表单选择草稿、目录检查及自动更新 | `providers/provider_pages.dart`, `providers/provider_pickers.dart`, `providers/directory_widgets.dart`; `provider_ui_test.dart`, `provider_directory_ui_test.dart` |
 
 ## 费用、付款与试算
@@ -37,7 +37,7 @@
 
 | 审查 ID | 真实入口 / 行为 | 实现与相关测试 |
 | --- | --- | --- |
-| T01, T02 | 目标：工具页恰好五项；计算器可独立或引用服务器 | `tools_page.dart`, `finance/calculator_page.dart`; `finance_calculator_entry_test.dart`；工具页重排回归待提交 |
+| T01, T02 | 工具页恰好五项；计算器可独立或引用服务器 | `tools_page.dart`, `finance/calculator_page.dart`; `tools_settings_navigation_test.dart`, `finance_calculator_entry_test.dart` |
 | T03, T04 | 已存/临时 SSH 目标和服务器 SSH 配置 | `connections/connection_pages.dart`, `security/ssh_configuration_page.dart`; `security_widget_test.dart`, `terminal_widget_test.dart` |
 | T05, T06, T07 | 首次主机核验、密钥变化阻断、一次性私钥口令 | `connections/ssh_prompts.dart`, `connections/ssh_service.dart`; `ssh_service_test.dart`, `terminal_widget_test.dart` |
 | T08, T09, T10, T11 | 终端输入、草稿与显式发送、片段、终端配色 | `connections/terminal_page.dart`, `connections/snippet_pages.dart`, `connections/terminal_chrome.dart`; `terminal_widget_test.dart`, `snippet_widget_test.dart`, `terminal_scheme_test.dart` |
@@ -55,9 +55,9 @@
 
 | 审查 ID | 真实入口 / 行为 | 实现与相关测试 |
 | --- | --- | --- |
-| T25, T38, T39 | 设置四组入口、语言/外观跟随系统、关于与隐私 | `settings/settings_page.dart`, `settings/about_page.dart`; `locale_preference_test.dart`, `about_test.dart`, `privacy_page_test.dart` |
-| T32, T33, T34, T35 | 通知权限与覆盖、服务器规则、系统数量/时间窗限制 | `settings/reminder_page.dart`, `settings/reminder_overview.dart`; `reminder_widget_test.dart`, `reminder_overview_test.dart`, `reminder_scheduler_test.dart` |
-| T36, T37 | 明文备份预览及秘密排除，仅空台账恢复 | `settings/backup_page.dart`, `data/ledger_backup.dart`; `backup_page_test.dart`, `ledger_backup_test.dart` |
+| T25, T38, T39 | 设置四组入口、语言/外观跟随系统、关于与隐私 | `settings/settings_page.dart`, `settings/about_page.dart`; `tools_settings_navigation_test.dart`, `locale_preference_test.dart`, `about_test.dart`, `privacy_page_test.dart` |
+| T32, T33, T34, T35 | 通知权限与覆盖、服务器规则、系统数量/时间窗限制 | `settings/reminder_page.dart`, `settings/reminder_overview.dart`; `tools_settings_navigation_test.dart`, `reminder_widget_test.dart`, `reminder_overview_test.dart`, `reminder_scheduler_test.dart` |
+| T36, T37 | 明文备份预览及秘密排除，仅空台账恢复 | `settings/backup_page.dart`, `data/ledger_backup.dart`; `tools_settings_navigation_test.dart`, `backup_page_test.dart`, `ledger_backup_test.dart` |
 | X01 | 失败/不可写、已写入但重读失败与防重复提交 | `servers/refresh_failure_notice.dart`, `servers/ledger_controller.dart`, 各表单; `ledger_controller_update_test.dart`, `finance_store_test.dart` |
 
 归档不停止远端计费，付款只是记账，汇率/估值仅供参考；备份不含秘密。主机密钥变化和代理失败仍阻断，片段不自动执行，电源仍为两次确认。数据库 schema v14，备份写 v2、读 v1/v2；真实设备通知、系统分享与认证不因模拟器/夹具结果而自动视为验证通过。
