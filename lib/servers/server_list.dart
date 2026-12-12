@@ -87,7 +87,6 @@ class _ServerListState extends State<ServerList> {
   @override
   void initState() {
     super.initState();
-    c.listState.open(newEmptyLedger: c.store.isNewLedger && c.records.isEmpty);
     search = TextEditingController(text: c.listState.search);
   }
 
@@ -329,9 +328,9 @@ class _ServerListState extends State<ServerList> {
       ),
     );
     final categories = {
-      ServerFilter.pending: l10n.r22ListDue,
       ServerFilter.all: '${l10n.serverAll} ${summary.total}',
       ServerFilter.favorites: '${l10n.serverFavorites} ${summary.favorites}',
+      ServerFilter.pending: l10n.r22ListDue,
     };
     Widget segment(int lines) => AppSegmented<ServerFilter>(
       key: const ValueKey('server-category'),

@@ -107,14 +107,24 @@ void main() {
     expect(find.byType(CupertinoSliverRefreshControl), findsNothing);
   });
 
-  testWidgets('first demo load opens the agenda once per session', (
+  testWidgets('first demo load shows the directory and keeps manual choices', (
     tester,
   ) async {
     await tester.runAsync(openFreshLedger);
-    await mount(tester);
+    await mount(tester, shell: true);
     await tester.tap(find.text('先看看演示数据'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('载入演示'));
+    await tester.pumpAndSettle();
+    expect(ledger.listState.filter, ServerFilter.all);
+    expect(ledger.listState.sort, ServerSort.favorites);
+    expect(ledger.visible, hasLength(4));
+    expect(ledger.visible.map((s) => s.favorite), [true, true, false, false]);
+    await tester.tap(find.text('到期'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tab-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('tab-0')));
     await tester.pumpAndSettle();
     expect(ledger.listState.filter, ServerFilter.pending);
     expect(ledger.visible.map((s) => s.name), ['JP-01', 'HK-01']);
@@ -138,7 +148,7 @@ void main() {
   });
 
   testWidgets(
-    'first distant server stays discoverable; search restores agenda',
+    'first distant server is visible immediately; search restores agenda',
     (tester) async {
       await tester.runAsync(openFreshLedger);
       await mount(tester);
@@ -159,6 +169,10 @@ void main() {
         ),
       );
       await add(30);
+      await tester.pumpAndSettle();
+      expect(ledger.listState.filter, ServerFilter.all);
+      expect(find.byKey(const ValueKey('server-day-30')), findsOneWidget);
+      await tester.tap(find.text('到期'));
       await tester.pumpAndSettle();
       expect(ledger.listState.filter, ServerFilter.pending);
       expect(ledger.visible, isEmpty);

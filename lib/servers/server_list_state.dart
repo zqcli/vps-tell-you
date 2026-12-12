@@ -8,7 +8,6 @@ enum ServerSort { favorites, due, name, updated }
 
 /// Session-only controls. The agenda and directory remember their own order.
 class ServerListState extends ChangeNotifier {
-  bool _opened = false;
   String _search = '';
   ServerFilter _filter = ServerFilter.all;
   DueFilter _dueFilter = DueFilter.all;
@@ -25,12 +24,6 @@ class ServerListState extends ChangeNotifier {
 
   /// null = all groups; empty string = ungrouped.
   String? get groupFilter => _groupFilter;
-
-  void open({required bool newEmptyLedger}) {
-    if (_opened) return;
-    _opened = true;
-    if (newEmptyLedger) _filter = ServerFilter.pending;
-  }
 
   // Missing data has no date and therefore belongs in the directory.
   ServerFilter categoryFor(DueFilter due) =>

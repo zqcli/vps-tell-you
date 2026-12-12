@@ -388,9 +388,9 @@ void main() {
                     .widget<AppSegmented<ServerFilter>>(category)
                     .options;
                 expect(options.keys, [
-                  ServerFilter.pending,
                   ServerFilter.all,
                   ServerFilter.favorites,
+                  ServerFilter.pending,
                 ]);
                 final control = find.descendant(
                   of: category,
