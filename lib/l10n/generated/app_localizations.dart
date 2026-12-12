@@ -98,6 +98,330 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @r22ListDue.
+  ///
+  /// In zh, this message translates to:
+  /// **'到期'**
+  String get r22ListDue;
+
+  /// No description provided for @r22ListSortFavorites.
+  ///
+  /// In zh, this message translates to:
+  /// **'常用优先'**
+  String get r22ListSortFavorites;
+
+  /// No description provided for @r22ListSortDue.
+  ///
+  /// In zh, this message translates to:
+  /// **'按日期'**
+  String get r22ListSortDue;
+
+  /// No description provided for @r22ListSortUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近更新'**
+  String get r22ListSortUpdated;
+
+  /// No description provided for @r22ListSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索名称或地址'**
+  String get r22ListSearch;
+
+  /// No description provided for @r22ListVerify.
+  ///
+  /// In zh, this message translates to:
+  /// **'按台账日期 · 服务状态待核实'**
+  String get r22ListVerify;
+
+  /// No description provided for @r22ListUpcoming.
+  ///
+  /// In zh, this message translates to:
+  /// **'未来 30 天'**
+  String get r22ListUpcoming;
+
+  /// No description provided for @r22ListUntil.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天至 {date}'**
+  String r22ListUntil(String date);
+
+  /// No description provided for @r22ListMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'待补费用或日期'**
+  String get r22ListMissing;
+
+  /// No description provided for @r22ListNoDue.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有已过期或近期到期的服务器'**
+  String get r22ListNoDue;
+
+  /// No description provided for @r22ListNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下次到期：{date}'**
+  String r22ListNext(String date);
+
+  /// No description provided for @r22ListViewAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看全部'**
+  String get r22ListViewAll;
+
+  /// No description provided for @r22ListOther.
+  ///
+  /// In zh, this message translates to:
+  /// **'远期到期和按量计费的服务器请在「全部」查看。'**
+  String get r22ListOther;
+
+  /// No description provided for @r22DetailNotifications.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知与提醒'**
+  String get r22DetailNotifications;
+
+  /// No description provided for @r22DetailDenied.
+  ///
+  /// In zh, this message translates to:
+  /// **'通知权限未开启'**
+  String get r22DetailDenied;
+
+  /// No description provided for @r22DetailCoverage.
+  ///
+  /// In zh, this message translates to:
+  /// **'已安排 {scheduled} · 未覆盖 {uncovered}'**
+  String r22DetailCoverage(int scheduled, int uncovered);
+
+  /// No description provided for @r22DetailLedger.
+  ///
+  /// In zh, this message translates to:
+  /// **'台账地址'**
+  String get r22DetailLedger;
+
+  /// No description provided for @r22DetailTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'实际连接目标'**
+  String get r22DetailTarget;
+
+  /// No description provided for @r22DetailShared.
+  ///
+  /// In zh, this message translates to:
+  /// **'台账与连接目标'**
+  String get r22DetailShared;
+
+  /// No description provided for @r22DetailSetup.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置 SSH'**
+  String get r22DetailSetup;
+
+  /// No description provided for @r22DetailConfigure.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置'**
+  String get r22DetailConfigure;
+
+  /// No description provided for @r22DetailSsh.
+  ///
+  /// In zh, this message translates to:
+  /// **'SSH'**
+  String get r22DetailSsh;
+
+  /// No description provided for @r22DetailSftp.
+  ///
+  /// In zh, this message translates to:
+  /// **'SFTP'**
+  String get r22DetailSftp;
+
+  /// No description provided for @r22DetailSftpCredential.
+  ///
+  /// In zh, this message translates to:
+  /// **'为 SFTP 选择凭据'**
+  String get r22DetailSftpCredential;
+
+  /// No description provided for @r22DetailTerm.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前账期'**
+  String get r22DetailTerm;
+
+  /// No description provided for @r22DetailValuation.
+  ///
+  /// In zh, this message translates to:
+  /// **'账期与估值'**
+  String get r22DetailValuation;
+
+  /// No description provided for @r22DetailSecurity.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接与安全'**
+  String get r22DetailSecurity;
+
+  /// No description provided for @r22DetailHardware.
+  ///
+  /// In zh, this message translates to:
+  /// **'硬件与资料'**
+  String get r22DetailHardware;
+
+  /// No description provided for @r22DetailUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'此设备不支持定时通知'**
+  String get r22DetailUnsupported;
+
+  /// No description provided for @r22DetailFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'安排未核实，可能仍有旧提醒'**
+  String get r22DetailFailed;
+
+  /// No description provided for @r22FormDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'分组、用途、地区与系统'**
+  String get r22FormDetails;
+
+  /// No description provided for @r22FormDiscardTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'放弃未保存的服务器更改？'**
+  String get r22FormDiscardTitle;
+
+  /// No description provided for @r22FormContinue.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续编辑'**
+  String get r22FormContinue;
+
+  /// No description provided for @r22FormDiscard.
+  ///
+  /// In zh, this message translates to:
+  /// **'放弃更改'**
+  String get r22FormDiscard;
+
+  /// No description provided for @r22CostNoFx.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无法折算为 {currency}'**
+  String r22CostNoFx(String currency);
+
+  /// No description provided for @r22CostNoMonthly.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无可计入的月费'**
+  String get r22CostNoMonthly;
+
+  /// No description provided for @r22CostIncluded.
+  ///
+  /// In zh, this message translates to:
+  /// **'{total} 台中计入 {covered} 台'**
+  String r22CostIncluded(int covered, int total);
+
+  /// No description provided for @r22CostMetered.
+  ///
+  /// In zh, this message translates to:
+  /// **'含按量月估算'**
+  String get r22CostMetered;
+
+  /// No description provided for @r22CostData.
+  ///
+  /// In zh, this message translates to:
+  /// **'补资料'**
+  String get r22CostData;
+
+  /// No description provided for @r22CostFx.
+  ///
+  /// In zh, this message translates to:
+  /// **'补汇率'**
+  String get r22CostFx;
+
+  /// No description provided for @r22CostReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'核对已过期或今天到期'**
+  String get r22CostReview;
+
+  /// No description provided for @r22CostServers.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 台'**
+  String r22CostServers(int count);
+
+  /// No description provided for @r22CostEvents.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 笔'**
+  String r22CostEvents(int count);
+
+  /// No description provided for @r22CostProjected.
+  ///
+  /// In zh, this message translates to:
+  /// **'若前期已续 · 预计再续'**
+  String get r22CostProjected;
+
+  /// No description provided for @r22CostSelected.
+  ///
+  /// In zh, this message translates to:
+  /// **'假设再续日期：{date}'**
+  String r22CostSelected(String date);
+
+  /// No description provided for @r22CostActual.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前可记账的一期：{start} → {end}'**
+  String r22CostActual(String start, String end);
+
+  /// No description provided for @r22CostHistory.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name}（历史名称）'**
+  String r22CostHistory(String name);
+
+  /// No description provided for @r22CostStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始日（辅助推算到期日）'**
+  String get r22CostStart;
+
+  /// No description provided for @r22CostFixed.
+  ///
+  /// In zh, this message translates to:
+  /// **'到期日已固定，开始日不参与估值。服务期从到期日按周期倒推至覆盖估值日。'**
+  String get r22CostFixed;
+
+  /// No description provided for @r22CostAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始日加一个周期推算到期日，开始日不限制估值区间。'**
+  String get r22CostAuto;
+
+  /// No description provided for @r22PayTotal.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次实付总额'**
+  String get r22PayTotal;
+
+  /// No description provided for @r22PayReference.
+  ///
+  /// In zh, this message translates to:
+  /// **'按标价共 {amount}。'**
+  String r22PayReference(String amount);
+
+  /// No description provided for @r22PaySummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'{amount} · {count} 期 · 续至 {until}\n付款日期 {paid}'**
+  String r22PaySummary(String amount, int count, String until, String paid);
+
+  /// No description provided for @r22PayTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · 分组：{group}'**
+  String r22PayTarget(String name, String group);
+
   /// No description provided for @r22FilesDeleted.
   ///
   /// In zh, this message translates to:
@@ -2009,7 +2333,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeRenewalCount.
   ///
   /// In zh, this message translates to:
-  /// **'本次续费周期数'**
+  /// **'本次续期'**
   String get financeRenewalCount;
 
   /// No description provided for @financeNewDue.
@@ -2824,7 +3148,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeCycleCountOption.
   ///
   /// In zh, this message translates to:
-  /// **'{count} 个周期 · 每周期 {months} 个月'**
+  /// **'{count} 期 × {months} 个月'**
   String financeCycleCountOption(int count, int months);
 
   /// No description provided for @financeExtendFromDue.

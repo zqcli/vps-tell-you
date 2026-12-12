@@ -199,6 +199,32 @@ void main() {
           await tester.tap(find.byKey(const ValueKey('tab-1')));
           await tester.pumpAndSettle();
           final costsState = tester.state(find.byType(FinancePage));
+          if (scenario == _MonthlyCase.complete) {
+            Future<void> tap(String key) async {
+              final action = find.byKey(ValueKey(key));
+              await tester.tap(action);
+              await tester.pumpAndSettle();
+            }
+
+            await tap('finance-filter');
+            await tap('finance-scope');
+            await tap('finance-group-none');
+            final scope = find.descendant(
+              of: find.byKey(const ValueKey('metric-monthly')),
+              matching: find.textContaining(l10n.financeUngrouped),
+            );
+            await tap('tab-1'); // Re-tap to reveal the summary at the top.
+            expect(scope, findsOneWidget, reason: 'picked the ungrouped scope');
+            await tap('tab-0');
+            expect(find.byType(FinancePage), findsNothing);
+            await tap('tab-1');
+            expect(scope, findsOneWidget, reason: 'ordinary tab retains scope');
+            await tester.drag(
+              find.byKey(const ValueKey('metric-monthly')),
+              const Offset(0, -450),
+            );
+            await tester.pumpAndSettle();
+          }
           await tester.tap(find.byKey(const ValueKey('tab-0')));
           await tester.pumpAndSettle();
           final spoken = partial
@@ -218,6 +244,13 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.widget<AppTabBar>(find.byType(AppTabBar)).selected, 1);
           expect(tester.state(find.byType(FinancePage)), same(costsState));
+          if (scenario == _MonthlyCase.complete) {
+            expect(find.textContaining(l10n.financeUngrouped), findsNothing);
+            expect(
+              find.byKey(const ValueKey('metric-monthly')).hitTestable(),
+              findsOneWidget,
+            );
+          }
           expect(tester.takeException(), isNull);
         } finally {
           semantics.dispose();

@@ -133,6 +133,12 @@ class _SettingsPageState extends State<SettingsPage> {
 
   String notificationValue(BuildContext context) =>
       switch (controller.reminders.state) {
+        ReminderSyncState.ready
+            when controller.reminders.notCovered.isNotEmpty =>
+          context.l10n.r22DetailCoverage(
+            controller.reminders.planned.length,
+            controller.reminders.notCovered.length,
+          ),
         ReminderSyncState.ready =>
           controller.reminders.planned.isEmpty
               ? context.l10n.uiTabsNotifyAllowed
@@ -166,6 +172,10 @@ class _SettingsPageState extends State<SettingsPage> {
         controller.languagePreference,
       );
       final remindersValue = notificationValue(context);
+      final stackNotifications =
+          stackPreferences ||
+          (controller.reminders.state == ReminderSyncState.ready &&
+              controller.reminders.notCovered.isNotEmpty);
       final currencyValue = controller.fx.displayCurrency.toString();
       return AppScaffold(
         title: l10n.settings,
@@ -254,9 +264,9 @@ class _SettingsPageState extends State<SettingsPage> {
               AppRow(
                 key: const ValueKey('settings-notifications'),
                 icon: Icons.notifications_none,
-                title: l10n.notificationAccess,
-                subtitle: stackPreferences ? remindersValue : null,
-                value: stackPreferences ? null : remindersValue,
+                title: l10n.r22DetailNotifications,
+                subtitle: stackNotifications ? remindersValue : null,
+                value: stackNotifications ? null : remindersValue,
                 chevron: true,
                 onTap: () =>
                     push((_) => NotificationPage(controller: controller)),

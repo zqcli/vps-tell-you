@@ -248,6 +248,9 @@ void main() {
         await tap(tester, entry);
         expect(find.byType(CalculatorPage), findsOneWidget);
         expect(find.text(l10n.financeIndependentNote), findsOneWidget);
+        await reveal(tester, find.byKey(const ValueKey('calc-start')));
+        expect(find.text(l10n.r22CostStart), findsOneWidget);
+        expect(find.text(l10n.r22CostAuto), findsOneWidget);
         expect(await input(tester, 'calc-price'), isEmpty);
         await tap(tester, find.text(l10n.financeReferenceServer));
         expect(find.text(l10n.financeNoPrepaid), findsOneWidget);
@@ -264,6 +267,13 @@ void main() {
           find.byKey(const ValueKey('calc-due')),
           DateTime(2027, 1, 1),
         );
+        expect(find.text(l10n.r22CostFixed), findsOneWidget);
+        await pickDate(
+          tester,
+          find.byKey(const ValueKey('calc-start')),
+          DateTime(2026, 12, 1),
+        );
+        expect(await input(tester, 'calc-due'), '2027-01-01');
         await tap(tester, find.byKey(const ValueKey('calculate-value')));
         final result = tester.widget<CalculationResultPage>(
           find.byType(CalculationResultPage),
@@ -349,6 +359,11 @@ void main() {
     await tester.tap(find.text('Synthetic eur'));
     await tester.pumpAndSettle();
     expect(await input(tester, 'calc-price'), '24.00');
+    expect(
+      find.text(en.financeReferenceBasis('Synthetic eur')),
+      findsOneWidget,
+    );
+    expect(find.text(en.r22CostStart), findsNothing);
     expect(find.byKey(const ValueKey('calc-currency-EUR')), findsOneWidget);
     await back(tester);
     expect(tester.state(find.byType(FinancePage)), same(financeState));

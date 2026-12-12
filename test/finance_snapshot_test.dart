@@ -92,6 +92,50 @@ void main() {
     expect(FinanceScope.of(ledger, null), isNot(same(first)));
   });
 
+  test('monthly blockers are distinct; today still renews and only past dates expire', () {
+    ServerRecord prepaid(
+      String id,
+      LedgerDate? due, {
+      int? amount,
+      String currency = 'CNY',
+      String group = 'g',
+    }) => ServerRecord(
+      id: id,
+      name: id,
+      vendor: '',
+      groupId: group,
+      billing: BillingKind.prepaid,
+      amountMinor: amount,
+      currency: currency,
+      dueDate: due,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final today = ledger.today;
+    ledger.records = [
+      prepaid('past', today.addDays(-1)),
+      prepaid('today', today, amount: 500),
+      prepaid('missing-price', today.addDays(1)),
+      prepaid('missing-date', null, amount: 100),
+      prepaid('free', today.addDays(2), amount: 0),
+      prepaid('fx', today.addDays(3), amount: 1200, currency: 'EUR'),
+      prepaid('other', null, group: 'another'),
+    ];
+    final scope = FinanceScope.of(ledger, 'g');
+    expect(scope.dueForReview.map((s) => s.id), ['past', 'today']);
+    expect(scope.expired.single.id, 'past');
+    expect(scope.incomplete.map((s) => s.id), [
+      'missing-price',
+      'missing-date',
+    ]);
+    expect(scope.monthly.covered, 1);
+    expect(scope.monthly.formatted, '¥0.00');
+    expect(scope.monthly.missingFx, 1);
+    expect(scope.monthly.total, 6);
+    expect(scope.events.first.server.id, 'today');
+    expect(scope.renewals.formatted, '¥5.00');
+  });
+
   test(
     'unknown renewal eligibility only considers active records in scope',
     () {

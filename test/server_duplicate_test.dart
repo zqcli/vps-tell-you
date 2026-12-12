@@ -123,6 +123,14 @@ void main() {
   }
 
   Finder row() => find.byKey(const ValueKey('server-src'));
+  Future<void> expand(WidgetTester tester, String id) async {
+    final toggle = find.byKey(ValueKey('form-$id-toggle'));
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+  }
+
   Finder leading() => find.byKey(const ValueKey('server-swipe-leading'));
   Finder trailing() => find.byKey(const ValueKey('server-swipe-trailing'));
   String fieldText(WidgetTester tester, String key) => tester
@@ -256,29 +264,40 @@ void main() {
   testWidgets('detail menu provides a real duplicate path without saving', (
     tester,
   ) async {
+    expect(await ledger.security.initialize(), isTrue);
     await mount(tester);
     await tester.tap(row());
     await tester.pumpAndSettle();
     expect(find.byType(ServerDetail), findsOneWidget);
+    expect(find.text('root@203.0.113.10:22').hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('server-quick-ssh')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text('记录已付款').hitTestable(), findsOneWidget);
     await tester.tap(find.byTooltip('更多操作'));
     await tester.pumpAndSettle();
-    expect(find.text('连接 SSH'), findsOneWidget);
-    expect(find.text('记录已付款'), findsOneWidget);
+    expect(find.text('连接 SSH'), findsNothing);
+    expect(find.text('复制地址').hitTestable(), findsOneWidget);
+    expect(find.text('用于剩余价值试算').hitTestable(), findsOneWidget);
     expect(find.text('取消常用'), findsOneWidget);
     expect(find.text('复制'), findsOneWidget);
     expect(find.text('归档本地记录'), findsOneWidget);
     await tester.tap(find.text('复制'));
     await tester.pumpAndSettle();
     expect(fieldText(tester, 'field-name'), 'Tokyo-1 副本');
+    await expand(tester, 'notes');
     expect(fieldText(tester, 'field-notes'), isEmpty);
     expect(fieldText(tester, 'resource-ip'), isEmpty);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
+    expect(find.byType(ServerForm), findsNothing);
+    expect(find.byType(ServerDetail), findsOneWidget);
     expect(await store.servers(), hasLength(1));
     expect(await store.payments(), hasLength(1));
   });
 
-  testWidgets('detail payment plus still opens the real payment form', (
+  testWidgets('detail record payment row opens the real payment form', (
     tester,
   ) async {
     await mount(tester);
@@ -365,9 +384,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('添加服务器'), findsOneWidget);
     expect(fieldText(tester, 'field-name'), 'Tokyo-1 副本');
+    await expand(tester, 'details');
     expect(fieldText(tester, 'field-region'), 'Tokyo');
     expect(fieldText(tester, 'field-purpose'), 'Proxy');
     expect(fieldText(tester, 'field-os'), 'Debian 12');
+    await expand(tester, 'notes');
     expect(fieldText(tester, 'field-notes'), isEmpty);
     expect(fieldText(tester, 'field-amount'), '12.50');
     expect(dateText(tester, 'field-start'), '未知');

@@ -65,6 +65,7 @@ void main() {
             ServerRecord(
               id: 'server',
               name: 'Test Server',
+              host: '203.0.113.18',
               vendor: '',
               createdAt: now,
               updatedAt: now,
@@ -230,41 +231,43 @@ void main() {
               }
             }
 
-            await show(ssh);
-            whole(ssh, l10n.serverSshSettings, words: true);
-            if (state == _State.unconfigured || state == _State.archived) {
-              whole(ssh, l10n.serverSshSettingsDescription, words: true);
-              whole(ssh, l10n.uiDetailNotConfigured, words: true);
-            } else {
-              final detail = find.descendant(
-                of: ssh,
-                matching: find.textContaining('deploy@192.0.2.5:2222'),
+            if (state == _State.archived) {
+              expect(ssh, findsNothing);
+              expect(
+                find.text(l10n.uiDetailArchivedUnavailable),
+                findsOneWidget,
               );
-              expect(detail, findsOneWidget);
-              final detailText = tester.widget<Text>(detail).data!;
-              expect(detailText, contains(l10n.r13ProxyVia('Office')));
-              whole(ssh, detailText);
-            }
-            final sshInkFinder = find
-                .descendant(of: ssh, matching: find.byType(InkWell))
-                .first;
-            final sshInk = tester.widget<InkWell>(sshInkFinder);
-            expect(sshInk.onTap == null, state == _State.archived);
-            if (state != _State.archived) {
-              final spoken = tester
-                  .getSemantics(sshInkFinder)
-                  .getSemanticsData();
+            } else {
+              await show(ssh);
+              final spoken = tester.getSemantics(ssh).getSemanticsData();
               expect(spoken.hasAction(ui.SemanticsAction.tap), isTrue);
-              expect(spoken.label, contains(l10n.serverSshSettings));
               if (state == _State.unconfigured) {
-                expect(spoken.label, contains(l10n.uiDetailNotConfigured));
+                whole(ssh, l10n.r22DetailSetup, words: true);
+                expect(spoken.label, contains(l10n.r22DetailSetup));
               } else {
+                whole(ssh, 'deploy@192.0.2.5:2222');
+                whole(
+                  ssh,
+                  '${l10n.r22DetailTarget} · ${l10n.r13ProxyVia('Office')}',
+                );
+                whole(ssh, l10n.r22DetailConfigure, words: true);
+                expect(
+                  tester.getBottomLeft(find.text('203.0.113.18')).dy,
+                  lessThan(tester.getTopLeft(ssh).dy),
+                );
+                expect(
+                  tester.getBottomLeft(ssh).dy,
+                  lessThan(
+                    tester
+                        .getTopLeft(
+                          find.byKey(const ValueKey('server-quick-ssh')),
+                        )
+                        .dy,
+                  ),
+                );
                 expect(spoken.label, contains('deploy@192.0.2.5:2222'));
                 expect(spoken.label, contains(l10n.r13ProxyVia('Office')));
               }
-            }
-            if (width == 390 && scale == 1) {
-              expect(tester.widget<AppRow>(ssh).child, isNull);
             }
             await capture('ssh');
 
@@ -310,7 +313,12 @@ void main() {
             Navigator.of(tester.element(find.byType(HostTrustPage))).pop();
             await tester.pumpAndSettle();
             if (state != _State.archived) {
-              await show(ssh);
+              await tester.scrollUntilVisible(
+                ssh,
+                -250,
+                scrollable: find.byType(Scrollable).first,
+              );
+              await tester.pumpAndSettle();
               await tester.tap(ssh);
               await tester.pumpAndSettle();
               expect(find.byType(SshConfigurationPage), findsOneWidget);

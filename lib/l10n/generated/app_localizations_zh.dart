@@ -10,6 +10,194 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get r22ListDue => '到期';
+
+  @override
+  String get r22ListSortFavorites => '常用优先';
+
+  @override
+  String get r22ListSortDue => '按日期';
+
+  @override
+  String get r22ListSortUpdated => '最近更新';
+
+  @override
+  String get r22ListSearch => '搜索名称或地址';
+
+  @override
+  String get r22ListVerify => '按台账日期 · 服务状态待核实';
+
+  @override
+  String get r22ListUpcoming => '未来 30 天';
+
+  @override
+  String r22ListUntil(String date) {
+    return '今天至 $date';
+  }
+
+  @override
+  String get r22ListMissing => '待补费用或日期';
+
+  @override
+  String get r22ListNoDue => '没有已过期或近期到期的服务器';
+
+  @override
+  String r22ListNext(String date) {
+    return '下次到期：$date';
+  }
+
+  @override
+  String get r22ListViewAll => '查看全部';
+
+  @override
+  String get r22ListOther => '远期到期和按量计费的服务器请在「全部」查看。';
+
+  @override
+  String get r22DetailNotifications => '通知与提醒';
+
+  @override
+  String get r22DetailDenied => '通知权限未开启';
+
+  @override
+  String r22DetailCoverage(int scheduled, int uncovered) {
+    return '已安排 $scheduled · 未覆盖 $uncovered';
+  }
+
+  @override
+  String get r22DetailLedger => '台账地址';
+
+  @override
+  String get r22DetailTarget => '实际连接目标';
+
+  @override
+  String get r22DetailShared => '台账与连接目标';
+
+  @override
+  String get r22DetailSetup => '设置 SSH';
+
+  @override
+  String get r22DetailConfigure => '配置';
+
+  @override
+  String get r22DetailSsh => 'SSH';
+
+  @override
+  String get r22DetailSftp => 'SFTP';
+
+  @override
+  String get r22DetailSftpCredential => '为 SFTP 选择凭据';
+
+  @override
+  String get r22DetailTerm => '当前账期';
+
+  @override
+  String get r22DetailValuation => '账期与估值';
+
+  @override
+  String get r22DetailSecurity => '连接与安全';
+
+  @override
+  String get r22DetailHardware => '硬件与资料';
+
+  @override
+  String get r22DetailUnsupported => '此设备不支持定时通知';
+
+  @override
+  String get r22DetailFailed => '安排未核实，可能仍有旧提醒';
+
+  @override
+  String get r22FormDetails => '分组、用途、地区与系统';
+
+  @override
+  String get r22FormDiscardTitle => '放弃未保存的服务器更改？';
+
+  @override
+  String get r22FormContinue => '继续编辑';
+
+  @override
+  String get r22FormDiscard => '放弃更改';
+
+  @override
+  String r22CostNoFx(String currency) {
+    return '暂无法折算为 $currency';
+  }
+
+  @override
+  String get r22CostNoMonthly => '暂无可计入的月费';
+
+  @override
+  String r22CostIncluded(int covered, int total) {
+    return '$total 台中计入 $covered 台';
+  }
+
+  @override
+  String get r22CostMetered => '含按量月估算';
+
+  @override
+  String get r22CostData => '补资料';
+
+  @override
+  String get r22CostFx => '补汇率';
+
+  @override
+  String get r22CostReview => '核对已过期或今天到期';
+
+  @override
+  String r22CostServers(int count) {
+    return '$count 台';
+  }
+
+  @override
+  String r22CostEvents(int count) {
+    return '$count 笔';
+  }
+
+  @override
+  String get r22CostProjected => '若前期已续 · 预计再续';
+
+  @override
+  String r22CostSelected(String date) {
+    return '假设再续日期：$date';
+  }
+
+  @override
+  String r22CostActual(String start, String end) {
+    return '当前可记账的一期：$start → $end';
+  }
+
+  @override
+  String r22CostHistory(String name) {
+    return '$name（历史名称）';
+  }
+
+  @override
+  String get r22CostStart => '开始日（辅助推算到期日）';
+
+  @override
+  String get r22CostFixed => '到期日已固定，开始日不参与估值。服务期从到期日按周期倒推至覆盖估值日。';
+
+  @override
+  String get r22CostAuto => '开始日加一个周期推算到期日，开始日不限制估值区间。';
+
+  @override
+  String get r22PayTotal => '本次实付总额';
+
+  @override
+  String r22PayReference(String amount) {
+    return '按标价共 $amount。';
+  }
+
+  @override
+  String r22PaySummary(String amount, int count, String until, String paid) {
+    return '$amount · $count 期 · 续至 $until\n付款日期 $paid';
+  }
+
+  @override
+  String r22PayTarget(String name, String group) {
+    return '$name · 分组：$group';
+  }
+
+  @override
   String get r22FilesDeleted => '服务器上的文件已删除';
 
   @override
@@ -1022,7 +1210,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financePaidDate => '实际付款日期';
 
   @override
-  String get financeRenewalCount => '本次续费周期数';
+  String get financeRenewalCount => '本次续期';
 
   @override
   String get financeNewDue => '新到期日';
@@ -1501,7 +1689,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String financeCycleCountOption(int count, int months) {
-    return '$count 个周期 · 每周期 $months 个月';
+    return '$count 期 × $months 个月';
   }
 
   @override

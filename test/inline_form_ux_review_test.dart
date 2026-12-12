@@ -156,11 +156,13 @@ void main() {
   ) async {
     final before = (await store.servers()).single.toMap();
     await mount(tester);
+    await expandFormSection(tester, 'resource-traffic-toggle');
     await fill(tester, 'resource-trafficBytes', '1.25');
     await select(tester, currency(), 'CNY');
+    await expandFormSection(tester, 'form-notes-toggle');
     await fill(tester, 'field-notes', 'Synthetic unsaved note');
     await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
+    await discardServerChanges(tester);
     expect(find.text('Open review form'), findsOneWidget);
     expect((await store.servers()).single.toMap(), before);
     expect(secrets.reads, 0);
@@ -174,7 +176,9 @@ void main() {
     (tester) async {
       await mount(tester);
       await fill(tester, 'field-name', '');
+      await expandFormSection(tester, 'resource-toggle');
       await fill(tester, 'resource-diskBytes', '0');
+      await expandFormSection(tester, 'form-notes-toggle');
       await fill(tester, 'field-notes', 'Keep this draft');
       await tapSave(tester);
       expect(
@@ -211,6 +215,7 @@ void main() {
       find.byKey(const ValueKey('field-due')),
       DateTime(2025, 1, 1),
     );
+    await expandFormSection(tester, 'form-notes-toggle');
     await fill(tester, 'field-notes', 'Keep corrections');
     await tapSave(tester);
     final amountError = find.text('请输入有效金额，最多两位小数');
@@ -257,6 +262,7 @@ void main() {
           expect(node.label, contains(entry.$2));
           expect(node.label, contains(entry.$3));
         }
+        await expandFormSection(tester, 'resource-traffic-toggle');
         final toggle = find.byKey(const ValueKey('resource-traffic-unlimited'));
         await tester.ensureVisible(toggle);
         await tester.pumpAndSettle();

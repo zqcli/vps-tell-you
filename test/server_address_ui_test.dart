@@ -11,6 +11,7 @@ import 'package:vps_tell_you/core/ui/ui.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/security/security_controller.dart';
+import 'package:vps_tell_you/security/security_models.dart';
 import 'package:vps_tell_you/security/ssh_configuration_page.dart';
 import 'package:vps_tell_you/servers/hardware_information_card.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
@@ -164,7 +165,7 @@ void main() {
           tester.getBottomLeft(address).dy,
           lessThan(
             tester
-                .getTopLeft(find.byKey(const ValueKey('server-quick-ssh')))
+                .getTopLeft(find.byKey(const ValueKey('server-ssh-settings')))
                 .dy,
           ),
         );
@@ -194,7 +195,7 @@ void main() {
       final card = find.byKey(const ValueKey('server-saved-address'));
       expect(card, findsOneWidget);
       expect(
-        find.descendant(of: card, matching: find.text('Saved address')),
+        find.descendant(of: card, matching: find.text('Ledger address')),
         findsOneWidget,
       );
       expect(
@@ -204,6 +205,44 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('server-saved-address-copy')));
       await tester.pumpAndSettle();
       expect(copied, 'legacy.example');
+    });
+
+    testWidgets('equivalent IPv6 is one bracketed target; copy stays bare', (
+      tester,
+    ) async {
+      mockClipboard(tester);
+      expect(
+        await ledger.security.saveSshConfiguration(
+          const SshConfiguration(
+            serverId: 'c',
+            host: '2001:0DB8:0:0:0:0:0:C',
+            username: 'ops',
+            port: 2222,
+          ),
+        ),
+        isTrue,
+      );
+      await mount(
+        tester,
+        ServerDetail(controller: ledger, id: 'c'),
+        width: 320,
+        scale: 2,
+      );
+      expect(find.text('2001:db8::c'), findsNothing);
+      final target = find.text('ops@[2001:db8::c]:2222');
+      expect(
+        tester.renderObject<RenderParagraph>(target).didExceedMaxLines,
+        isFalse,
+      );
+      expect(
+        tester.getBottomLeft(target).dy,
+        lessThan(
+          tester.getTopLeft(find.byKey(const ValueKey('server-quick-ssh'))).dy,
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('server-copy-host')));
+      await tester.pumpAndSettle();
+      expect(copied, '2001:db8::c');
     });
 
     testWidgets('long IPv6 wraps and copies at 320pt with large text', (

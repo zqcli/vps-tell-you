@@ -342,6 +342,7 @@ extension LedgerFinance on LedgerStore {
   Future<LedgerDate> rollbackOrphanTerm({
     required String serverId,
     required int expectedRevision,
+    String? expectedGroupId,
   }) => _db.transaction((txn) async {
     final rows = await txn.query(
       'servers',
@@ -350,6 +351,9 @@ extension LedgerFinance on LedgerStore {
     );
     if (rows.isEmpty) throw const LedgerConflict();
     final server = ServerRecord.fromMap(rows.single);
+    if (expectedGroupId != null && (server.groupId ?? '') != expectedGroupId) {
+      throw const LedgerConflict();
+    }
     final periods = (await txn.query(
       'service_periods',
       where: 'server_id = ?',
@@ -377,6 +381,7 @@ extension LedgerFinance on LedgerStore {
   Future<PaymentRecord> _currentPayment(
     Transaction txn,
     PaymentRecord original,
+    String? expectedGroupId,
   ) async {
     final rows = await txn.query(
       'payments',
@@ -389,6 +394,20 @@ extension LedgerFinance on LedgerStore {
     final current = PaymentRecord.fromMap(rows.single);
     if (jsonEncode(current.toMap()) != jsonEncode(original.toMap())) {
       throw const LedgerConflict();
+    }
+    // Moving a server does not change the payment row. Check the scope in
+    // the same transaction, even for edits and deletes that keep the term.
+    if (expectedGroupId != null) {
+      final servers = await txn.query(
+        'servers',
+        columns: ['group_id'],
+        where: 'id = ?',
+        whereArgs: [current.serverId],
+      );
+      if (servers.isEmpty ||
+          (servers.single['group_id'] ?? '') != expectedGroupId) {
+        throw const LedgerConflict();
+      }
     }
     return current;
   }
@@ -403,10 +422,11 @@ extension LedgerFinance on LedgerStore {
     required LedgerDate paidDate,
     String note = '',
     String? accountLabel,
+    String? expectedGroupId,
   }) async {
     final label = accountLabel?.trim();
     return _db.transaction((txn) async {
-      final current = await _currentPayment(txn, original);
+      final current = await _currentPayment(txn, original, expectedGroupId);
       if (current.voided) {
         throw LocalizedArgumentError((l10n) => l10n.paymentAlreadyVoided);
       }
@@ -457,6 +477,7 @@ extension LedgerFinance on LedgerStore {
     required PaymentRecord original,
     bool rollbackRenewal = false,
     int? expectedServerRevision,
+    String? expectedGroupId,
   }) async {
     await _db.transaction((txn) async {
       final rows = await txn.query(
@@ -470,7 +491,7 @@ extension LedgerFinance on LedgerStore {
       if (PaymentRecord.fromMap(rows.single).voided) {
         return;
       }
-      final current = await _currentPayment(txn, original);
+      final current = await _currentPayment(txn, original, expectedGroupId);
       await _voidPayment(
         txn,
         current,

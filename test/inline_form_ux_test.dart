@@ -179,6 +179,7 @@ void main() {
             tester,
             'finance-${width.toInt()}-${scale.toInt()}x',
           );
+          await expandFormSection(tester, 'resource-traffic-toggle');
           final unlimited = find.byKey(
             const ValueKey('resource-traffic-unlimited'),
           );
@@ -239,6 +240,7 @@ void main() {
         find.byKey(const ValueKey('field-due')),
         DateTime(2025, 12, 31),
       );
+      await expandFormSection(tester, 'form-notes-toggle');
       await fill(tester, 'field-notes', 'Keep this draft');
       await tapSave(tester);
       expect(find.text('到期日必须晚于开始日').hitTestable(), findsOneWidget);
@@ -259,6 +261,7 @@ void main() {
       await mount(tester, 320, 2, height: 560);
       await fill(tester, 'resource-hostname', 'gateway.example');
       await fill(tester, 'resource-ip', '0.0.0.0');
+      await expandFormSection(tester, 'form-notes-toggle');
       await fill(tester, 'field-notes', 'A draft survives validation');
       await tapSave(tester);
       final error = find.text('请填写有效的 IPv4 地址，如 192.0.2.1，不能为全零地址');
@@ -296,6 +299,8 @@ void main() {
         expect(address.autocorrect, isFalse, reason: key);
         expect(address.textInputAction, TextInputAction.next, reason: key);
       }
+      await harness.capture(tester, 'new-server-390-1x');
+      await expandFormSection(tester, 'form-notes-toggle');
       final notes = tester.widget<TextField>(
         find.descendant(
           of: find.byKey(const ValueKey('field-notes')),
@@ -304,7 +309,6 @@ void main() {
       );
       expect(notes.keyboardType, TextInputType.multiline);
       expect(notes.textInputAction, TextInputAction.newline);
-      await harness.capture(tester, 'new-server-390-1x');
       expect(tester.takeException(), isNull);
     },
   );

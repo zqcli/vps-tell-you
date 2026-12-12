@@ -34,7 +34,7 @@ flutter test tool/app_icon_test.dart                      # -> build/app_icon/ro
 uv run --with pillow --with imageio-ffmpeg python tool/finish_images.py
 ```
 
-- 单独重拍五个主要页面及首页筛选 / 指标：`--only servers,detail,costs,tools,settings,servers-filter`（其他巡览名见 `screenshots_test.dart` 的 `tour(...)`）；`--theme dark` 改初始主题。无效或所需模式未启用的巡览名会报错；未重拍的旧图仍在原目录，不是本次结果。浅色与深色使用相同原始路径，重拍前先保存需要保留的文件。
+- 单独重拍主要页面、到期视图及首页筛选 / 指标：`--only servers,agenda,detail,costs,tools,settings,servers-filter`（其他巡览名见 `screenshots_test.dart` 的 `tour(...)`）；`--theme dark` 改初始主题。无效或所需模式未启用的巡览名会报错；未重拍的旧图仍在原目录，不是本次结果。浅色与深色使用相同原始路径，重拍前先保存需要保留的文件。
 - 资料不全及缺汇率状态：单独运行 `--only costs-incomplete --incomplete`；演示台账新增一条费用未知记录并移除 EUR 汇率，截图取自实际计算和下钻页面。首页仅有部分已知金额时，运行 `--only servers-partial --partial`；该模式保留汇率并显示真实小计与「已知部分」提示。
 - 原始截图 / 视频在 `build/shots/<lang>/raw/`（已被 git 忽略）。
 - `terminal.gif` 含首次连接的主机公钥确认，所以它必须在其他信任该演示主机的步骤之前录制；会改动账本的 `add-server` / `renew` 排在最后——不要调整这个顺序。

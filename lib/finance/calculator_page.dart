@@ -258,6 +258,9 @@ class _CalculatorPageState extends State<CalculatorPage>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final p = context.palette;
+    final startLabel = referencedPeriods == null
+        ? l10n.r22CostStart
+        : l10n.r6CalcServiceStart;
     return AppScaffold(
       largeTitle: false,
       title: l10n.financeCalculatorTitle,
@@ -329,13 +332,17 @@ class _CalculatorPageState extends State<CalculatorPage>
                 ],
               ),
               AppSection(
-                footer: l10n.r6CalcDueAutoNote,
+                footer: referencedPeriods != null
+                    ? l10n.r6CalcDueAutoNote
+                    : dueAuto
+                    ? l10n.r22CostAuto
+                    : l10n.r22CostFixed,
                 children: [
                   FinanceDateRow(
                     key: const ValueKey('calc-start'),
                     controller: start,
-                    label: l10n.r6CalcServiceStart,
-                    onTap: () => pickStart(l10n.r6CalcServiceStart),
+                    label: startLabel,
+                    onTap: () => pickStart(startLabel),
                   ),
                   FinanceDateRow(
                     key: const ValueKey('calc-asof'),

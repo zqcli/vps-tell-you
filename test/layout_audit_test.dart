@@ -446,6 +446,25 @@ void main() {
                 brightness: brightness,
               );
               await sweep(tester, name, tag);
+              if (name == 'servers') {
+                final scroll = tester.state<ScrollableState>(
+                  find.byType(Scrollable).first,
+                );
+                scroll.position.jumpTo(0);
+                await tester.pumpAndSettle();
+                final l10n = await AppLocalizations.delegate.load(
+                  Locale(locale),
+                );
+                final due = find.text(l10n.r22ListDue);
+                await tester.ensureVisible(due);
+                await tester.pumpAndSettle();
+                await tester.tap(due);
+                await tester.pumpAndSettle();
+                expect(ledger.listState.filter, ServerFilter.pending);
+                scroll.position.jumpTo(0);
+                await tester.pumpAndSettle();
+                await sweep(tester, 'agenda', tag);
+              }
               if (name == 'server-detail-ipv6') {
                 final expand = find.byKey(
                   const ValueKey('server-hardware-expand'),
@@ -781,7 +800,7 @@ void main() {
       final pages = <String, (Widget, String)>{
         'servers': (
           Scaffold(body: ServerList(controller: ledger)),
-          l10n.serverSearchHint,
+          l10n.r22ListSearch,
         ),
         'providers': (ProvidersPage(ledger: ledger), l10n.r8SearchProviders),
         'credentials': (

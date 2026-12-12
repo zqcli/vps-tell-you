@@ -133,7 +133,7 @@ For the full boundaries see the [developer guide](docs/DEVELOPMENT.md) (Chinese)
 
 ## Install
 
-This branch contains the **0.9.0+1 integration candidate (unreleased)**, integrating the G interface with existing functionality (see the [changelog](CHANGELOG.en.md)). Build from source with Flutter 3.47.6 (stable).
+This branch contains **0.9.0 in development (unreleased)**, with the Due view, server directory and group-scoped payment improvements (see the [changelog](CHANGELOG.en.md)). Build from source with Flutter 3.47.6 (stable).
 
 ```sh
 git clone https://github.com/zqcli/vps-tell-you.git

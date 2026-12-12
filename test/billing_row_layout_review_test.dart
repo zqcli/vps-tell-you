@@ -234,6 +234,7 @@ void main() {
     try {
       await mount(tester);
       await fill(tester, 'amount', '1.234');
+      await expandFormSection(tester, 'form-notes-toggle');
       await fill(tester, 'notes', 'Preserve all corrections');
       await save(tester);
       expect(field('amount').hitTestable(), findsOneWidget);

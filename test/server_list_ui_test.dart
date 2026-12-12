@@ -19,6 +19,7 @@ import 'package:vps_tell_you/providers/provider_pages.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
 import 'package:vps_tell_you/servers/server_list.dart';
 import 'package:vps_tell_you/servers/server_list_state.dart';
+import 'package:vps_tell_you/servers/server_management_pages.dart';
 import 'package:vps_tell_you/servers/server_record.dart';
 
 import 'support/provider_fixture.dart';
@@ -46,6 +47,19 @@ void main() {
     await store.close();
     await directory.delete(recursive: true);
   });
+
+  Future<void> openFreshLedger() async {
+    ledger.dispose();
+    await store.close();
+    DateTime clock() => DateTime(2026, 12, 12, 8);
+    store = await LedgerStore.open(
+      factory: databaseFactoryFfiNoIsolate,
+      path: '${directory.path}/fresh.sqlite3',
+      clock: clock,
+    );
+    ledger = LedgerController(store, clock: clock);
+    await ledger.refresh();
+  }
 
   Future<void> mount(
     WidgetTester tester, {
@@ -93,7 +107,100 @@ void main() {
     expect(find.byType(CupertinoSliverRefreshControl), findsNothing);
   });
 
-  testWidgets('filter sheet applies group, due status and sort together', (
+  testWidgets('first demo load opens the agenda once per session', (
+    tester,
+  ) async {
+    await tester.runAsync(openFreshLedger);
+    await mount(tester);
+    await tester.tap(find.text('先看看演示数据'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('载入演示'));
+    await tester.pumpAndSettle();
+    expect(ledger.listState.filter, ServerFilter.pending);
+    expect(ledger.visible.map((s) => s.name), ['JP-01', 'HK-01']);
+    expect(find.text('未来 30 天'), findsOneWidget);
+    expect(find.text('今天至 2027-01-10'), findsOneWidget);
+    expect(find.text('待补费用或日期'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('server-agenda-missing')));
+    await tester.pumpAndSettle();
+    expect(ledger.visible.single.name, 'SG-01');
+    expect(ledger.listState.filter, ServerFilter.all);
+    expect(ledger.listState.dueFilter, DueFilter.unknown);
+    await tester.tap(find.text('到期'));
+    await tester.pumpAndSettle();
+    expect(ledger.visible, hasLength(2));
+    await tester.tap(find.text('常用 2'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    await mount(tester);
+    expect(ledger.listState.filter, ServerFilter.favorites);
+    expect(ledger.visible.every((s) => s.favorite), isTrue);
+  });
+
+  testWidgets(
+    'first distant server stays discoverable; search restores agenda',
+    (tester) async {
+      await tester.runAsync(openFreshLedger);
+      await mount(tester);
+      final now = ledger.clock();
+      Future<void> add(int days) => ledger.mutate(
+        () => store.saveServer(
+          ServerRecord(
+            id: 'day-$days',
+            name: 'Day $days',
+            vendor: '',
+            billing: BillingKind.prepaid,
+            amountMinor: 1200,
+            dueDate: ledger.today.addDays(days),
+            createdAt: now,
+            updatedAt: now,
+          ),
+          isNew: true,
+        ),
+      );
+      await add(30);
+      await tester.pumpAndSettle();
+      expect(ledger.listState.filter, ServerFilter.pending);
+      expect(ledger.visible, isEmpty);
+      expect(find.text('下次到期：2027-01-11'), findsOneWidget);
+      expect(find.text('全部 1'), findsOneWidget);
+      await tester.tap(find.text('查看全部'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('server-day-30')), findsOneWidget);
+      await add(29);
+      await add(-1);
+      await add(0);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('到期'));
+      await tester.pumpAndSettle();
+      expect(ledger.visible.map((s) => s.id), ['day--1', 'day-0', 'day-29']);
+      expect(find.text('2027'), findsOneWidget);
+      expect(find.text('1 月'), findsOneWidget);
+      expect(find.text('10'), findsOneWidget);
+      final overdue = find.text('已过期 1 天 · 待核实');
+      expect(
+        tester.renderObject<RenderParagraph>(overdue).didExceedMaxLines,
+        isFalse,
+      );
+      expect(
+        tester.getTopLeft(overdue).dy,
+        lessThan(tester.getTopLeft(find.text('未来 30 天')).dy),
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('server-search')),
+        'Day 30',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('所有服务器'), findsOneWidget);
+      expect(ledger.visible.single.id, 'day-30');
+      await tester.tap(find.byKey(const ValueKey('search-cancel')));
+      await tester.pumpAndSettle();
+      expect(ledger.listState.filter, ServerFilter.pending);
+      expect(ledger.visible.map((s) => s.id), ['day--1', 'day-0', 'day-29']);
+    },
+  );
+
+  testWidgets('filter sheet applies status independently of sort', (
     tester,
   ) async {
     await mount(tester);
@@ -101,9 +208,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('已过期').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('按名称排序').last);
-    await tester.tap(find.text('按名称排序').last);
-    await tester.pumpAndSettle();
+    expect(find.text('按名称排序'), findsNothing);
     await tester.ensureVisible(find.text('显示 1 台'));
     expect(find.text('显示 1 台'), findsOneWidget);
     // Nothing is applied before the confirm button.
@@ -111,6 +216,11 @@ void main() {
     await tester.tap(find.text('显示 1 台'));
     await tester.pumpAndSettle();
     expect(ledger.listState.dueFilter, DueFilter.overdue);
+    expect(ledger.listState.sort, ServerSort.favorites);
+    await tester.tap(find.byKey(const ValueKey('server-sort')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('按名称排序'));
+    await tester.pumpAndSettle();
     expect(ledger.listState.sort, ServerSort.name);
     expect(ledger.visible, hasLength(1));
   });
@@ -132,6 +242,7 @@ void main() {
               id: 'filter-$days',
               name: 'Boundary $days',
               vendor: '',
+              favorite: true,
               groupId: group,
               createdAt: now,
               updatedAt: now,
@@ -151,6 +262,7 @@ void main() {
               id: id,
               name: 'Boundary $id',
               vendor: '',
+              favorite: true,
               groupId: group,
               createdAt: now,
               updatedAt: now,
@@ -316,7 +428,7 @@ void main() {
           await tester.tap(apply);
           await tester.pumpAndSettle();
           expect(ledger.listState.dueFilter, DueFilter.unknown);
-          expect(ledger.listState.filter, ServerFilter.all);
+          expect(ledger.listState.filter, ServerFilter.favorites);
           expect(ledger.listState.groupFilter, group);
           expect(ledger.listState.search, 'Boundary');
           expect(ledger.listState.sort, ServerSort.updated);
@@ -361,7 +473,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(ledger.listState.dueFilter, DueFilter.all);
           expect(ledger.listState.groupFilter, isNull);
-          expect(ledger.listState.sort, ServerSort.favorites);
+          expect(ledger.listState.filter, ServerFilter.favorites);
+          expect(ledger.listState.sort, ServerSort.updated);
           expect(ledger.listState.search, 'Boundary');
           expect(tester.takeException(), isNull);
         } finally {
@@ -553,59 +666,41 @@ void main() {
   );
 
   testWidgets(
-    'category, pending shortcut, draft reset and clear stay distinct',
+    'agenda replaces unknown status; draft reset clears only panel filters',
     (tester) async {
-      await store.saveGroup('Synthetic Group');
-      final group = (await store.groups())
-          .firstWhere((g) => g.name == 'Synthetic Group')
-          .id;
-      await ledger.refresh();
+      final group = ledger.groups.single.id;
       ledger.listState.updateFilters(
-        query: 'no-match',
-        category: ServerFilter.favorites,
-        due: DueFilter.next30,
+        query: '-01',
+        due: DueFilter.unknown,
         order: ServerSort.updated,
       );
       ledger.listState.setGroup(group);
       await mount(tester);
 
-      // Selecting a category clears the group, not search, due or sorting.
-      await tester.tap(find.text('全部 ${ledger.active.length}'));
-      await tester.pumpAndSettle();
-      expect(ledger.listState.groupFilter, isNull);
-      expect(ledger.listState.search, 'no-match');
-      expect(ledger.listState.dueFilter, DueFilter.next30);
-      expect(ledger.listState.sort, ServerSort.updated);
-
-      ledger.listState.setGroup(group);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('server-filter')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('server-filter-group-ungrouped')),
-      );
-      await tester.tap(find.byKey(const ValueKey('server-filter-due:overdue')));
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('server-pending-shortcut')),
-      );
-      await tester.tap(find.byKey(const ValueKey('server-pending-shortcut')));
+      expect(ledger.visible.single.name, 'SG-01');
+      await tester.tap(find.text('到期'));
       await tester.pumpAndSettle();
       expect(ledger.listState.filter, ServerFilter.pending);
-      expect(ledger.listState.groupFilter, isNull);
-      expect(ledger.listState.search, 'no-match');
-      expect(ledger.listState.dueFilter, DueFilter.next30);
-      expect(ledger.listState.sort, ServerSort.updated);
-      expect(find.textContaining('到期待核对'), findsOneWidget);
+      expect(ledger.listState.groupFilter, group);
+      expect(ledger.listState.search, '-01');
+      expect(ledger.listState.dueFilter, DueFilter.all);
+      expect(ledger.listState.sort, ServerSort.due);
+      expect(ledger.visible.map((s) => s.name), ['JP-01', 'HK-01']);
       expect(
         tester
             .widget<CupertinoSlidingSegmentedControl<ServerFilter>>(
               find.byType(CupertinoSlidingSegmentedControl<ServerFilter>),
             )
             .groupValue,
-        isNull,
+        ServerFilter.pending,
       );
 
       // Reset edits the draft only; cancelling changes nothing.
+      ledger.listState.updateFilters(
+        due: DueFilter.next30,
+        order: ServerSort.updated,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('server-filter')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(
@@ -619,9 +714,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
       await tester.pumpAndSettle();
       expect(ledger.listState.filter, ServerFilter.pending);
-      expect(ledger.listState.search, 'no-match');
+      expect(ledger.listState.search, '-01');
+      expect(ledger.listState.groupFilter, group);
+      expect(ledger.listState.dueFilter, DueFilter.next30);
 
-      // Applying reset retains search, resets sort and changes category to all.
+      // Applying reset retains search, sort and category.
       await tester.tap(find.byKey(const ValueKey('server-filter')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(
@@ -631,16 +728,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('server-filter-apply')));
       await tester.pumpAndSettle();
-      expect(ledger.listState.search, 'no-match');
-      expect(ledger.listState.filter, ServerFilter.all);
+      expect(ledger.listState.search, '-01');
+      expect(ledger.listState.filter, ServerFilter.pending);
       expect(ledger.listState.groupFilter, isNull);
       expect(ledger.listState.dueFilter, DueFilter.all);
-      expect(ledger.listState.sort, ServerSort.favorites);
+      expect(ledger.listState.sort, ServerSort.updated);
+      expect(ledger.visible, hasLength(2));
 
       // Clear removes the search and filters but leaves the chosen sort intact.
       ledger.listState.updateFilters(
         category: ServerFilter.favorites,
-        due: DueFilter.overdue,
+        due: DueFilter.next30,
         order: ServerSort.name,
       );
       ledger.listState.setGroup(group);
@@ -668,6 +766,15 @@ void main() {
     ledger.listState.setGroup(ledger.groups.first.id);
     await mount(tester);
     final clear = find.byKey(const ValueKey('server-empty-clear-filters'));
+    expect(find.text('清除筛选'), findsOneWidget);
+    expect(find.byKey(const ValueKey('server-clear-filters')), findsNothing);
+    expect(
+      find.text(
+        AppLocalizations.of(tester.element(find.byType(ServerList)))
+            .uiServersRowHint,
+      ),
+      findsNothing,
+    );
     await tester.ensureVisible(clear);
     await tester.tap(clear);
     await tester.pumpAndSettle();
@@ -679,7 +786,7 @@ void main() {
     expect(ledger.visible, hasLength(ledger.active.length));
   });
 
-  testWidgets('filter preview and apply use all categories with the search', (
+  testWidgets('preview and apply intersect favorites, group and search', (
     tester,
   ) async {
     final group = ledger.groups.firstWhere((g) => g.name == '演示').id;
@@ -695,15 +802,18 @@ void main() {
     await tester.tap(find.byKey(ValueKey('server-filter-group:$group')));
     await tester.pumpAndSettle();
     final apply = find.byKey(const ValueKey('server-filter-apply'));
-    expect(tester.widget<AppButton>(apply).label, '显示 1 台');
+    expect(tester.widget<AppButton>(apply).label, '显示 0 台');
     expect(ledger.listState.groupFilter, isNull); // Draft only.
     await tester.ensureVisible(apply);
     await tester.tap(apply);
     await tester.pumpAndSettle();
-    expect(ledger.listState.filter, ServerFilter.all);
+    expect(ledger.listState.filter, ServerFilter.favorites);
     expect(ledger.listState.groupFilter, group);
     expect(ledger.listState.search, 'JP-01');
     expect(ledger.listState.sort, ServerSort.updated);
+    expect(ledger.visible, isEmpty);
+    await tester.tap(find.text('全部 1'));
+    await tester.pumpAndSettle();
     expect(ledger.visible.single.name, 'JP-01');
 
     await tester.tap(find.byKey(const ValueKey('server-sort')));
@@ -714,13 +824,41 @@ void main() {
     expect(ledger.listState.search, 'JP-01');
     expect(ledger.listState.sort, ServerSort.name);
 
-    await tester.tap(find.text('常用 2'));
+    await tester.tap(find.text('常用 0'));
     await tester.pumpAndSettle();
     expect(ledger.listState.filter, ServerFilter.favorites);
-    expect(ledger.listState.groupFilter, isNull);
+    expect(ledger.listState.groupFilter, group);
     expect(ledger.listState.search, 'JP-01');
     expect(ledger.listState.sort, ServerSort.name);
     expect(ledger.visible, isEmpty);
+  });
+
+  testWidgets('sort changes order only, including favorites', (tester) async {
+    await mount(tester);
+    expect(ledger.listState.filter, ServerFilter.all);
+    expect(ledger.listState.sort, ServerSort.favorites);
+    await tester.tap(find.text('常用 2'));
+    await tester.pumpAndSettle();
+    final ids = ledger.visible.map((s) => s.id).toSet();
+    expect(ids, hasLength(2));
+    await tester.tap(find.byKey(const ValueKey('server-sort')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('按名称排序'));
+    await tester.pumpAndSettle();
+    expect(ledger.listState.filter, ServerFilter.favorites);
+    expect(ledger.visible.map((s) => s.id).toSet(), ids);
+    expect(ledger.listState.sort, ServerSort.name);
+  });
+
+  testWidgets('group management is reachable from the top menu', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.tap(find.byKey(const ValueKey('server-list-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('manage-groups')));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupsPage), findsOneWidget);
   });
 
   testWidgets('providers remain reachable from the more menu', (tester) async {

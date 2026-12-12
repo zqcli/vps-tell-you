@@ -6,6 +6,21 @@ import 'package:vps_tell_you/core/ui/ui.dart';
 /// Shared interactions for the grouped server form (`ServerForm`) and the
 /// hardware group (`ServerResourceFields`).
 
+Future<void> expandFormSection(WidgetTester tester, String toggleKey) async {
+  final toggle = find.byKey(ValueKey(toggleKey));
+  await Scrollable.ensureVisible(tester.element(toggle), alignment: .25);
+  await tester.pumpAndSettle();
+  await tester.tap(toggle);
+  await tester.pumpAndSettle();
+}
+
+Future<void> discardServerChanges(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  expect(find.text('继续编辑'), findsOneWidget);
+  await tester.tap(find.text('放弃更改'));
+  await tester.pumpAndSettle();
+}
+
 /// Controller of the single-line field with [key] (an [AppTextField]).
 TextEditingController fieldController(WidgetTester tester, String key) =>
     tester.widget<AppTextField>(find.byKey(ValueKey(key))).controller!;

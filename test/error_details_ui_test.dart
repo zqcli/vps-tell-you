@@ -541,7 +541,11 @@ void main() {
         tester,
         SftpConnectPage(
           ledger: ledger,
-          serverId: id,
+          snapshot: (
+            config: ledger.security.configFor(id)!,
+            credential: ledger.security.credentials.single,
+            proxy: null,
+          ),
           serviceFactory: (_) => ssh,
         ),
       );

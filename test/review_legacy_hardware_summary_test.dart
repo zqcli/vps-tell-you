@@ -68,6 +68,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await expandFormSection(tester, 'resource-toggle');
         await setVcpu(tester, 4);
         await tapSave(tester);
         final saved = (await store.servers()).single;

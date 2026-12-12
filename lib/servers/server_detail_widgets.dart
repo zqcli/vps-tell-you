@@ -32,30 +32,76 @@ class DetailSectionHeader extends StatelessWidget {
   );
 }
 
-/// Wraps an [AppRow] to indent it under its parent row or dim it while keeping
-/// taps alive (unavailable action rows that explain themselves when tapped).
-class DetailRowFrame extends StatelessWidget implements AppSectionItem {
-  const DetailRowFrame({super.key, required this.child, this.dimmed = false});
-  final AppRow child;
-  final bool dimmed;
+class DetailDisclosure extends StatefulWidget {
+  const DetailDisclosure({
+    super.key,
+    required this.rowKey,
+    required this.title,
+    this.summary = const [],
+    required this.builder,
+  });
+  final Key rowKey;
+  final String title;
+  final List<String> summary;
+  final WidgetBuilder builder;
 
   @override
-  double get separatorInset => child.separatorInset;
-
-  @override
-  Widget build(BuildContext context) =>
-      Opacity(opacity: dimmed ? .45 : 1, child: child);
+  State<DetailDisclosure> createState() => _DetailDisclosureState();
 }
 
-class DetailFootnote extends StatelessWidget {
-  const DetailFootnote(this.text, {super.key, this.top = 7, this.padding = 16});
-  final String text;
-  final double top, padding;
+class _DetailDisclosureState extends State<DetailDisclosure> {
+  bool expanded = false;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(padding, top, padding, 0),
-    child: Text(text, style: context.footnoteStyle),
+  Widget build(BuildContext context) => Column(
+    children: [
+      Semantics(
+        expanded: expanded,
+        child: AppRow.custom(
+          key: widget.rowKey,
+          trailing: Icon(
+            expanded ? Icons.expand_less : Icons.expand_more,
+            color: context.palette.text2,
+          ),
+          onTap: () => setState(() => expanded = !expanded),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    height: 1.3,
+                    color: context.palette.text,
+                  ),
+                ),
+                if (!expanded && widget.summary.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 3,
+                    children: [
+                      for (final part in widget.summary)
+                        Text(
+                          part,
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.35,
+                            color: context.palette.text2,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+      if (expanded) widget.builder(context),
+    ],
   );
 }
 

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Semantic colour roles of the redesigned UI (light + dark).
 ///
-/// The colours follow the approved G design. Pages read them through
+/// Pages read colours through
 /// `context.palette` rather than hardcoding colours, so both themes stay
 /// consistent.
 ///
@@ -122,28 +122,27 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   static final light = AppPalette(
     brightness: Brightness.light,
-    primary: const Color(0xFF2466C9),
+    primary: const Color(0xFF1854CF),
     onPrimary: Colors.white,
-    primarySoft: const Color(0xFFE9F0FC),
-    onPrimarySoft: const Color(0xFF2466C9),
-    bg: const Color(0xFFF5F6F8),
+    primarySoft: const Color(0xFFE6EFFD),
+    onPrimarySoft: const Color(0xFF1854CF),
+    bg: const Color(0xFFF2F5F8),
     surface: Colors.white,
     surface2: const Color(0xFFF9FAFB),
     fill: const Color(0xFFE9EDF2),
     fill2: const Color(0xFFF0F2F5),
-    text: const Color(0xFF20262E),
-    text2: const Color(0xFF626B76),
-    // Tertiary text still needs 4.5:1 on the surface.
-    text3: const Color(0xFF626B76),
-    separator: const Color(0xFFE3E7EB),
+    text: const Color(0xFF142236),
+    text2: const Color(0xFF516378),
+    text3: const Color(0xFF5E6B7B),
+    separator: const Color(0xFFD7E0E9),
     teal: const Color(0xFF237772),
     green: const Color(0xFF167A45),
     greenSoft: const Color(0xFFE3F5EA),
-    amber: const Color(0xFF965507),
+    amber: const Color(0xFF925006),
     amberSoft: const Color(0xFFFFF2DC),
     amberSolid: const Color(0xFFF59E0B),
-    red: const Color(0xFFAC3435),
-    redSoft: const Color(0xFFFBE9E9),
+    red: const Color(0xFFB52F25),
+    redSoft: const Color(0xFFFDEBE7),
     barBg: const Color(0xEBFFFFFF),
     segmentThumb: Colors.white,
     toast: const Color(0xEB20262E),
@@ -152,34 +151,34 @@ class AppPalette extends ThemeExtension<AppPalette> {
   static final dark = _buildDark();
 
   static AppPalette _buildDark() {
-    const surface = Color(0xFF1D1F21);
+    const surface = Color(0xFF1B2530);
     Color soft(Color c, double a) =>
         Color.alphaBlend(c.withValues(alpha: a), surface);
     return AppPalette(
       brightness: Brightness.dark,
-      primary: const Color(0xFF8BB7FF),
+      primary: const Color(0xFF98C1FF),
       onPrimary: const Color(0xFF071B37),
-      primarySoft: const Color(0xFF253345),
-      onPrimarySoft: const Color(0xFF8BB7FF),
-      bg: const Color(0xFF121314),
+      primarySoft: const Color(0xFF213D63),
+      onPrimarySoft: const Color(0xFF98C1FF),
+      bg: const Color(0xFF0F151D),
       surface: surface,
-      surface2: const Color(0xFF242628),
-      fill: const Color(0xFF2B2E32),
-      fill2: const Color(0xFF24272A),
-      text: const Color(0xFFF1F3F5),
-      text2: const Color(0xFFABB2BB),
-      text3: const Color(0xFFA0A8B1),
-      separator: const Color(0xFF34383C),
+      surface2: const Color(0xFF222E3A),
+      fill: const Color(0xFF293542),
+      fill2: const Color(0xFF222C37),
+      text: const Color(0xFFF0F5FA),
+      text2: const Color(0xFFAFC1D5),
+      text3: const Color(0xFFA0B0C3),
+      separator: const Color(0xFF374958),
       teal: const Color(0xFF83C7C1),
       green: const Color(0xFF3DD08A),
       greenSoft: soft(const Color(0xFF3DD08A), .14),
       amber: const Color(0xFFEFB568),
       amberSoft: const Color(0xFF392D1C),
       amberSolid: const Color(0xFFEFB568),
-      red: const Color(0xFFF19B9B),
-      redSoft: const Color(0xFF3A2425),
-      barBg: const Color(0xEB1D1F21),
-      segmentThumb: const Color(0xFF50565E),
+      red: const Color(0xFFFF9D90),
+      redSoft: const Color(0xFF402525),
+      barBg: const Color(0xEB1B2530),
+      segmentThumb: const Color(0xFF46596D),
       toast: const Color(0xEB20262E),
     );
   }

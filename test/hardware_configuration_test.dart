@@ -277,6 +277,8 @@ void main() {
       expect(find.byKey(const ValueKey('field-host')), findsNothing);
       expect(find.text('主机地址'), findsNothing);
       expect(find.text('与主机地址相同'), findsNothing);
+      await expandFormSection(tester, 'resource-toggle');
+      await expandFormSection(tester, 'resource-traffic-toggle');
       for (final field in [...ServerResources.fieldKeys, 'ipv6']) {
         expect(find.byKey(ValueKey('resource-$field')), findsOneWidget);
       }
@@ -307,6 +309,7 @@ void main() {
             expect(fieldController(tester, 'resource-$other').text, isEmpty);
           }
         }
+        await expandFormSection(tester, 'resource-toggle');
         await fill(tester, 'resource-vcpu', '4');
         await tapSave(tester);
         final saved = (await store.servers()).single;
@@ -347,6 +350,8 @@ void main() {
       (tester) async {
         await mount(tester);
         await fill(tester, 'field-name', 'Full hardware');
+        await expandFormSection(tester, 'resource-toggle');
+        await expandFormSection(tester, 'resource-traffic-toggle');
         for (final entry in {
           'ip': '192.0.2.50',
           'hostname': 'full.example',
@@ -359,6 +364,7 @@ void main() {
         }
         final period = find.byKey(const ValueKey('resource-traffic-period'));
         await chooseOption(tester, period, '每年');
+        await expandFormSection(tester, 'form-notes-toggle');
         await fill(tester, 'field-notes', 'Only local hardware');
         await tapSave(tester);
         final first = (await store.servers()).single;
@@ -422,9 +428,10 @@ void main() {
         'legacy.example',
       );
       await fill(tester, 'resource-ip', '192.0.2.80');
+      await expandFormSection(tester, 'resource-traffic-toggle');
       await fill(tester, 'resource-trafficBytes', '30');
       await tester.tap(find.text('取消'));
-      await tester.pumpAndSettle();
+      await discardServerChanges(tester);
       // ... but only saving moves it.
       final saved = (await store.servers()).single;
       expect(saved.resources, isNull);

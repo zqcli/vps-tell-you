@@ -133,7 +133,7 @@
 
 ## 安装
 
-本分支为 **0.9.0+1 集成候选（未发布）**，正在承接 G 界面与既有功能（见 [更新记录](CHANGELOG.md)）。从源码构建请使用 Flutter 3.47.6（stable）。
+本分支为 **0.9.0 开发版（未发布）**，包含到期视图、服务器目录与分组记账改进（见 [更新记录](CHANGELOG.md)）。从源码构建请使用 Flutter 3.47.6（stable）。
 
 ```sh
 git clone https://github.com/zqcli/vps-tell-you.git

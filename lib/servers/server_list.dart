@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart' show showFailure;
 import '../core/ui/ui.dart';
+import '../data/ledger_store.dart';
 import '../finance/finance_snapshot.dart';
-import '../core/value_types.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../providers/provider_pages.dart';
-import '../data/ledger_store.dart';
+import 'server_management_pages.dart';
 import 'ledger_controller.dart';
 import 'server_list_state.dart';
 import 'refresh_failure_notice.dart';
@@ -35,7 +35,7 @@ class ServerList extends StatefulWidget {
 class _ServerListState extends State<ServerList> {
   late final TextEditingController search;
   LedgerController get c => widget.controller;
-  _ServerSummary? _summary;
+  double _beforeSearch = 0;
   bool openingCloud = false;
   bool openingAdd = false;
   Future<void> openAdd() async {
@@ -72,6 +72,14 @@ class _ServerListState extends State<ServerList> {
           label: context.l10n.providerUiTitle,
           onPressed: openProviders,
         ),
+        AppMenuAction(
+          key: const ValueKey('manage-groups'),
+          label: context.l10n.manageGroups,
+          onPressed: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(builder: (_) => GroupsPage(controller: c)),
+          ),
+        ),
       ],
     );
   }
@@ -79,6 +87,7 @@ class _ServerListState extends State<ServerList> {
   @override
   void initState() {
     super.initState();
+    c.listState.open(newEmptyLedger: c.store.isNewLedger && c.records.isEmpty);
     search = TextEditingController(text: c.listState.search);
   }
 
@@ -105,23 +114,14 @@ class _ServerListState extends State<ServerList> {
     }
   }
 
-  Future<void> openFilters(int pendingCount) async {
+  Future<void> openFilters() async {
     final result = await showAppSheet<_FilterResult>(
       context,
       title: context.l10n.serverFilterTitle,
-      builder: (_) => _FilterSheet(controller: c, pendingCount: pendingCount),
+      builder: (_) => _FilterSheet(controller: c),
     );
-    if (result == null) return;
-    if (result.pending) {
-      selectCategory(ServerFilter.pending);
-      return;
-    }
-    c.listState.updateFilters(
-      category: ServerFilter.all,
-      due: result.due,
-      order: result.sort,
-    );
-    c.listState.setGroup(result.group);
+    if (result == null || !mounted) return;
+    c.listState.applyPanel(result.group, result.due);
   }
 
   Future<void> openSort() async {
@@ -135,6 +135,7 @@ class _ServerListState extends State<ServerList> {
           children: [
             for (final sort in ServerSort.values)
               AppRow(
+                key: ValueKey('server-sort:${sort.name}'),
                 title: _sortLabel(sheetContext.l10n, sort),
                 trailing: sort == c.listState.sort
                     ? Icon(Icons.check_rounded, size: 22, color: p.primary)
@@ -145,18 +146,37 @@ class _ServerListState extends State<ServerList> {
         );
       },
     );
-    if (picked != null) {
+    if (mounted && picked != null) {
       c.listState.updateFilters(order: picked);
     }
   }
 
   void selectCategory(ServerFilter category) {
-    c.listState.setGroup(null);
     c.listState.updateFilters(category: category);
   }
 
+  void searchChanged(String value) {
+    final scroll = PrimaryScrollController.maybeOf(context);
+    final wasSearching = c.listState.search.trim().isNotEmpty;
+    final searching = value.trim().isNotEmpty;
+    c.listState.updateFilters(query: value);
+    if (wasSearching == searching || scroll == null || !scroll.hasClients) {
+      return;
+    }
+    if (searching) _beforeSearch = scroll.offset;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !scroll.hasClients) return;
+      final position = scroll.position;
+      position.jumpTo(
+        (searching ? 0.0 : _beforeSearch).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+      );
+    });
+  }
+
   void selectDue(DueFilter due) {
-    c.listState.setGroup(null);
     c.listState.updateFilters(category: ServerFilter.all, due: due);
   }
 
@@ -175,13 +195,12 @@ class _ServerListState extends State<ServerList> {
       return AppScaffold(
         title: l10n.servers,
         actions: [
-          if (empty)
-            AppNavButton.icon(
-              Icons.more_horiz_rounded,
-              key: const ValueKey('server-list-more'),
-              tooltip: l10n.serverMoreActions,
-              onPressed: openMore,
-            ),
+          AppNavButton.icon(
+            Icons.more_horiz_rounded,
+            key: const ValueKey('server-list-more'),
+            tooltip: l10n.serverMoreActions,
+            onPressed: openMore,
+          ),
           AppNavButton.icon(
             Icons.add_rounded,
             key: const ValueKey('add-server'),
@@ -242,22 +261,17 @@ class _ServerListState extends State<ServerList> {
   List<Widget> _ledger(BuildContext context, List<ServerRecord> all) {
     final l10n = context.l10n;
     final p = context.palette;
-    final visible = c.visible;
+    final summary = c.projection;
+    final visible = summary.rows;
+    final agenda = c.listState.filter == ServerFilter.pending;
     final today = c.today;
-    final cached = _summary;
-    final summary =
-        cached != null &&
-            identical(cached.records, all) &&
-            cached.today == today
-        ? cached
-        : _summary = _ServerSummary(all, today);
     final filterCount =
         (c.listState.groupFilter != null ? 1 : 0) +
         (c.listState.dueFilter != DueFilter.all ? 1 : 0);
     final showStats =
-        c.listState.filter == ServerFilter.all &&
+        c.listState.filter != ServerFilter.favorites &&
         c.listState.groupFilter == null &&
-        c.listState.search.isEmpty &&
+        c.listState.search.trim().isEmpty &&
         c.listState.dueFilter == DueFilter.all;
     final monthly = showStats && all.isNotEmpty
         ? FinanceScope.of(c, null).monthly
@@ -268,9 +282,10 @@ class _ServerListState extends State<ServerList> {
         monthly != null && showMonthlyAmount && !monthly.complete;
     final big = MediaQuery.textScalerOf(context).scale(14) > 20;
     final activeFilters = <String>[
-      if (c.listState.filter == ServerFilter.favorites) l10n.serverFavorites,
-      if (c.listState.filter == ServerFilter.pending)
-        l10n.serverExpiryNeedsCheck,
+      if (c.listState.search.trim().isNotEmpty &&
+          c.listState.filter == ServerFilter.all &&
+          c.listState.groupFilter == null)
+        l10n.serverAllServers,
       if (c.listState.groupFilter != null)
         c.groupName(c.listState.groupFilter, l10n: l10n),
       if (c.listState.dueFilter != DueFilter.all)
@@ -281,6 +296,12 @@ class _ServerListState extends State<ServerList> {
           DueFilter.all => l10n.serverAllStatuses,
         },
     ];
+    final sortLabel = switch (c.listState.sort) {
+      ServerSort.favorites => l10n.r22ListSortFavorites,
+      ServerSort.due => l10n.r22ListSortDue,
+      ServerSort.name => l10n.serverSortName,
+      ServerSort.updated => l10n.r22ListSortUpdated,
+    };
     final sortButton = Tooltip(
       message: l10n.serverSort,
       child: InkWell(
@@ -294,7 +315,7 @@ class _ServerListState extends State<ServerList> {
             children: [
               Flexible(
                 child: Text(
-                  _sortLabel(l10n, c.listState.sort),
+                  sortLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 13, color: p.text2),
@@ -308,58 +329,54 @@ class _ServerListState extends State<ServerList> {
       ),
     );
     final categories = {
-      ServerFilter.all: '${l10n.serverAll} ${all.length}',
+      ServerFilter.pending: l10n.r22ListDue,
+      ServerFilter.all: '${l10n.serverAll} ${summary.total}',
       ServerFilter.favorites: '${l10n.serverFavorites} ${summary.favorites}',
     };
-    Widget segment({required bool multiline}) => AppSegmented<ServerFilter>(
+    Widget segment(int lines) => AppSegmented<ServerFilter>(
       key: const ValueKey('server-category'),
       margin: EdgeInsets.zero,
-      maxLines: multiline ? 2 : 1,
+      maxLines: lines,
       options: categories,
-      // A group or the independent pending view must not highlight "All".
-      value: c.listState.groupFilter != null
-          ? ServerFilter.pending
-          : c.listState.filter,
+      value: c.listState.filter,
       onChanged: selectCategory,
     );
-    final more = IconButton(
-      key: const ValueKey('server-list-more'),
-      tooltip: l10n.serverMoreActions,
-      icon: const Icon(Icons.more_horiz_rounded),
-      color: p.text2,
-      onPressed: openMore,
+    final searchBar = Padding(
+      key: const ValueKey('server-search-bar'),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: AppSearchField(
+              key: const ValueKey('server-search'),
+              margin: EdgeInsets.zero,
+              controller: search,
+              placeholder: big
+                  ? MaterialLocalizations.of(context).searchFieldLabel
+                  : l10n.r22ListSearch,
+              onChanged: searchChanged,
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            key: const ValueKey('server-filter'),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+            tooltip: l10n.serverFilterLabel(
+              filterCount > 0 ? l10n.serverFilterSelectedSuffix : '',
+            ),
+            icon: const Icon(Icons.tune_rounded, size: 21),
+            color: p.primary,
+            onPressed: openFilters,
+          ),
+        ],
+      ),
     );
     final top = [
       if (c.refreshFailed) RefreshFailureNotice(controller: c),
-      const SizedBox(height: 4),
-      Padding(
-        padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: AppSearchField(
-                key: const ValueKey('server-search'),
-                margin: EdgeInsets.zero,
-                controller: search,
-                placeholder: l10n.serverSearchHint,
-                onChanged: (value) => c.listState.updateFilters(query: value),
-              ),
-            ),
-            IconButton(
-              key: const ValueKey('server-filter'),
-              tooltip: l10n.serverFilterLabel(
-                filterCount > 0 ? l10n.serverFilterSelectedSuffix : '',
-              ),
-              icon: const Icon(Icons.tune_rounded),
-              color: filterCount > 0 ? p.primary : p.text,
-              onPressed: () => openFilters(summary.pending),
-            ),
-          ],
-        ),
-      ),
       if (monthly != null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -377,13 +394,11 @@ class _ServerListState extends State<ServerList> {
                   ),
                   AppMetric(
                     label: l10n.uiServersDueSoon,
-                    value: '${summary.pending - summary.overdue}',
+                    value: '${summary.upcoming}',
                     semanticLabel: l10n.r21ServersDueSoonSemantics(
-                      summary.pending - summary.overdue,
+                      summary.upcoming,
                     ),
-                    valueColor: summary.pending - summary.overdue > 0
-                        ? p.amber
-                        : null,
+                    valueColor: summary.upcoming > 0 ? p.amber : null,
                     onTap: () => selectDue(DueFilter.next30),
                   ),
                   AppMetric(
@@ -412,13 +427,11 @@ class _ServerListState extends State<ServerList> {
             ],
           ),
         ),
+      searchBar,
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
         child: LayoutBuilder(
           builder: (context, box) {
-            // The segment receives 5/9 of the row after More (48pt) and the
-            // 8pt gap; each half has 2pt outer and 6pt label insets plus
-            // Cupertino's 0.5pt divider allowance.
             final style = DefaultTextStyle.of(context).style.merge(
               TextStyle(
                 fontSize: 13.5,
@@ -427,52 +440,49 @@ class _ServerListState extends State<ServerList> {
                     : FontWeight.w600,
               ),
             );
-            var widestLabel = 0.0;
-            for (final label in categories.values) {
+            double measure(String label) {
               final painter = TextPainter(
                 text: TextSpan(text: label, style: style),
                 textDirection: Directionality.of(context),
                 textScaler: MediaQuery.textScalerOf(context),
                 maxLines: 1,
               )..layout();
-              if (painter.width > widestLabel) widestLabel = painter.width;
+              final width = painter.width;
               painter.dispose();
+              return width * 1.02;
             }
-            widestLabel *= 1.02;
-            final rowLabelWidth = (box.maxWidth - 56) * 5 / 9 / 2 - 14.5;
-            final fullLabelWidth = box.maxWidth / 2 - 14.5;
+
+            final widestLabel = categories.values
+                .map(measure)
+                .reduce((a, b) => a > b ? a : b);
+            final segmentWidth = (widestLabel + 15) * categories.length;
             final stack =
-                big || box.maxWidth < 320 || widestLabel > rowLabelWidth;
-            final multiline =
-                big || widestLabel > (stack ? fullLabelWidth : rowLabelWidth);
-            final category = segment(multiline: multiline);
+                big || segmentWidth + measure(sortLabel) + 30 > box.maxWidth;
+            final category = segment(
+              segmentWidth > box.maxWidth ? (big ? 3 : 2) : 1,
+            );
             if (stack) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   category,
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Flexible(child: sortButton),
-                      more,
-                    ],
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: sortButton,
                   ),
                 ],
               );
             }
             return Row(
               children: [
-                Expanded(flex: 5, child: category),
+                SizedBox(width: segmentWidth, child: category),
                 const SizedBox(width: 8),
                 Expanded(
-                  flex: 4,
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: sortButton,
                   ),
                 ),
-                more,
               ],
             );
           },
@@ -492,75 +502,154 @@ class _ServerListState extends State<ServerList> {
                   style: TextStyle(fontSize: 13, color: p.text2),
                 ),
               ),
-              TextButton(
-                key: const ValueKey('server-clear-filters'),
-                onPressed: clearFilters,
-                child: Text(l10n.serverClearFilters),
-              ),
+              if (visible.isNotEmpty)
+                TextButton(
+                  key: const ValueKey('server-clear-filters'),
+                  onPressed: clearFilters,
+                  child: Text(l10n.serverClearFilters),
+                ),
             ],
           ),
         ),
-      if (visible.isEmpty)
+      if (visible.isEmpty && agenda && showStats && all.isNotEmpty)
+        AppEmptyState(
+          compact: true,
+          title: l10n.r22ListNoDue,
+          message: summary.nextDate == null
+              ? l10n.r22ListOther
+              : l10n.r22ListNext('${summary.nextDate}'),
+          actions: [
+            AppButton(
+              key: const ValueKey('server-view-all'),
+              label: l10n.r22ListViewAll,
+              kind: AppButtonKind.tonal,
+              compact: true,
+              onPressed: () => selectCategory(ServerFilter.all),
+            ),
+          ],
+        )
+      else if (visible.isEmpty)
         AppEmptyState(
           compact: true,
           kind: all.isEmpty ? AppEmptyKind.nothing : AppEmptyKind.noResults,
           title: all.isEmpty ? l10n.serverNoUnarchived : l10n.serverNoMatches,
           message: l10n.serverNoMatchesHelp,
           actions: [
-            AppButton(
-              key: const ValueKey('server-empty-clear-filters'),
-              label: l10n.serverClearFilters,
-              kind: AppButtonKind.tonal,
-              compact: true,
-              onPressed: clearFilters,
-            ),
+            if (all.isNotEmpty)
+              AppButton(
+                key: const ValueKey('server-empty-clear-filters'),
+                label: l10n.serverClearFilters,
+                kind: AppButtonKind.tonal,
+                compact: true,
+                onPressed: clearFilters,
+              ),
           ],
         ),
     ];
+    Widget rows(int offset, int count) => SliverList.builder(
+      itemCount: count,
+      itemBuilder: (context, i) => AppGroupedRow(
+        first: i == 0,
+        last: i == count - 1,
+        inset: big
+            ? 16
+            : agenda
+            ? 74
+            : 70,
+        child: ServerRow(
+          key: ValueKey('server-row:${visible[offset + i].id}'),
+          record: visible[offset + i],
+          agenda: agenda,
+          controller: c,
+        ),
+      ),
+    );
+    Widget heading(String title, String note) => SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: p.text,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Text(note, style: context.footnoteStyle),
+          ],
+        ),
+      ),
+    );
     return [
-      _sliverOf(top),
+      SliverToBoxAdapter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: top,
+        ),
+      ),
+      if (!agenda && visible.isNotEmpty) rows(0, visible.length),
+      if (agenda && summary.overdue > 0) ...[
+        heading(l10n.serverExpired, l10n.r22ListVerify),
+        rows(0, summary.overdue),
+      ],
+      if (agenda && summary.upcoming > 0) ...[
+        heading(
+          l10n.r22ListUpcoming,
+          l10n.r22ListUntil('${today.addDays(29)}'),
+        ),
+        rows(summary.overdue, summary.upcoming),
+      ],
+      if (agenda &&
+          summary.unknown > 0 &&
+          c.listState.dueFilter == DueFilter.all)
+        SliverToBoxAdapter(
+          child: AppSection(
+            children: [
+              AppRow(
+                key: const ValueKey('server-agenda-missing'),
+                title: l10n.r22ListMissing,
+                value: '${summary.unknown}',
+                chevron: true,
+                onTap: () => selectDue(DueFilter.unknown),
+              ),
+            ],
+          ),
+        ),
       if (visible.isNotEmpty)
-        SliverList.builder(
-          itemCount: visible.length,
-          itemBuilder: (context, i) => AppGroupedRow(
-            first: i == 0,
-            last: i == visible.length - 1,
-            inset: big ? 16 : 70,
-            child: ServerRow(
-              key: ValueKey('server-row:${visible[i].id}'),
-              record: visible[i],
-              controller: c,
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(32, 10, 32, 0),
+            child: Text(
+              agenda ? l10n.r22ListOther : l10n.uiServersRowHint,
+              textAlign: TextAlign.center,
+              style: context.footnoteStyle,
             ),
           ),
         ),
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(32, 10, 32, 0),
-          child: Text(
-            l10n.uiServersRowHint,
-            textAlign: TextAlign.center,
-            style: context.footnoteStyle,
-          ),
-        ),
-      ),
     ];
   }
 }
 
 class _FilterResult {
-  const _FilterResult(this.group, this.due, this.sort, {this.pending = false});
+  const _FilterResult(this.group, this.due);
   final String? group;
   final DueFilter due;
-  final ServerSort sort;
-  final bool pending;
 }
 
-/// Group / due-status chips and sort rows. Nothing reaches the controller
+/// Group / due-status chips. Nothing reaches the controller
 /// until "Show N" is pressed.
 class _FilterSheet extends StatefulWidget {
-  const _FilterSheet({required this.controller, required this.pendingCount});
+  const _FilterSheet({required this.controller});
   final LedgerController controller;
-  final int pendingCount;
   @override
   State<_FilterSheet> createState() => _FilterSheetState();
 }
@@ -568,7 +657,6 @@ class _FilterSheet extends StatefulWidget {
 class _FilterSheetState extends State<_FilterSheet> {
   late String? group = widget.controller.listState.groupFilter;
   late DueFilter due = widget.controller.listState.dueFilter;
-  late ServerSort sort = widget.controller.listState.sort;
 
   /// Result count with the pending selection.
   int get count => widget.controller.countMatching(group: group, due: due);
@@ -589,7 +677,6 @@ class _FilterSheetState extends State<_FilterSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final p = context.palette;
     final c = widget.controller;
     final dues = [
       (DueFilter.all, l10n.serverAllStatuses),
@@ -600,21 +687,6 @@ class _FilterSheetState extends State<_FilterSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppSection(
-          topSpacing: 4,
-          children: [
-            AppRow(
-              key: const ValueKey('server-pending-shortcut'),
-              title: l10n.serverExpiryNeedsCheck,
-              value: '${widget.pendingCount}',
-              chevron: true,
-              onTap: () => Navigator.pop(
-                context,
-                _FilterResult(group, due, sort, pending: true),
-              ),
-            ),
-          ],
-        ),
         _label(l10n.serverGroup),
         _chips([
           AppChip(
@@ -648,20 +720,6 @@ class _FilterSheetState extends State<_FilterSheet> {
               onTap: () => setState(() => due = value),
             ),
         ]),
-        AppSection(
-          header: l10n.serverSort,
-          children: [
-            for (final option in ServerSort.values)
-              AppRow(
-                key: ValueKey('server-filter-sort:${option.name}'),
-                title: _sortLabel(l10n, option),
-                trailing: option == sort
-                    ? Icon(Icons.check_rounded, size: 22, color: p.primary)
-                    : null,
-                onTap: () => setState(() => sort = option),
-              ),
-          ],
-        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
           child: Row(
@@ -675,7 +733,6 @@ class _FilterSheetState extends State<_FilterSheet> {
                   onPressed: () => setState(() {
                     group = null;
                     due = DueFilter.all;
-                    sort = ServerSort.favorites;
                   }),
                 ),
               ),
@@ -687,7 +744,7 @@ class _FilterSheetState extends State<_FilterSheet> {
                   label: l10n.uiServersShowCount(count),
                   expand: true,
                   onPressed: () =>
-                      Navigator.pop(context, _FilterResult(group, due, sort)),
+                      Navigator.pop(context, _FilterResult(group, due)),
                 ),
               ),
             ],
@@ -696,21 +753,4 @@ class _FilterSheetState extends State<_FilterSheet> {
       ],
     );
   }
-}
-
-/// Counts shared by the category controls and summary, once per ledger/date.
-class _ServerSummary {
-  _ServerSummary(this.records, this.today) {
-    for (final server in records) {
-      if (server.favorite) favorites++;
-      final due = server.billing == BillingKind.prepaid ? server.dueDate : null;
-      if (due == null) continue;
-      final days = today.daysUntil(due);
-      if (days < 30) pending++;
-      if (days < 0) overdue++;
-    }
-  }
-  final List<ServerRecord> records;
-  final LedgerDate today;
-  int favorites = 0, pending = 0, overdue = 0;
 }

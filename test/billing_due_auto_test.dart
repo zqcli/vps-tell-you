@@ -114,6 +114,34 @@ void main() {
     );
   });
 
+  testWidgets('invalid dates reveal the due row and retain collapsed notes', (
+    tester,
+  ) async {
+    await mount(tester);
+    tester.view.physicalSize = const Size(390, 640);
+    await tester.pumpAndSettle();
+    await tester.enterText(row('name'), 'Dates');
+    await tester.enterText(row('amount'), '12');
+    await pickDate(tester, row('start'), DateTime(2026, 3, 15));
+    await pickDate(tester, row('due'), DateTime(2026, 3, 14));
+    final toggle = find.byKey(const ValueKey('form-notes-toggle'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.enterText(row('notes'), 'Keep me');
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(row('notes'), findsNothing);
+    await tapSave(tester);
+    expect(find.text('到期日必须晚于开始日').hitTestable(), findsOneWidget);
+    expect(await store.servers(), isEmpty);
+    await pickDate(tester, row('due'), DateTime(2027, 3, 15));
+    await tapSave(tester);
+    final saved = (await store.servers()).single;
+    expect(saved.dueDate, const LedgerDate(2027, 3, 15));
+    expect(saved.notes, 'Keep me');
+  });
+
   testWidgets('a manually chosen due date is never overwritten', (
     tester,
   ) async {

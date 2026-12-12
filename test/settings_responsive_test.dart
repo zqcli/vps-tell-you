@@ -229,7 +229,7 @@ void main() {
           ('language-setting', l10n.language, l10n.languageChinese),
           (
             'settings-notifications',
-            l10n.notificationAccess,
+            l10n.r22DetailNotifications,
             l10n.uiTabsNotifyUnsupported,
           ),
           ('settings-rates', l10n.currenciesReferenceRates, 'CNY'),
@@ -300,7 +300,7 @@ void main() {
       await checkRow(
         tester,
         'settings-notifications',
-        l10n.notificationAccess,
+        l10n.r22DetailNotifications,
         l10n.uiTabsNotifyDenied,
         stacked: true,
       );
@@ -310,7 +310,7 @@ void main() {
       await checkRow(
         tester,
         'settings-notifications',
-        l10n.notificationAccess,
+        l10n.r22DetailNotifications,
         l10n.uiTabsNotifyAllowed,
         stacked: true,
       );

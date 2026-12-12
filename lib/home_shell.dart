@@ -24,6 +24,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int tab = 0;
   final _pagesKey = GlobalKey<AppTabPagesState>();
+  final _costsKey = GlobalKey<FinancePageState>();
 
   void _select(int index) {
     if (index == tab) {
@@ -36,9 +37,15 @@ class _HomeShellState extends State<HomeShell> {
   Widget _page(int index) => switch (index) {
     0 => ServerList(
       controller: widget.controller,
-      onOpenCosts: () => _select(1),
+      onOpenCosts: () {
+        // The home metric always covers the entire ledger. Ordinary tab
+        // switches, in contrast, should keep the last group and position.
+        _costsKey.currentState?.showAllGroups();
+        _select(1);
+        _pagesKey.currentState?.scrollToTop(1);
+      },
     ),
-    1 => FinancePage(controller: widget.controller),
+    1 => FinancePage(key: _costsKey, controller: widget.controller),
     2 => ToolsPage(controller: widget.controller),
     _ => SettingsPage(controller: widget.controller),
   };

@@ -402,7 +402,7 @@ void main() {
       await mount(tester, ServerDetail(controller: ledger, id: 'a'));
       ProviderAvatar header() =>
           tester.widget<ProviderAvatar>(find.byType(ProviderAvatar).first);
-      expect(header().size, 60);
+      expect(header().size, 44);
       expect(header().logo, isA<FileImage>());
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('server-provider-link')),

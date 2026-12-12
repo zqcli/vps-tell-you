@@ -163,9 +163,11 @@ class LedgerController extends ChangeNotifier {
     PaymentRecord payment, {
     bool rollbackRenewal = false,
     int? expectedServerRevision,
+    String? expectedGroupId,
   }) => mutate(
     () => store.deletePayment(
       original: payment,
+      expectedGroupId: expectedGroupId,
       rollbackRenewal: rollbackRenewal,
       expectedServerRevision: expectedServerRevision,
     ),
@@ -177,6 +179,7 @@ class LedgerController extends ChangeNotifier {
     () => store.rollbackOrphanTerm(
       serverId: server.id,
       expectedRevision: server.revision,
+      expectedGroupId: server.groupId ?? '',
     ),
   );
 
@@ -241,12 +244,14 @@ class LedgerController extends ChangeNotifier {
 
   (Object, String, ServerFilter, DueFilter, ServerSort, String?, LedgerDate)?
   _visibleKey;
-  List<ServerRecord> _visible = const [];
+  late ServerListProjection _projection;
 
   /// Active servers matching the search, filters and group, in the chosen
   /// order. Cached until the ledger, a filter or the date changes, so the many
   /// reads of one frame (and filter-sheet previews) filter and sort once.
-  List<ServerRecord> get visible {
+  List<ServerRecord> get visible => projection.rows;
+
+  ServerListProjection get projection {
     final key = (
       _index,
       listState.search,
@@ -257,72 +262,96 @@ class LedgerController extends ChangeNotifier {
       today,
     );
     if (key != _visibleKey) {
-      _visible = _filtered(
-        filter: listState.filter,
-        dueFilter: listState.dueFilter,
-        groupFilter: listState.groupFilter,
+      _projection = _project(
+        listState.groupFilter,
+        listState.dueFilter,
+        key.$7,
       );
       _visibleKey = key;
     }
-    return _visible;
+    return _projection;
   }
 
   /// How many servers would be listed with another group / due selection
   /// (the filter sheet's "Show N"), without touching the live filters.
   int countMatching({required String? group, required DueFilter due}) =>
-      _filtered(
-        filter: ServerFilter.all,
-        dueFilter: due,
-        groupFilter: group,
-      ).length;
+      group == listState.groupFilter && due == listState.dueFilter
+      ? projection.rows.length
+      : _project(group, due, today, preview: true).rows.length;
 
-  List<ServerRecord> _filtered({
-    required ServerFilter filter,
-    required DueFilter dueFilter,
-    required String? groupFilter,
+  ServerListProjection _project(
+    String? groupFilter,
+    DueFilter dueFilter,
+    LedgerDate today, {
+    bool preview = false,
   }) {
+    final filter = listState.categoryFor(dueFilter);
     final query = listState.search.trim().toLowerCase();
     // A pasted IPv6 in any spelling also finds its canonical stored form.
-    final canonicalQuery = NetAddress.tryParse(query)?.isIpv6 == true
-        ? NetAddress.tryParse(query)!.host
-        : null;
-    final today = this.today;
+    final address = NetAddress.tryParse(query);
+    final canonicalQuery = address?.isIpv6 == true ? address!.host : null;
     final index = _index;
-    final result = <ServerRecord>[];
+    final daysById = index.dueDays(today);
+    final result = ServerListProjection();
+    int? nextDays;
+    final upcoming = <ServerRecord>[];
     for (var i = 0; i < index.active.length; i++) {
       final s = index.active[i];
-      final days = _dueIn(s, today);
-      if ((query.isEmpty ||
-              index.searchText[i].contains(query) ||
-              (canonicalQuery != null &&
-                  index.searchText[i].contains(canonicalQuery))) &&
-          (filter != ServerFilter.favorites || s.favorite) &&
-          (filter != ServerFilter.pending || (days ?? 30) < 30) &&
-          (groupFilter == null || (s.groupId ?? '') == groupFilter) &&
-          switch (dueFilter) {
-            DueFilter.all => true,
-            DueFilter.overdue => days != null && days < 0,
-            DueFilter.next30 => days != null && days >= 0 && days < 30,
-            DueFilter.unknown =>
-              s.billing == BillingKind.unknown ||
-                  (s.billing == BillingKind.prepaid && s.dueDate == null),
-          }) {
-        result.add(s);
+      if (groupFilter != null && (s.groupId ?? '') != groupFilter) continue;
+      if (query.isNotEmpty &&
+          !index.searchText[i].contains(query) &&
+          (canonicalQuery == null ||
+              !index.searchText[i].contains(canonicalQuery))) {
+        continue;
       }
+      final days = daysById[s.id];
+      final status = switch (days) {
+        null => s.billing == BillingKind.metered ? null : DueFilter.unknown,
+        < 0 => DueFilter.overdue,
+        < 30 => DueFilter.next30,
+        _ => null,
+      };
+      if (status == DueFilter.unknown) result.unknown++;
+      if (dueFilter != DueFilter.all && dueFilter != status) continue;
+      result.total++;
+      if (s.favorite) result.favorites++;
+      if (status == DueFilter.overdue) result.overdue++;
+      if (status == DueFilter.next30) result.upcoming++;
+      if (filter == ServerFilter.favorites && !s.favorite) continue;
+      if (filter == ServerFilter.pending) {
+        if (status == DueFilter.next30) {
+          upcoming.add(s);
+          continue;
+        }
+        if (status != DueFilter.overdue) {
+          if (days != null && (nextDays == null || days < nextDays)) {
+            nextDays = days;
+            result.nextDate = s.dueDate;
+          }
+          continue;
+        }
+      }
+      result.rows.add(s);
     }
-    result.sort((a, b) {
+    int compare(ServerRecord a, ServerRecord b) {
       final result = switch (listState.sort) {
         ServerSort.favorites => (b.favorite ? 1 : 0).compareTo(
           a.favorite ? 1 : 0,
         ),
-        ServerSort.due => (_dueIn(a, today) ?? 1 << 30).compareTo(
-          _dueIn(b, today) ?? 1 << 30,
+        ServerSort.due => (daysById[a.id] ?? 1 << 30).compareTo(
+          daysById[b.id] ?? 1 << 30,
         ),
         ServerSort.name => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
         ServerSort.updated => b.updatedAt.compareTo(a.updatedAt),
       };
       return result != 0 ? result : a.name.compareTo(b.name);
-    });
+    }
+
+    if (!preview) {
+      result.rows.sort(compare);
+      upcoming.sort(compare);
+    }
+    result.rows.addAll(upcoming);
     return result;
   }
 
@@ -453,6 +482,14 @@ class LedgerController extends ChangeNotifier {
   }
 }
 
+/// Segment counts include group, search and status; the missing-data link
+/// replaces status. Agenda rows are split at [overdue] even after reordering.
+class ServerListProjection {
+  final rows = <ServerRecord>[];
+  int total = 0, favorites = 0, overdue = 0, upcoming = 0, unknown = 0;
+  LedgerDate? nextDate;
+}
+
 /// Lookup tables over one snapshot of the records and providers.
 class _LedgerIndex {
   _LedgerIndex(this.records, this.providers)
@@ -471,6 +508,18 @@ class _LedgerIndex {
   final Map<String, ServerRecord> byId;
   final Map<String, ProviderRecord> providerById;
   final Map<String, List<ServerRecord>> usage = {};
+
+  LedgerDate? _day;
+  late Map<String, int> _days;
+  Map<String, int> dueDays(LedgerDate today) {
+    if (today != _day) {
+      _days = {
+        for (final s in active) s.id: ?LedgerController._dueIn(s, today),
+      };
+      _day = today;
+    }
+    return _days;
+  }
 
   /// Lower-cased search haystack per active server, parallel to [active].
   late final List<String> searchText = [

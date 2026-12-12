@@ -65,26 +65,30 @@ class FinanceScope {
             FinanceAmount.unknown(s.currency);
   late final _remaining = <String, FinanceAmount>{};
 
-  bool isIncomplete(ServerRecord s) =>
-      s.billing == BillingKind.unknown ||
-      s.amountMinor == null ||
-      (s.billing == BillingKind.prepaid &&
-          (s.dueDate == null ||
-              s.dueDate!.compareTo(_today) <= 0 ||
-              _data.periodsOf(s.id).isEmpty));
+  // Review the date first, even when the renewal price is also missing.
+  bool _dueForReview(ServerRecord s) =>
+      s.billing == BillingKind.prepaid &&
+      s.dueDate != null &&
+      s.dueDate!.compareTo(_today) <= 0;
+
+  late final List<ServerRecord> dueForReview = records
+      .where(_dueForReview)
+      .toList(growable: false);
 
   late final List<ServerRecord> incomplete = records
-      .where(isIncomplete)
+      .where((s) => !_dueForReview(s) && !monthlyAmount(s, _today).known)
       .toList(growable: false);
 
-  late final List<ServerRecord> expired = records
-      .where(
-        (s) =>
-            s.billing == BillingKind.prepaid &&
-            s.dueDate != null &&
-            s.dueDate!.compareTo(_today) < 0,
-      )
+  late final List<ServerRecord> expired = dueForReview
+      .where((s) => s.dueDate != _today)
       .toList(growable: false);
+
+  late final bool includesMetered = records.any(
+    (s) =>
+        s.billing == BillingKind.metered &&
+        s.money != null &&
+        _fx.convert(Rational.of(s.amountMinor!), s.currency) != null,
+  );
 
   late final FinanceTotal monthly = _monthlyOf(records);
 

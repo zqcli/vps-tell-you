@@ -43,6 +43,12 @@ void main() {
         expectAA('text', p.text, p.bg);
         expectAA('text2', p.text2, p.bg);
         expectAA('teal category', p.teal, p.bg);
+        expectAA('text3', p.text3, p.bg);
+        expectAA('accent', p.primary, p.bg);
+        expectAA('red', p.red, p.bg);
+        expectAA('amber', p.amber, p.bg);
+        expectAA('idle tab during drag', p.text2, p.primarySoft);
+        expectAA('selected segment', p.text, p.segmentThumb);
       });
 
       test('primary button foreground contrasts with its fill', () {

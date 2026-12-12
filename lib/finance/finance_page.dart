@@ -6,7 +6,6 @@ import '../core/ui/ui.dart';
 import '../core/value_types.dart';
 import '../servers/ledger_controller.dart';
 import '../servers/refresh_failure_notice.dart';
-import '../servers/server_detail.dart';
 import 'calculator_page.dart';
 import 'finance_cards.dart';
 import 'finance_detail_pages.dart';
@@ -61,11 +60,16 @@ class FinancePage extends StatefulWidget {
   const FinancePage({super.key, required this.controller});
   final LedgerController controller;
   @override
-  State<FinancePage> createState() => _FinancePageState();
+  State<FinancePage> createState() => FinancePageState();
 }
 
-class _FinancePageState extends State<FinancePage> {
-  String? groupId;
+class FinancePageState extends State<FinancePage> {
+  String? _groupId;
+
+  void showAllGroups() {
+    if (_groupId != null) setState(() => _groupId = null);
+  }
+
   bool byVendor = true;
   bool calculatorOpen = false;
   int forecastIndex = 0;
@@ -93,9 +97,6 @@ class _FinancePageState extends State<FinancePage> {
   void open(WidgetBuilder builder) =>
       Navigator.push<void>(context, MaterialPageRoute(builder: builder));
 
-  void openServer(String id) =>
-      open((_) => ServerDetail(controller: widget.controller, id: id));
-
   void detail(
     FinanceMetric metric, {
     String? vendor,
@@ -105,7 +106,7 @@ class _FinancePageState extends State<FinancePage> {
     (_) => FinanceDetailPage(
       controller: widget.controller,
       metric: metric,
-      groupId: sliceGroup ?? groupId,
+      groupId: sliceGroup ?? _groupId,
       vendor: vendor,
       label: label,
     ),
@@ -117,7 +118,7 @@ class _FinancePageState extends State<FinancePage> {
     final picked = await showAppPicker<String>(
       context,
       title: l10n.financeScope,
-      selected: groupId ?? '*',
+      selected: _groupId ?? '*',
       options: [
         AppPickerOption(
           key: const ValueKey('finance-group-all'),
@@ -141,7 +142,7 @@ class _FinancePageState extends State<FinancePage> {
       ],
     );
     if (picked != null && mounted) {
-      setState(() => groupId = picked == '*' ? null : picked);
+      setState(() => _groupId = picked == '*' ? null : picked);
     }
   }
 
@@ -209,7 +210,7 @@ class _FinancePageState extends State<FinancePage> {
         key: const ValueKey('finance-rules'),
         label: context.l10n.financeCalculationRules,
         onPressed: () =>
-            showFinanceRules(context, groupScoped: groupId != null),
+            showFinanceRules(context, groupScoped: _groupId != null),
       ),
     ],
   );
@@ -220,11 +221,12 @@ class _FinancePageState extends State<FinancePage> {
     builder: (context, _) {
       final c = widget.controller;
       final l10n = context.l10n;
-      if (groupId != null &&
-          groupId != '' &&
-          !c.groups.any((g) => g.id == groupId)) {
-        groupId = null;
+      if (_groupId != null &&
+          _groupId != '' &&
+          !c.groups.any((g) => g.id == _groupId)) {
+        _groupId = null;
       }
+      final groupId = _groupId;
       final scope = FinanceScope.of(c, groupId);
       final monthly = scope.monthly;
       final incomplete = scope.incomplete.length;
@@ -262,38 +264,38 @@ class _FinancePageState extends State<FinancePage> {
                   ),
                 FinanceSummary(
                   monthly: monthly,
-                  values: scope.value,
-                  renewals: scope.renewals,
-                  renewalEligibilityUnknown: scope.renewalEligibilityUnknown,
+                  includesMetered: scope.includesMetered,
+                  review: scope.dueForReview.length,
                   fx: c.fx,
                   incomplete: incomplete,
                   scopeLabel: groupId == null ? null : scopeLabel,
                   onMonthly: () => detail(FinanceMetric.monthly),
-                  onValue: () => detail(FinanceMetric.value),
-                  onRenewals: () => open(
-                    (_) => RenewalsPage(controller: c, groupId: groupId),
-                  ),
+                  onReview: () => detail(FinanceMetric.dueReview),
                   onFx: openFx,
-                  onIncomplete: incomplete > 0
-                      ? () => detail(FinanceMetric.incomplete)
-                      : openFx,
+                  onIncomplete: () => detail(FinanceMetric.incomplete),
                 ),
               ],
             ),
           ),
           SliverToBoxAdapter(
-            child: _sectionTitle(context, l10n.financeUpcomingRenewals),
+            child: FinanceMetricRow(
+              key: const ValueKey('metric-renewals'),
+              label: l10n.financeUpcomingRenewals,
+              renewals: true,
+              total: scope.renewals,
+              fx: c.fx,
+              emptyScope: scope.records.isEmpty,
+              eligibilityUnknown: scope.renewalEligibilityUnknown,
+              onTap: () =>
+                  open((_) => RenewalsPage(controller: c, groupId: groupId)),
+            ),
           ),
           _upcoming(context, c, scope.events),
           SliverList(
             delegate: SliverChildListDelegate([
+              _tools(context, c, scope),
               _distribution(context, c, scope),
-              _tools(context, c, scope.payments.length, scope.paid),
               _forecast(context, c, scope),
-              FinanceNote(
-                l10n.uiFinanceFootnote,
-                padding: const EdgeInsets.fromLTRB(32, 16, 32, 0),
-              ),
             ]),
           ),
         ],
@@ -323,7 +325,6 @@ class _FinancePageState extends State<FinancePage> {
       key: const ValueKey('finance-upcoming'),
       sections: [
         AppListSection(
-          footer: l10n.financeRenewalEventNote(events.length),
           topSpacing: 8,
           count: events.isEmpty ? 1 : events.length,
           itemKey: (i) => events.isEmpty
@@ -343,7 +344,7 @@ class _FinancePageState extends State<FinancePage> {
             return FinanceRenewalRow(
               event: e,
               controller: c,
-              onTap: () => openServer(e.server.id),
+              onTap: () => openRenewal(context, c, e),
             );
           },
         ),
@@ -360,27 +361,28 @@ class _FinancePageState extends State<FinancePage> {
     final p = context.palette;
     final monthly = scope.monthly;
     final entries = scope.slices(byVendor: byVendor);
-    double ratioOf(FinanceTotal total) => monthly.convertedMinor.isZero
-        ? 0.0
-        : (total.convertedMinor / monthly.convertedMinor)
-              .toDouble()
-              .clamp(0, 1)
-              .toDouble();
+    final largeText = MediaQuery.textScalerOf(context).scale(13.5) > 20;
+    final ratios = monthly.convertedMinor.isZero
+        ? null
+        : [
+            for (final slice in entries)
+              (slice.total.convertedMinor / monthly.convertedMinor).toDouble(),
+          ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _sectionTitle(context, l10n.financeMonthlyDistribution),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          padding: largeText
+              ? const EdgeInsets.fromLTRB(12, 12, 12, 0)
+              : const EdgeInsets.fromLTRB(20, 12, 20, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppSegmented<bool>(
                 key: const ValueKey('finance-split'),
                 margin: EdgeInsets.zero,
-                maxLines: MediaQuery.textScalerOf(context).scale(13.5) > 20
-                    ? 2
-                    : 1,
+                maxLines: largeText ? 2 : 1,
                 options: {
                   true: l10n.financeByVendor,
                   false: l10n.financeByGroup,
@@ -395,18 +397,19 @@ class _FinancePageState extends State<FinancePage> {
                   message: l10n.financeDistributionEmpty,
                 )
               else ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 14, bottom: 4),
-                  child: FinanceStackBar(
-                    ratios: [for (final e in entries) ratioOf(e.total)],
-                    colors: [
-                      for (var i = 0; i < entries.length; i++)
-                        _sliceColor(p, i),
-                    ],
+                if (ratios != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14, bottom: 4),
+                    child: FinanceStackBar(
+                      ratios: ratios,
+                      colors: [
+                        for (var i = 0; i < entries.length; i++)
+                          _sliceColor(p, i),
+                      ],
+                    ),
                   ),
-                ),
                 for (var i = 0; i < entries.length; i++)
-                  _sliceRow(context, c, i, entries[i], ratioOf),
+                  _sliceRow(context, c, i, entries[i], ratios?[i]),
               ],
             ],
           ),
@@ -427,15 +430,14 @@ class _FinancePageState extends State<FinancePage> {
     LedgerController c,
     int index,
     FinanceSlice slice,
-    double Function(FinanceTotal) ratioOf,
+    double? ratio,
   ) {
     final total = slice.total;
     final l10n = context.l10n;
     final p = context.palette;
     final label = byVendor
-        ? c.providerNameFor(slice.servers.first, l10n: l10n)
+        ? financeProviderName(context, c, slice.servers.first)
         : c.groupName(slice.key, l10n: l10n);
-    final ratio = ratioOf(total);
     final partial = total.covered < total.total;
     return Column(
       children: [
@@ -471,7 +473,7 @@ class _FinancePageState extends State<FinancePage> {
                     runSpacing: 2,
                     children: [
                       Text(
-                        total.formatted,
+                        overviewAmount(total),
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
@@ -479,16 +481,15 @@ class _FinancePageState extends State<FinancePage> {
                           fontFeatures: kTabularFigures,
                         ),
                       ),
-                      Text(
-                        total.covered == 0 && total.total > 0
-                            ? '—'
-                            : '${(ratio * 100).round()}%',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: p.text2,
-                          fontFeatures: kTabularFigures,
+                      if (total.covered > 0 && ratio != null)
+                        Text(
+                          '${(ratio * 100).round()}%',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: p.text2,
+                            fontFeatures: kTabularFigures,
+                          ),
                         ),
-                      ),
                     ],
                   );
                   return Row(
@@ -578,6 +579,7 @@ class _FinancePageState extends State<FinancePage> {
           forecast: forecast,
           selected: forecast.indexOf(selected),
           eligibilityUnknown: scope.renewalEligibilityUnknown,
+          emptyScope: scope.records.isEmpty,
           onSelect: (i) => setState(() => forecastIndex = i),
         ),
         AppRow(
@@ -590,7 +592,7 @@ class _FinancePageState extends State<FinancePage> {
           onTap: () => open(
             (_) => RenewalsPage(
               controller: c,
-              groupId: groupId,
+              groupId: _groupId,
               month: selected.month,
             ),
           ),
@@ -599,53 +601,52 @@ class _FinancePageState extends State<FinancePage> {
     );
   }
 
-  Widget _tools(
-    BuildContext context,
-    LedgerController c,
-    int paymentCount,
-    FinanceTotal paid,
-  ) {
+  Widget _tools(BuildContext context, LedgerController c, FinanceScope scope) {
     final l10n = context.l10n;
+    final paymentCount = scope.payments.length;
+    final paid = scope.paid;
     final paidPartial = paymentCount > 0 && paid.covered < paid.total;
-    final p = context.palette;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-      child: Column(
-        children: [
-          SizedBox(height: .5, child: ColoredBox(color: p.separator)),
-          AppRow(
-            key: const ValueKey('finance-recent-payments'),
-            leading: Icon(
-              Icons.receipt_long_outlined,
-              size: 21,
-              color: p.text2,
-            ),
-            title: l10n.financeRecentPayments,
-            subtitle: paymentCount == 0
-                ? l10n.financeUnrecordedNotZero
-                : [
-                    l10n.r3FinanceRecentSub(paymentCount),
-                    if (paidPartial)
-                      l10n.financeCoverage(
-                        paid.covered,
-                        paid.total,
-                        paid.missingFx,
-                      ),
-                  ].join('\n'),
-            value: paymentCount == 0 ? '—' : paid.formatted,
-            chevron: true,
-            onTap: () => open(
-              (_) => PaymentListPage(
-                controller: c,
-                groupId: groupId,
-                period: PaymentPeriod.month,
-              ),
+    return AppSection(
+      topSpacing: 14,
+      children: [
+        AppRow(
+          key: const ValueKey('finance-recent-payments'),
+          title: l10n.financeRecentPayments,
+          subtitle: paymentCount == 0
+              ? l10n.financeUnrecordedNotZero
+              : [
+                  l10n.r3FinanceRecentSub(paymentCount),
+                  if (paidPartial)
+                    l10n.financeCoverage(
+                      paid.covered,
+                      paid.total,
+                      paid.missingFx,
+                    ),
+                ].join('\n'),
+          trailing: paymentCount == 0
+              ? null
+              : Text(
+                  overviewAmount(paid),
+                  style: TextStyle(color: context.palette.text),
+                ),
+          chevron: true,
+          onTap: () => open(
+            (_) => PaymentListPage(
+              controller: c,
+              groupId: _groupId,
+              period: PaymentPeriod.month,
             ),
           ),
-          SizedBox(height: .5, child: ColoredBox(color: p.separator)),
-          _CalculatorEntry(onTap: openCalculator),
-        ],
-      ),
+        ),
+        FinanceMetricRow(
+          key: const ValueKey('metric-value'),
+          label: l10n.uiFinanceTileRemaining,
+          fx: c.fx,
+          total: scope.value,
+          onTap: () => detail(FinanceMetric.value),
+        ),
+        _CalculatorEntry(onTap: openCalculator),
+      ],
     );
   }
 }

@@ -264,14 +264,20 @@ class AppSegmented<T extends Object> extends StatelessWidget {
   /// [compact].
   final EdgeInsetsGeometry? margin;
 
-  /// Maximum lines for each segment label. Defaults to one. Multiline labels
-  /// reserve this many lines so Cupertino does not clip wrapped text.
+  /// Line budget for compact and two-option controls. Full-width controls
+  /// with three or more options grow as needed to show the complete labels.
   final int maxLines;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    Widget label(MapEntry<T, String> option) {
+    final adaptive = !compact && options.length >= 3;
+    final horizontal = compact
+        ? 9.0
+        : adaptive
+        ? 3.0
+        : 6.0;
+    Widget label(MapEntry<T, String> option, double width) {
       final style = TextStyle(
         fontSize: compact ? 13.0 : 13.5,
         fontWeight: option.key == value ? FontWeight.w600 : FontWeight.w500,
@@ -279,12 +285,12 @@ class AppSegmented<T extends Object> extends StatelessWidget {
       );
       final text = Text(
         option.value,
-        maxLines: maxLines,
-        textAlign: maxLines == 1 ? null : TextAlign.center,
-        overflow: TextOverflow.ellipsis,
+        maxLines: adaptive ? null : maxLines,
+        textAlign: TextAlign.center,
+        overflow: adaptive ? TextOverflow.clip : TextOverflow.ellipsis,
         style: style,
       );
-      if (maxLines == 1) return text;
+      if (!adaptive && maxLines == 1) return text;
 
       // Cupertino measures segment height at the control's full width, even
       // though the label wraps within one segment. Reserve its line height.
@@ -295,9 +301,9 @@ class AppSegmented<T extends Object> extends StatelessWidget {
         ),
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
-        maxLines: 1,
-      )..layout();
-      final height = painter.height * maxLines;
+        maxLines: adaptive ? null : 1,
+      )..layout(maxWidth: width);
+      final height = adaptive ? painter.height : painter.height * maxLines;
       painter.dispose();
       return SizedBox(
         height: height,
@@ -305,7 +311,9 @@ class AppSegmented<T extends Object> extends StatelessWidget {
       );
     }
 
-    final control = CupertinoSlidingSegmentedControl<T>(
+    Widget control(double width) => CupertinoSlidingSegmentedControl<T>(
+      // Give long labels like “Favorites” room before breaking a word.
+      proportionalWidth: adaptive && maxLines > 1,
       groupValue: options.containsKey(value) ? value : null,
       backgroundColor: p.fill,
       thumbColor: p.segmentThumb,
@@ -319,10 +327,10 @@ class AppSegmented<T extends Object> extends StatelessWidget {
         for (final e in options.entries)
           e.key: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: compact ? 9 : 6,
+              horizontal: horizontal,
               vertical: compact ? 4 : 6,
             ),
-            child: label(e),
+            child: label(e, width),
           ),
       },
     );
@@ -332,7 +340,20 @@ class AppSegmented<T extends Object> extends StatelessWidget {
           (compact
               ? EdgeInsets.zero
               : const EdgeInsets.symmetric(horizontal: 16)),
-      child: compact ? IntrinsicWidth(child: control) : control,
+      child: adaptive
+          ? LayoutBuilder(
+              builder: (context, constraints) {
+                // Two points on each edge, one separator between segments.
+                final count = options.length;
+                final cell = (constraints.maxWidth - 4 - (count - 1)) / count;
+                return control(
+                  (cell - 2 * horizontal).clamp(1.0, double.infinity),
+                );
+              },
+            )
+          : compact
+          ? IntrinsicWidth(child: control(double.infinity))
+          : control(double.infinity),
     );
   }
 }

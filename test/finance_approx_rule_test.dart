@@ -57,6 +57,33 @@ void main() {
 
   const usd = Money('USD', 5000);
 
+  testWidgets(
+    'monthly hero distinguishes a foreign subtotal, missing data, empty scope and free service',
+    (tester) async {
+      const fx = FxSettings();
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      for (final (amounts, expected) in [
+        (<FinanceAmount>[], l10n.financeNoServersInRange),
+        ([const FinanceAmount.unknown('CNY')], l10n.r22CostNoMonthly),
+        ([FinanceAmount.money(usd)], l10n.r22CostNoFx('CNY')),
+        ([FinanceAmount.money(const Money('CNY', 0))], '¥0.00'),
+      ]) {
+        await mount(
+          tester,
+          Scaffold(
+            body: FinanceTotalView(
+              total: aggregateAmounts(amounts, fx),
+              fx: fx,
+              layout: FinanceTotalLayout.hero,
+            ),
+          ),
+        );
+        expect(find.text(expected), findsOneWidget);
+        expect(find.text('—'), findsNothing);
+      }
+    },
+  );
+
   testWidgets('calculator hides "Approx." when the result is already in the '
       'display currency', (tester) async {
     await mount(

@@ -388,6 +388,7 @@ void main() {
                     .widget<AppSegmented<ServerFilter>>(category)
                     .options;
                 expect(options.keys, [
+                  ServerFilter.pending,
                   ServerFilter.all,
                   ServerFilter.favorites,
                 ]);
@@ -432,6 +433,9 @@ void main() {
                 await tester.ensureVisible(category);
                 await tester.pumpAndSettle();
                 checkCategoryContrast(ServerFilter.all);
+                await tester.tap(find.text(options[ServerFilter.pending]!));
+                await tester.pumpAndSettle();
+                checkCategoryContrast(ServerFilter.pending);
                 await tester.tap(find.text(options[ServerFilter.favorites]!));
                 await tester.pumpAndSettle();
                 expect(ledger.listState.filter, ServerFilter.favorites);

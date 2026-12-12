@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/ui/ui.dart';
 import '../l10n/locale_preference.dart';
 import '../core/value_types.dart';
+import '../data/ledger_store.dart' show legacyUnknownVendor;
 import '../servers/ledger_controller.dart';
 import '../servers/refresh_failure_notice.dart';
 import '../servers/server_detail.dart';
@@ -13,7 +14,67 @@ import 'finance_page.dart' show showFinanceRules;
 import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
 
-enum FinanceMetric { monthly, value, incomplete }
+enum FinanceMetric { monthly, value, incomplete, dueReview }
+
+String financeProviderName(
+  BuildContext context,
+  LedgerController c,
+  ServerRecord s,
+) {
+  final l10n = context.l10n;
+  final provider = c.providerFor(s);
+  if (provider != null) return provider.name;
+  final name = s.vendor.trim();
+  return name.isEmpty || name == legacyUnknownVendor
+      ? l10n.providerUiUnspecified
+      : l10n.r22CostHistory(name);
+}
+
+void openRenewal(
+  BuildContext context,
+  LedgerController c,
+  RenewalEvent event,
+) async {
+  final server = event.server;
+  if (event.date != server.dueDate) {
+    final l10n = context.l10n;
+    final viewServer = await showAppSheet<bool>(
+      context,
+      title: server.name,
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppSection(
+            topSpacing: 0,
+            children: [
+              AppRow(
+                title: l10n.r22CostSelected(event.date.toString()),
+                subtitle:
+                    '${event.amount.formatted} ${event.amount.currency} · ${l10n.r22CostProjected}',
+              ),
+              AppRow(
+                title: l10n.r22CostActual(
+                  server.dueDate.toString(),
+                  renewalDate(server, 1).toString(),
+                ),
+                subtitle: l10n.serverDetails,
+                chevron: true,
+                onTap: () => Navigator.pop(context, true),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (viewServer != true || !context.mounted) return;
+  }
+  Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => ServerDetail(controller: c, id: server.id),
+    ),
+  );
+}
 
 class FinanceDetailPage extends StatelessWidget {
   const FinanceDetailPage({
@@ -34,17 +95,18 @@ class FinanceDetailPage extends StatelessWidget {
       final c = controller;
       final l10n = context.l10n;
       final scope = FinanceScope.of(c, groupId);
-      final records = metric == FinanceMetric.incomplete
-          ? scope.incomplete
-                .where((s) => vendor == null || c.providerGroupKey(s) == vendor)
-                .toList()
-          : scope.servers(vendor: vendor);
+      final records = switch (metric) {
+        FinanceMetric.incomplete => scope.incomplete,
+        FinanceMetric.dueReview => scope.dueForReview,
+        _ => scope.servers(vendor: vendor),
+      };
       return AppScaffold(
         largeTitle: false,
         title: switch (metric) {
           FinanceMetric.monthly => l10n.financeMonthlyDetail,
           FinanceMetric.value => l10n.financeValueDetail,
-          FinanceMetric.incomplete => l10n.financeIncompleteDetail,
+          FinanceMetric.incomplete => l10n.r22CostData,
+          FinanceMetric.dueReview => l10n.r22CostReview,
         },
         actions: [
           AppNavButton.icon(
@@ -97,12 +159,6 @@ class FinanceDetailPage extends StatelessWidget {
               ),
             ],
           ),
-          SliverToBoxAdapter(
-            child: FinanceNote(
-              l10n.financeUnknownZeroNote,
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-            ),
-          ),
         ],
       );
     },
@@ -122,13 +178,15 @@ class FinanceDetailPage extends StatelessWidget {
       context,
       name: s.name,
       captions: [
-        '${c.providerNameFor(s, l10n: l10n)} · ${c.groupName(s.groupId, l10n: l10n)}',
+        '${financeProviderName(context, c, s)} · ${c.groupName(s.groupId, l10n: l10n)}',
         l10n.localeName.startsWith('zh') && s.billing != BillingKind.unknown
             ? '${s.billingLabelFor(l10n)} ${s.currency}'
             : s.billingLabelFor(l10n),
       ],
       gap: 6,
-      figure: amount.known
+      figure: metric == FinanceMetric.dueReview
+          ? l10n.financeExpiredMonthlyExcluded
+          : amount.known
           ? l10n.financeAmountMetric(
               amount.formatted,
               amount.currency,
@@ -139,9 +197,13 @@ class FinanceDetailPage extends StatelessWidget {
           : amount.status == AmountStatus.notApplicable
           ? l10n.financeExpiredMonthlyExcluded
           : l10n.financeUnknownAmount,
-      converted: convertedAmountOrNull(amount, c.fx, l10n: l10n),
+      converted: amount.known
+          ? convertedAmountOrNull(amount, c.fx, l10n: l10n)
+          : null,
       trailing: s.dueDate == null
           ? null
+          : metric == FinanceMetric.dueReview && s.dueDate == c.today
+          ? '${l10n.serverDueToday} · ${s.dueDate}'
           : l10n.financeDueDateValue(s.dueDate.toString()),
       onTap: () => Navigator.push<void>(
         context,
@@ -266,7 +328,9 @@ class RenewalsPage extends StatelessWidget {
                       FinanceTotalView(
                         total: total,
                         fx: c.fx,
-                        emptyIsUnknown: scope.renewalEligibilityUnknown,
+                        emptyIsUnknown:
+                            scope.records.isEmpty ||
+                            scope.renewalEligibilityUnknown,
                       ),
                       if (scope.renewalEligibilityUnknown)
                         Padding(
@@ -315,6 +379,7 @@ class RenewalsPage extends StatelessWidget {
                     context,
                     name: e.server.name,
                     captions: [
+                      if (e.date != e.server.dueDate) l10n.r22CostProjected,
                       l10n.financeRenewalEventDate(
                         e.date.toString(),
                         e.server.cycleMonths,
@@ -326,7 +391,7 @@ class RenewalsPage extends StatelessWidget {
                       c.fx,
                       l10n: l10n,
                     ),
-                    onTap: () => openServer(e.server.id),
+                    onTap: () => openRenewal(context, c, e),
                   );
                 },
               ),

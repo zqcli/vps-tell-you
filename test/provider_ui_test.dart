@@ -360,6 +360,9 @@ void main() {
       expect(rowValue(tester, 'form-provider'), 'Never Saved');
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
+      expect(find.text('Keep Editing'), findsOneWidget);
+      await tester.tap(find.text('Discard Changes'));
+      await tester.pumpAndSettle();
       expect(find.byType(ServerForm), findsNothing);
       expect(await store.providers(), isEmpty);
       expect(await store.servers(), isEmpty);

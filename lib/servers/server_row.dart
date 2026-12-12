@@ -22,7 +22,13 @@ import 'server_archive.dart';
 /// side; swiping towards the trailing edge reveals Duplicate on the leading
 /// side. Archive is only in the menu (it needs a confirmation).
 class ServerRow extends StatefulWidget {
-  const ServerRow({super.key, required this.record, required this.controller});
+  const ServerRow({
+    super.key,
+    required this.record,
+    required this.controller,
+    this.agenda = false,
+  });
+  final bool agenda;
   final ServerRecord record;
   final LedgerController controller;
   @override
@@ -151,8 +157,6 @@ class _ServerRowState extends State<ServerRow> {
         ],
       ),
       textAlign: TextAlign.end,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
     );
   }
 
@@ -179,8 +183,6 @@ class _ServerRowState extends State<ServerRow> {
     };
     final dueLabel = Text(
       due,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.end,
       style: TextStyle(
         fontSize: 13,
@@ -193,7 +195,7 @@ class _ServerRowState extends State<ServerRow> {
     final titleLine = Text.rich(
       TextSpan(
         children: [
-          if (big && s.favorite)
+          if ((big || widget.agenda) && s.favorite)
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,
               child: Padding(
@@ -209,7 +211,7 @@ class _ServerRowState extends State<ServerRow> {
               color: p.text,
             ),
           ),
-          if (s.purpose.isNotEmpty)
+          if (!widget.agenda && s.purpose.isNotEmpty)
             TextSpan(
               text: '  ${s.purpose}',
               style: TextStyle(fontSize: 13, color: p.text2),
@@ -224,8 +226,10 @@ class _ServerRowState extends State<ServerRow> {
         Flexible(
           child: Text(
             [
-              serverProviderLabel(context, c, s),
+              if (!widget.agenda || (s.region.isEmpty && s.purpose.isEmpty))
+                serverProviderLabel(context, c, s),
               s.region,
+              if (widget.agenda) s.purpose,
             ].where((e) => e.isNotEmpty).join(' · '),
             maxLines: big ? 2 : 1,
             overflow: TextOverflow.ellipsis,
@@ -238,16 +242,23 @@ class _ServerRowState extends State<ServerRow> {
         ],
       ],
     );
-    final avatar = ProviderLogo(
-      ledger: c,
-      provider: provider,
-      mark: provider == null ? null : serverProviderMark(c, s),
-      starred: s.favorite,
-    );
+    final avatar = widget.agenda
+        ? AppDateBlock(date: s.dueDate!, today: c.today, color: dueColor)
+        : ProviderLogo(
+            ledger: c,
+            provider: provider,
+            mark: provider == null ? null : serverProviderMark(c, s),
+            starred: s.favorite,
+          );
     Widget body(bool stacked) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (big && widget.agenda)
+          Text(
+            '${s.dueDate}',
+            style: TextStyle(color: dueColor, fontWeight: FontWeight.w600),
+          ),
         titleLine,
         const SizedBox(height: 3),
         subLine,
@@ -282,7 +293,9 @@ class _ServerRowState extends State<ServerRow> {
                     if (!stacked) ...[
                       const SizedBox(width: 8),
                       ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 156),
+                        constraints: BoxConstraints(
+                          maxWidth: (box.maxWidth * .44).clamp(140, 156),
+                        ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.end,

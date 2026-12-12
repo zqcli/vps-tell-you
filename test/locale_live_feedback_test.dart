@@ -872,6 +872,7 @@ void main() {
         tester,
         ServerForm(controller: ledger, record: ledger.records.single),
       );
+      await expandFormSection(tester, 'resource-traffic-toggle');
       final period = find.byKey(const ValueKey('resource-traffic-period'));
       await reveal(tester, period);
       await tester.tap(period);
@@ -924,6 +925,7 @@ void main() {
           scale: 2,
           reviewFont: true,
         );
+        await expandFormSection(tester, 'resource-traffic-toggle');
         final capacity = find.byKey(const ValueKey('resource-trafficBytes'));
         final unit = find.byKey(const ValueKey('resource-unit-trafficBytes'));
         final period = find.byKey(const ValueKey('resource-traffic-period'));

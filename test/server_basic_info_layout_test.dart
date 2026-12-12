@@ -122,10 +122,23 @@ void main() {
               final l10n = AppLocalizations.of(
                 tester.element(find.byType(ServerDetail)),
               );
-              final section = find.ancestor(
-                of: find.text(l10n.serverBasicInfo),
-                matching: find.byType(AppSection),
+              final expand = find.byKey(
+                const ValueKey('server-hardware-expand'),
               );
+              await tester.scrollUntilVisible(
+                expand,
+                250,
+                scrollable: find.byType(Scrollable).first,
+              );
+              await tester.pumpAndSettle();
+              await tester.tap(expand);
+              await tester.pumpAndSettle();
+              final section = find
+                  .ancestor(
+                    of: find.text(l10n.serverBasicInfo),
+                    matching: find.byType(AppSection),
+                  )
+                  .first;
               await tester.scrollUntilVisible(
                 section,
                 250,
@@ -156,6 +169,10 @@ void main() {
                   of: section,
                   matching: find.text(labels[index]),
                 );
+                if (!filled && labels[index] != l10n.serverGroup) {
+                  expect(label, findsNothing);
+                  continue;
+                }
                 expect(label, findsOneWidget);
                 final row = find
                     .ancestor(

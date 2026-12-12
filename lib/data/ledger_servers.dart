@@ -1,6 +1,13 @@
 part of 'ledger_store.dart';
 
 extension LedgerServers on LedgerStore {
+  Future<bool> isConnectableServer(String id) async => (await _db.query(
+    'servers',
+    columns: ['id'],
+    where: 'id = ? AND archived_at IS NULL AND is_demo = 0',
+    whereArgs: [id],
+  )).isNotEmpty;
+
   Future<List<ServerRecord>> servers() async =>
       (await _db.query('servers'))
           .map(ServerRecord.fromMap)

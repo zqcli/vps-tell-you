@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/locale_preference.dart';
 import '../app_palette.dart';
+import '../value_types.dart';
 import 'app_metrics.dart';
 import 'app_form.dart';
 
@@ -9,6 +11,61 @@ import 'app_form.dart';
 abstract interface class AppLeading {
   /// Width of the leading widget in logical pixels.
   double get leadingExtent;
+}
+
+/// Shared by the agenda and the renewal forecast. Announce the full date
+/// even when the year can be inferred from the current ledger day.
+class AppDateBlock extends StatelessWidget implements AppLeading {
+  const AppDateBlock({
+    super.key,
+    required this.date,
+    required this.today,
+    required this.color,
+  });
+
+  final LedgerDate date, today;
+  final Color color;
+  @override
+  double get leadingExtent => 46;
+
+  @override
+  Widget build(BuildContext context) {
+    final small = TextStyle(
+      color: color,
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
+    );
+    return Semantics(
+      label: '$date',
+      excludeSemantics: true,
+      child: SizedBox(
+        width: leadingExtent,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (date.year != today.year)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text('${date.year}', style: small),
+              ),
+            Text(
+              context.l10n.uiFinanceMonthShort('${date.month}'),
+              style: small,
+            ),
+            Text(
+              '${date.day}'.padLeft(2, '0'),
+              style: TextStyle(
+                color: color,
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+                fontFeatures: kTabularFigures,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Implemented by widgets placed in an [AppSection] that want a custom

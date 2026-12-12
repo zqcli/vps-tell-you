@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/app.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
-import 'package:vps_tell_you/core/ui/ui.dart' show AppBanner;
+import 'package:vps_tell_you/core/ui/ui.dart' show AppSection;
 import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/finance/finance_cards.dart';
@@ -38,7 +38,7 @@ double _contrast(Color first, Color second) {
 }
 
 void main() {
-  final now = DateTime(2026, 10, 7, 12);
+  late DateTime now;
   final summary = find.byKey(const ValueKey('finance-summary'));
   late Directory directory;
   late LedgerStore store;
@@ -46,6 +46,7 @@ void main() {
   var fontsLoaded = false;
 
   setUp(() async {
+    now = DateTime(2026, 10, 7, 12);
     sqfliteFfiInit();
     directory = await Directory.systemTemp.createTemp('finance-summary-');
     store = await LedgerStore.open(
@@ -246,18 +247,14 @@ void main() {
     }))!;
   }
 
-  /// The summary sits directly on the page; only the warning is tinted.
+  /// The monthly amount sits on the page; review actions use a surface.
   void checkColors(WidgetTester tester, Brightness brightness) {
     final p = AppPalette.of(brightness);
     expect(tester.widget(summary), isA<Padding>());
     final totals = tester.widgetList<FinanceTotalView>(
       find.descendant(of: summary, matching: find.byType(FinanceTotalView)),
     );
-    expect(totals.map((total) => total.layout), [
-      FinanceTotalLayout.hero,
-      FinanceTotalLayout.tile,
-      FinanceTotalLayout.tile,
-    ]);
+    expect(totals.map((total) => total.layout), [FinanceTotalLayout.hero]);
     for (final element
         in find
             .descendant(of: summary, matching: find.byType(Text))
@@ -265,8 +262,8 @@ void main() {
       final widget = element.widget as Text;
       final style = DefaultTextStyle.of(element).style.merge(widget.style);
       final background =
-          element.findAncestorWidgetOfExactType<AppBanner>() != null
-          ? p.amberSoft
+          element.findAncestorWidgetOfExactType<AppSection>() != null
+          ? p.surface
           : p.bg;
       expect(
         _contrast(style.color!, background),
@@ -333,6 +330,17 @@ void main() {
             expect(remaining.unknown, 1);
             expect(remaining.notApplicable, 1);
             expect(remaining.missingFx, 1);
+            expect(
+              tester
+                  .widget<FinanceTotalView>(
+                    find.descendant(
+                      of: value,
+                      matching: find.byType(FinanceTotalView),
+                    ),
+                  )
+                  .layout,
+              FinanceTotalLayout.tile,
+            );
             await capture(tester, '$prefix-value');
 
             for (final destination in [
@@ -414,7 +422,9 @@ void main() {
       expect(
         find.descendant(
           of: summary,
-          matching: find.text(l10n.financeCoverage(2, 4, 1)),
+          matching: find.text(
+            '${l10n.r22CostIncluded(2, 4)} · ${l10n.r22CostMetered}',
+          ),
         ),
         findsOneWidget,
       );
@@ -423,16 +433,13 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(
-          of: banner,
-          matching: find.textContaining(l10n.financeIncompleteCount(1)),
-        ),
+        find.descendant(of: banner, matching: find.text(l10n.r22CostData)),
         findsOneWidget,
       );
       expect(
         find.descendant(
-          of: banner,
-          matching: find.textContaining(l10n.uiFinanceBannerMissingFx(1)),
+          of: find.byKey(const ValueKey('finance-missing-fx')),
+          matching: find.text(l10n.r22CostFx),
         ),
         findsOneWidget,
       );
@@ -455,6 +462,146 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets(
+    'three monthly actions open separate destinations with no writes',
+    (tester) async {
+      await seed();
+      for (final days in [-1, 0]) {
+        await addPrepaid(
+          id: 'due$days',
+          currency: 'CNY',
+          amount: 12000,
+          due: ledger.today.addDays(days),
+        );
+      }
+      await ledger.refresh();
+      final before = (await store.exportLedgerBackup()).encode();
+      await mount(tester, language: 'zh', brightness: Brightness.light);
+      final l10n = AppLocalizations.of(tester.element(summary));
+      for (final (key, count) in [
+        ('finance-incomplete', 1),
+        ('finance-due-review', 2),
+        ('finance-missing-fx', 1),
+      ]) {
+        final target = find.byKey(ValueKey(key));
+        await reveal(tester, target);
+        expect(tester.getSize(target).height, greaterThanOrEqualTo(44));
+        expect(
+          find.descendant(
+            of: target,
+            matching: find.text(l10n.r22CostServers(count)),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+        if (key == 'finance-missing-fx') {
+          expect(find.byType(FxPage), findsOneWidget);
+          expect(find.byType(FinanceDetailPage), findsNothing);
+          await tester.tap(find.text(l10n.financeCancel));
+        } else {
+          final review = key == 'finance-due-review';
+          expect(
+            find.text('Synthetic due-1'),
+            review ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.text('Synthetic due0'),
+            review ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.text('Synthetic unknown'),
+            review ? findsNothing : findsOneWidget,
+          );
+          expect(find.text('Synthetic eur'), findsNothing);
+          await tester.tap(
+            find.byKey(const ValueKey('app-nav-back')).hitTestable(),
+          );
+        }
+        await tester.pumpAndSettle();
+      }
+      expect((await store.exportLedgerBackup()).encode(), before);
+    },
+  );
+
+  testWidgets(
+    'a second renewal in 30 days keeps its date and the actual one-cycle term on all three routes',
+    (tester) async {
+      now = DateTime(2027, 2, 1, 12);
+      await store.saveServer(
+        ServerRecord(
+          id: 'monthly',
+          name: 'Monthly',
+          vendor: '',
+          billing: BillingKind.prepaid,
+          amountMinor: 1234,
+          currency: 'CNY',
+          cycleMonths: 1,
+          startDate: const LedgerDate(2027, 1, 1),
+          dueDate: const LedgerDate(2027, 2, 1),
+          createdAt: now,
+          updatedAt: now,
+        ),
+        isNew: true,
+      );
+      await ledger.refresh();
+      final before = (await store.exportLedgerBackup()).encode();
+      await mount(tester, language: 'zh', brightness: Brightness.light);
+      final l10n = AppLocalizations.of(tester.element(summary));
+      final header = find.byKey(const ValueKey('metric-renewals'));
+      expect(
+        find.descendant(of: header, matching: find.text('¥24.68')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: header,
+          matching: find.textContaining(l10n.r22CostEvents(2)),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.r22CostNoMonthly), findsOneWidget);
+      Future<void> tap(String key) async {
+        final target = find.byKey(ValueKey(key));
+        await reveal(tester, target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> checkProjection(String key) async {
+        expect(find.text(l10n.r22CostProjected), findsOneWidget);
+        await tap(key);
+        expect(find.text(l10n.r22CostSelected('2027-03-01')), findsOneWidget);
+        expect(
+          find.text(l10n.r22CostActual('2027-02-01', '2027-03-01')),
+          findsOneWidget,
+        );
+        expect(find.byType(ServerDetail), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
+        await tester.pumpAndSettle();
+      }
+
+      await checkProjection('finance-renewal-monthly-2027-03-01');
+      await tap('metric-renewals');
+      await checkProjection('renewal-monthly-2027-03-01');
+      await tester.tap(
+        find.byKey(const ValueKey('app-nav-back')).hitTestable(),
+      );
+      await tester.pumpAndSettle();
+      await tap('forecast-2027-03-01');
+      await tap('forecast-open');
+      expect(
+        find.descendant(
+          of: find.byType(FinanceTotalView),
+          matching: find.text(l10n.financeTotalAmount('no', '¥12.34', 'CNY')),
+        ),
+        findsOneWidget,
+      );
+      await checkProjection('renewal-monthly-2027-03-01');
+      expect((await store.exportLedgerBackup()).encode(), before);
+    },
+  );
 
   testWidgets('missing-FX-only warning opens rates; no convertible amount is '
       'shown as zero', (tester) async {
@@ -485,12 +632,47 @@ void main() {
       ),
       findsNothing,
     );
-    final warning = find.byKey(const ValueKey('finance-incomplete'));
+    expect(find.byKey(const ValueKey('finance-incomplete')), findsNothing);
+    expect(find.text(l10n.r22CostNoFx('CNY')), findsOneWidget);
+    expect(
+      find.descendant(of: monthly, matching: find.text('—')),
+      findsNothing,
+    );
+    expect(
+      tester.getSize(find.byKey(const ValueKey('finance-fx-status'))).height,
+      greaterThanOrEqualTo(44),
+    );
+    await reveal(tester, find.byKey(const ValueKey('finance-split')));
+    expect(find.byType(FinanceStackBar), findsNothing);
+    expect(find.text('0%'), findsNothing);
+    final warning = find.byKey(const ValueKey('finance-missing-fx'));
     await reveal(tester, warning);
     await tester.tap(warning);
     await tester.pumpAndSettle();
     expect(find.byType(FxPage), findsOneWidget);
     expect(ledger.fx.eurToCny, isNull);
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('fx-eur')),
+        matching: find.byType(EditableText),
+      ),
+      '7.5',
+    );
+    await tester.tap(find.text(l10n.save));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('finance-missing-fx')), findsNothing);
+    expect(
+      find.descendant(of: monthly, matching: find.text('¥15.00')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: monthly,
+        matching: find.text(l10n.financeOriginalSubtotals('EUR 2.00')),
+      ),
+      findsOneWidget,
+    );
+    expect(ledger.byId('eur')!.amountMinor, 2400);
     expect(tester.takeException(), isNull);
   });
 
@@ -748,7 +930,7 @@ void main() {
     final chart = find.byType(FinanceForecastChart);
     expect(
       find.descendant(of: chart, matching: find.text('—')),
-      findsNWidgets(7),
+      findsOneWidget,
     );
     expect(
       find.descendant(
@@ -759,6 +941,7 @@ void main() {
     );
     await capture(tester, 'en-light-320x2-forecast-unknown');
     final bar = find.byKey(const ValueKey('forecast-2026-10-01'));
+    expect(tester.getSize(bar).height, 48);
     final barSemantics = tester.widget<Semantics>(
       find.ancestor(of: bar, matching: find.byType(Semantics)).first,
     );
@@ -1152,6 +1335,15 @@ void main() {
                 const ValueKey('finance-slice-vendor-legacy:East provider'),
               );
               await reveal(tester, vendorSlice);
+              expect(
+                find.descendant(
+                  of: vendorSlice,
+                  matching: find.textContaining(
+                    l10n.r22CostHistory('East provider'),
+                  ),
+                ),
+                findsOneWidget,
+              );
               await tester.tap(vendorSlice);
               await tester.pumpAndSettle();
               expect(
@@ -1161,6 +1353,11 @@ void main() {
                 'legacy:East provider',
               );
               expect(find.text('Server east'), findsOneWidget);
+              expect(
+                find.textContaining(l10n.r22CostHistory('East provider')),
+                findsNWidgets(2),
+              );
+              expect(ledger.byId('east')!.providerId, isNull);
               expect(find.text('Server west'), findsNothing);
               await tester.tap(
                 find.byKey(const ValueKey('app-nav-back')).hitTestable(),
@@ -1377,6 +1574,15 @@ void main() {
       await mount(tester, language: 'en', brightness: brightness);
       await reveal(tester, find.byKey(const ValueKey('metric-monthly')));
       checkColors(tester, brightness);
+      final l10n = AppLocalizations.of(tester.element(summary));
+      expect(
+        find.descendant(
+          of: summary,
+          matching: find.text(l10n.financeNoServersInRange),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('¥0.00'), findsNothing);
       final totals = tester.widgetList<FinanceTotalView>(
         find.descendant(of: summary, matching: find.byType(FinanceTotalView)),
       );

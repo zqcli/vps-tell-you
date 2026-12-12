@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vps_tell_you/core/background_grace.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/connections/connection_pages.dart';
+import 'package:vps_tell_you/connections/sftp_connect_page.dart';
 import 'package:vps_tell_you/connections/sftp_pages.dart';
 import 'package:vps_tell_you/connections/sftp_session.dart';
 import 'package:vps_tell_you/connections/ssh_service.dart';
@@ -16,10 +17,13 @@ import 'package:vps_tell_you/connections/terminal_page.dart';
 import 'package:vps_tell_you/connections/terminal_chrome.dart'
     show TerminalMenuAction;
 import 'package:vps_tell_you/core/app_theme.dart';
+import 'package:vps_tell_you/core/ui/ui.dart';
+import 'package:vps_tell_you/security/ssh_configuration_page.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/l10n/localized_message.dart';
 import 'package:vps_tell_you/security/host_trust.dart';
+import 'package:vps_tell_you/security/proxy_models.dart';
 import 'package:vps_tell_you/security/security_controller.dart';
 import 'package:vps_tell_you/security/security_models.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
@@ -30,6 +34,25 @@ import 'security_store_test.dart' show FakeSecretStore, FakeDeviceAuth, hostKey;
 import 'support/fake_sftp_session.dart';
 import 'support/terminal_test_helpers.dart';
 import 'terminal_widget_test.dart' show SpySshService;
+
+class _EntrySecurity extends SecurityController {
+  _EntrySecurity(LedgerStore store)
+    : super(
+        store: store,
+        secrets: FakeSecretStore(),
+        authenticator: FakeDeviceAuth(),
+      );
+
+  int reads = 0;
+  Completer<void>? gate;
+
+  @override
+  Future<void> readMetadata() async {
+    reads++;
+    await gate?.future;
+    await super.readMetadata();
+  }
+}
 
 /// Stands in for [NativeSshService.connectSftp]: drives the same callbacks the
 /// real one does (passphrase, host verification) and returns a fake session.
@@ -142,6 +165,7 @@ void main() {
   late Directory directory;
   late LedgerStore store;
   late LedgerController ledger;
+  late _EntrySecurity security;
   late FakeSftpSession fake;
   late String credentialId;
   final now = DateTime(2026, 10, 7, 12);
@@ -164,15 +188,8 @@ void main() {
       path: '${directory.path}/ledger.sqlite3',
       clock: () => now,
     );
-    ledger = LedgerController(
-      store,
-      clock: () => now,
-      security: SecurityController(
-        store: store,
-        secrets: FakeSecretStore(),
-        authenticator: FakeDeviceAuth(),
-      ),
-    );
+    security = _EntrySecurity(store);
+    ledger = LedgerController(store, clock: () => now, security: security);
     await ledger.security.initialize();
     expect(
       await ledger.security.saveCredential(
@@ -269,10 +286,14 @@ void main() {
         home: ServerDetail(
           controller: ledger,
           id: id,
-          sshServiceFactory: (_) => service = FakeSftpService(fake)
-            ..request = nextRequest
-            ..needsPassphrase = nextPassphrase
-            ..hold = nextHold,
+          sshServiceFactory: (_) {
+            service = FakeSftpService(fake)
+              ..request = nextRequest
+              ..needsPassphrase = nextPassphrase
+              ..hold = nextHold;
+            services.add(service);
+            return service;
+          },
         ),
       ),
     );
@@ -305,22 +326,23 @@ void main() {
       final sftp = find.byKey(const ValueKey('server-sftp'));
       expect(sftp, findsOneWidget);
       await reveal(tester);
-      expect(find.text('SFTP 文件'), findsOneWidget);
+      expect(find.text('SFTP'), findsOneWidget);
+      final target = find.text('deploy@192.0.2.5:2222');
+      expect(
+        tester.getBottomLeft(target).dy,
+        lessThan(tester.getTopLeft(sftp).dy),
+      );
+      expect(find.text('192.0.2.5'), findsNothing);
       expect(tester.getTopLeft(ssh).dy, tester.getTopLeft(sftp).dy);
       expect(tester.getTopRight(ssh).dx, lessThan(tester.getTopLeft(sftp).dx));
-      double opacity(Finder f) => tester
-          .widget<Opacity>(
-            find.ancestor(of: f, matching: find.byType(Opacity)).first,
-          )
-          .opacity;
-      expect(opacity(sftp), 1);
-      expect(opacity(ssh), 1);
+      expect(tester.widget<AppButton>(sftp).onPressed, isNotNull);
+      expect(tester.widget<AppButton>(ssh).onPressed, isNotNull);
     });
 
     testWidgets('English title', (tester) async {
       await mountDetail(tester, 'ready', locale: 'en');
       await reveal(tester);
-      expect(find.text('SFTP Files'), findsOneWidget);
+      expect(find.text('SFTP'), findsOneWidget);
     });
 
     for (final locale in ['en', 'zh']) {
@@ -370,8 +392,8 @@ void main() {
             await tester.ensureVisible(ssh);
             await tester.pumpAndSettle();
             for (final (button, text) in [
-              (ssh, l10n.uiDetailQuickSsh),
-              (sftp, l10n.r3SftpTitle),
+              (ssh, l10n.r22DetailSsh),
+              (sftp, l10n.r22DetailSftp),
             ]) {
               final label = find.descendant(
                 of: button,
@@ -450,7 +472,10 @@ void main() {
             await tester.pumpAndSettle();
             await reveal(tester);
             final node = tester.getSemantics(
-              find.descendant(of: sftp, matching: find.text(l10n.r3SftpTitle)),
+              find.descendant(
+                of: sftp,
+                matching: find.text(l10n.r22DetailSftp),
+              ),
             );
             node.owner!.performAction(node.id, ui.SemanticsAction.tap);
             await tester.pumpAndSettle();
@@ -477,20 +502,25 @@ void main() {
           tester.element(find.byType(ServerDetail)),
         );
         final sftp = find.byKey(const ValueKey('server-sftp'));
-        await reveal(tester);
-        expect(
-          tester
-              .widget<Opacity>(
-                find.ancestor(of: sftp, matching: find.byType(Opacity)).first,
-              )
-              .opacity,
-          lessThan(1),
-        );
-        await tester.tap(sftp);
-        await tester.pumpAndSettle();
         if (id == 'nossh') {
-          expect(find.text(l10n.uiDetailNeedSshTitle), findsOneWidget);
+          expect(sftp, findsNothing);
+          expect(find.byKey(const ValueKey('server-quick-ssh')), findsNothing);
+          expect(find.text(l10n.r22DetailSetup), findsWidgets);
         } else {
+          await reveal(tester);
+          expect(tester.widget<AppButton>(sftp).onPressed, isNull);
+          expect(
+            tester
+                .widget<AppButton>(
+                  find.byKey(const ValueKey('server-quick-ssh')),
+                )
+                .onPressed,
+            isNull,
+          );
+          expect(
+            find.byKey(const ValueKey('server-ssh-settings')),
+            findsNothing,
+          );
           expect(
             find.text(
               id == 'demo'
@@ -505,25 +535,18 @@ void main() {
       });
     }
 
-    testWidgets('no SSH configuration: dimmed, offers to set it up', (
-      tester,
-    ) async {
-      await mountDetail(tester, 'nossh');
-      final row = find.byKey(const ValueKey('server-sftp'));
-      await reveal(tester);
-      expect(
-        tester
-            .widget<Opacity>(
-              find.ancestor(of: row, matching: find.byType(Opacity)).first,
-            )
-            .opacity,
-        lessThan(1),
-      );
-      await tapSftp(tester);
-      await tester.pumpAndSettle();
-      expect(find.text('尚未配置 SSH'), findsOneWidget);
-      expect(service.connects, 0);
-    });
+    testWidgets(
+      'no SSH configuration: primary setup opens configuration directly',
+      (tester) async {
+        await mountDetail(tester, 'nossh');
+        final row = find.byKey(const ValueKey('server-ssh-settings'));
+        expect(tester.widget<AppButton>(row).onPressed, isNotNull);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        expect(find.byType(SshConfigurationPage), findsOneWidget);
+        expect(service.connects, 0);
+      },
+    );
 
     testWidgets('demo servers explain instead of connecting', (tester) async {
       await mountDetail(tester, 'demo');
@@ -543,6 +566,40 @@ void main() {
       expect(find.text('已归档的服务器不能进行此操作。'), findsOneWidget);
       expect(service.connects, 0);
     });
+
+    testWidgets(
+      'a changed saved target must be visible before SFTP can use it',
+      (tester) async {
+        await mountDetail(tester, 'ready');
+        final original = ledger.security.configFor('ready')!;
+        await store.saveSshConfiguration(
+          SshConfiguration(
+            serverId: 'ready',
+            host: '2001:db8::5',
+            username: 'ops',
+            port: 2200,
+            credentialId: credentialId,
+            revision: original.revision,
+          ),
+        );
+        expect(find.text('deploy@192.0.2.5:2222'), findsOneWidget);
+        await tapSftp(tester);
+        await tester.pumpAndSettle();
+        expect(service.connects, 0);
+        expect(find.text('192.0.2.5'), findsOneWidget);
+        final target = find.text('ops@[2001:db8::5]:2200');
+        expect(
+          tester.getBottomLeft(target).dy,
+          lessThan(
+            tester.getTopLeft(find.byKey(const ValueKey('server-sftp'))).dy,
+          ),
+        );
+        await tapSftp(tester);
+        await tester.pumpAndSettle();
+        expect(service.target!.label, 'ops@[2001:db8::5]:2200');
+        expect(service.connects, 1);
+      },
+    );
 
     testWidgets('connects through the same host check, then browses', (
       tester,
@@ -581,6 +638,7 @@ void main() {
       tester,
     ) async {
       await mountDetail(tester, 'ready');
+      final before = security.reads;
       nextRequest = HostVerificationRequest(
         identity: hostKey(host: '192.0.2.5', port: 2222),
         status: HostTrustStatus.firstUse,
@@ -590,11 +648,159 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('无法打开 SFTP'), findsOneWidget);
       expect(find.text('主机未获信任，未进行认证'), findsOneWidget);
+      expect(security.reads, before + 1);
       expect(find.byType(SftpBrowserPage), findsNothing);
       nextRequest = null;
       await tester.tap(find.byKey(const ValueKey('sftp-connect-retry')));
       await tester.pumpAndSettle();
+      expect(security.reads, before + 2);
+      expect(services, hasLength(2));
       expect(find.byType(SftpBrowserPage), findsOneWidget);
+    });
+
+    for (final change in ['target', 'proxy', 'credential', 'archive']) {
+      testWidgets(
+        'after rejection a changed $change requires fresh confirmation',
+        (tester) async {
+          if (change == 'proxy') {
+            final proxy = await security.saveProxy(
+              name: 'Office',
+              kind: ProxyKind.socks5,
+              host: 'proxy.example',
+              port: 1080,
+            );
+            expect(proxy, isNotNull);
+            expect(
+              await security.saveSshConfiguration(
+                SshConfiguration(
+                  serverId: 'ready',
+                  host: '192.0.2.5',
+                  username: 'deploy',
+                  port: 2222,
+                  credentialId: credentialId,
+                  proxyId: proxy,
+                  revision: security.configFor('ready')!.revision,
+                ),
+              ),
+              isTrue,
+            );
+          }
+          await mountDetail(tester, 'ready');
+          nextRequest = HostVerificationRequest(
+            identity: hostKey(host: '192.0.2.5', port: 2222),
+            status: HostTrustStatus.firstUse,
+          );
+          await tapSftp(tester);
+          await tester.tap(find.text('拒绝连接'));
+          await tester.pumpAndSettle();
+          expect(find.text('主机未获信任，未进行认证'), findsOneWidget);
+          nextRequest = null;
+          switch (change) {
+            case 'target':
+              await store.saveSshConfiguration(
+                SshConfiguration(
+                  serverId: 'ready',
+                  host: '192.0.2.85',
+                  username: 'ops',
+                  port: 2200,
+                  credentialId: credentialId,
+                  revision: security.configFor('ready')!.revision,
+                ),
+              );
+            case 'proxy':
+              final previous = security.proxies.single;
+              expect(
+                await security.saveProxy(
+                  existing: previous,
+                  name: previous.name,
+                  kind: previous.kind,
+                  host: 'other.example',
+                  port: previous.port,
+                ),
+                previous.id,
+              );
+            case 'credential':
+              final previous = security.credentials.single;
+              expect(
+                await security.saveCredential(
+                  existing: previous,
+                  name: previous.name,
+                  kind: previous.kind,
+                  defaultUsername: previous.defaultUsername,
+                  secret: 'synthetic-replacement',
+                ),
+                isTrue,
+              );
+            case 'archive':
+              await store.archive(ledger.byId('ready')!);
+          }
+          final before = security.reads;
+          await tester.tap(find.byKey(const ValueKey('sftp-connect-retry')));
+          await tester.pumpAndSettle();
+          expect(security.reads, before + 1);
+          expect(services, hasLength(1));
+          expect(service.connects, 1);
+          expect(service.disposed, isTrue);
+          expect(find.byType(SftpBrowserPage), findsNothing);
+          expect(find.byType(SftpConnectPage), findsNothing);
+          expect(find.byType(ServerDetail), findsOneWidget);
+          expect(find.text('资料已变化，请重读后重试'), findsOneWidget);
+          if (change == 'target') {
+            expect(find.text('ops@192.0.2.85:2200'), findsOneWidget);
+          }
+        },
+      );
+    }
+
+    testWidgets(
+      'cancel during the single deferred read cannot start a service',
+      (tester) async {
+        await mountDetail(tester, 'ready');
+        final before = security.reads;
+        final gate = security.gate = Completer<void>();
+        await tapSftp(tester);
+        expect(find.byType(SftpConnectPage), findsOneWidget);
+        expect(security.reads, before + 1);
+        expect(services, isEmpty);
+        await tester.tap(find.byKey(const ValueKey('sftp-connect-cancel')));
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(find.byType(ServerDetail), findsOneWidget);
+        expect(services, isEmpty);
+      },
+    );
+
+    testWidgets('a target edit invalidates an outstanding host verification', (
+      tester,
+    ) async {
+      await mountDetail(tester, 'ready');
+      nextRequest = HostVerificationRequest(
+        identity: hostKey(host: '192.0.2.5', port: 2222),
+        status: HostTrustStatus.firstUse,
+      );
+      await tapSftp(tester);
+      await tester.tap(find.byKey(const ValueKey('host-verified-check')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        await security.saveSshConfiguration(
+          SshConfiguration(
+            serverId: 'ready',
+            host: '192.0.2.85',
+            username: 'ops',
+            port: 2200,
+            credentialId: credentialId,
+            revision: security.configFor('ready')!.revision,
+          ),
+        ),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('host-verified-confirm')), findsNothing);
+      expect(find.byType(SftpConnectPage), findsNothing);
+      expect(find.byType(SftpBrowserPage), findsNothing);
+      expect(find.text('ops@192.0.2.85:2200'), findsOneWidget);
+      expect(service.disconnects, greaterThan(0));
+      expect(service.disposed, isTrue);
     });
 
     testWidgets('private-key passphrase uses the terminal prompt', (
@@ -639,13 +845,10 @@ void main() {
 
     testWidgets('a missing credential offers the SSH settings', (tester) async {
       await mountDetail(tester, 'old');
+      expect(find.text('为 SFTP 选择凭据'), findsOneWidget);
       await tapSftp(tester);
       await tester.pumpAndSettle();
-      expect(find.text('请先在 SSH 设置中选择凭据。'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('sftp-connect-settings')),
-        findsOneWidget,
-      );
+      expect(find.byType(SshConfigurationPage), findsOneWidget);
       expect(service.connects, 0);
     });
 

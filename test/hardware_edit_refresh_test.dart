@@ -81,8 +81,16 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('192.0.2.40'), findsWidgets);
-      await tester.tap(find.text('编辑'));
+      await expandFormSection(tester, 'server-hardware-expand');
+      final edit = find.text('编辑硬件');
+      await tester.ensureVisible(edit);
       await tester.pumpAndSettle();
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('resource-vcpu')).hitTestable(),
+        findsOneWidget,
+      );
       Future<void> type(String key, String text) async {
         final f = find.byKey(ValueKey(key));
         await tester.ensureVisible(f);
@@ -115,10 +123,8 @@ void main() {
       expect(find.text('Adapter VPS'), findsWidgets);
       expect(find.text('192.0.2.99'), findsWidgets);
       expect(find.text('192.0.2.40'), findsNothing);
-      final expand = find.byKey(const ValueKey('server-hardware-expand'));
-      await tester.ensureVisible(expand);
-      await tester.tap(expand);
-      await tester.pumpAndSettle();
+      // Returning from the shortcut keeps the hardware disclosure open.
+      expect(edit, findsOneWidget);
       await tester.ensureVisible(find.byKey(const ValueKey('hardware-ipv6')));
       expect(find.text('manual-host.example'), findsWidgets);
       expect(find.text('4 GiB'), findsWidgets);
@@ -182,6 +188,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await expandFormSection(tester, 'resource-toggle');
       await setVcpu(tester, 4);
       await tapSave(tester);
       saved = (await store.servers()).singleWhere((s) => s.id == 'legacy-spec');

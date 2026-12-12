@@ -12,6 +12,7 @@ import 'package:vps_tell_you/servers/server_form.dart';
 import 'package:vps_tell_you/servers/server_record.dart';
 import 'package:vps_tell_you/security/security_controller.dart';
 
+import 'support/form_test_helpers.dart';
 import 'support/legacy_ledger_fixture.dart' show completedResources;
 import 'security_store_test.dart' show FakeSecretStore, FakeDeviceAuth;
 
@@ -88,6 +89,7 @@ void main() {
     await tester.enterText(hostname, 'Changed-Hostname');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
+    await expandFormSection(tester, 'form-notes-toggle');
     final notes = find.byKey(const ValueKey('field-notes'));
     await tester.scrollUntilVisible(
       notes,
@@ -110,6 +112,7 @@ void main() {
     await tester.enterText(hostname, 'Changed-Hostname');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
+    await expandFormSection(tester, 'form-notes-toggle');
     final notes = find.byKey(const ValueKey('field-notes'));
     await tester.ensureVisible(notes);
     await tester.enterText(notes, 'Changed notes');
@@ -131,11 +134,13 @@ void main() {
     await mount(tester);
     // vCPU is a stepper whose cleared state is "unknown", so it cannot hold an
     // invalid value; the disk capacity field exercises the same behaviour.
+    await expandFormSection(tester, 'resource-toggle');
     final disk = find.byKey(const ValueKey('resource-diskBytes'));
     await tester.ensureVisible(disk);
     await tester.enterText(disk, '0');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
+    await expandFormSection(tester, 'form-notes-toggle');
     final notes = find.byKey(const ValueKey('field-notes'));
     await tester.ensureVisible(notes);
     await tester.enterText(notes, 'Not yet saved');

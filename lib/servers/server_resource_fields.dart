@@ -4,6 +4,7 @@ import '../l10n/locale_preference.dart';
 import 'dart:math' as math;
 import 'dart:ui' show SemanticsValidationResult;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -49,21 +50,27 @@ double compactSegmentWidth(BuildContext context, Iterable<String> labels) {
 /// An explicit local completion form. Merely editing it never starts a request
 /// or establishes SSH configuration/trust.
 ///
-/// Renders one grouped inset section (label left, control right) with an
-/// optional collapsible header. The section brings its own horizontal [margin];
-/// pass [EdgeInsets.zero] when the surrounding container already pads.
+/// The server editor can place other rows between addresses and capacities.
+/// All fields share one Form, including the collapsed sections.
 class ServerResourceFields extends StatefulWidget {
   const ServerResourceFields({
     super.key,
     this.initial,
     this.enabled = true,
     this.defaultTrafficPeriodMonths,
+    this.builder,
     this.collapsible = false,
     this.initiallyExpanded = true,
     this.margin = const EdgeInsets.symmetric(horizontal: 16),
   });
   final ServerResources? initial;
   final bool enabled;
+  final Widget Function(
+    List<Widget> addresses,
+    Widget hardware,
+    Widget traffic,
+  )?
+  builder;
 
   /// Only used for new configurations; existing unknown periods stay unknown.
   final int? defaultTrafficPeriodMonths;
@@ -80,7 +87,15 @@ class ServerResourceFields extends StatefulWidget {
 
 class ServerResourceFieldsState extends State<ServerResourceFields>
     with LocaleRevalidatingForm<ServerResourceFields> {
-  late bool _expanded = widget.initiallyExpanded || !widget.collapsible;
+  late final List<Object?> _initialValues;
+  List<Object?> get _values => [
+    for (final field in _fields.values) field.text,
+    ..._units.values,
+    _unlimited,
+    _trafficPeriodMonths,
+  ];
+
+  bool get hasChanges => !listEquals(_initialValues, _values);
 
   final _fields = <String, TextEditingController>{};
   final _units = <String, int>{};
@@ -133,6 +148,7 @@ class ServerResourceFieldsState extends State<ServerResourceFields>
         _fields[key] = TextEditingController();
       }
     }
+    _initialValues = _values;
   }
 
   @override
@@ -198,8 +214,11 @@ class ServerResourceFieldsState extends State<ServerResourceFields>
     validationAttempted = true;
     final invalid = formKey.currentState!.validateGranularly();
     if (invalid.isNotEmpty) {
-      // A collapsed group would hide the message the user must fix.
-      if (!_expanded) setState(() => _expanded = true);
+      for (final field in invalid) {
+        field.context
+            .findAncestorStateOfType<_ServerFormSectionState>()
+            ?.reveal();
+      }
       invalidFields?.addAll(invalid);
       return null;
     }
@@ -303,7 +322,6 @@ class ServerResourceFieldsState extends State<ServerResourceFields>
                 autocorrect: false,
                 enableSuggestions: false,
                 keyboardType: isAddress ? TextInputType.url : null,
-                onChanged: (_) => setState(() {}),
               ),
             ),
           ),
@@ -380,7 +398,6 @@ class ServerResourceFieldsState extends State<ServerResourceFields>
             label: semanticLabel,
             textInputAction: TextInputAction.next,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (_) => setState(() {}),
           ),
         );
         final unit = Semantics(
@@ -478,125 +495,168 @@ class ServerResourceFieldsState extends State<ServerResourceFields>
     }
   }
 
-  Widget _header() {
-    final p = context.palette;
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final title = Text(
-      l10n.resourceHardware,
-      style: TextStyle(fontSize: 13, color: p.text2),
+    final addresses = [
+      _textRow('ip', l10n.r6IpIpv4),
+      _textRow('ipv6', l10n.r6IpIpv6),
+      _textRow('hostname', l10n.resourceHostname),
+    ];
+    final hardware = ServerFormSection(
+      title: l10n.resourceHardware,
+      toggleKey: const ValueKey('resource-toggle'),
+      collapsible: widget.collapsible,
+      initiallyExpanded: widget.initiallyExpanded,
+      margin: widget.margin,
+      footer: l10n.resourceLocalHelp,
+      children: [
+        _vcpuRow(),
+        _capacityRow(
+          'ramBytes',
+          l10n.uiFormMemory,
+          l10n.resourceMemoryCapacity,
+        ),
+        _capacityRow('diskBytes', l10n.uiFormDisk, l10n.resourceDiskCapacity),
+      ],
     );
-    final inset = widget.margin.horizontal / 2 + 16;
-    if (!widget.collapsible) {
-      return Padding(
-        padding: EdgeInsets.fromLTRB(inset, 22, inset, 7),
-        child: title,
-      );
-    }
-    return Semantics(
-      button: true,
-      expanded: _expanded,
-      label: _expanded ? l10n.uiFormCollapse : l10n.uiFormExpand,
-      excludeSemantics: true,
-      onTap: () => setState(() => _expanded = !_expanded),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          key: const ValueKey('resource-toggle'),
-          onTap: () => setState(() => _expanded = !_expanded),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(inset, 22, inset, 7),
-            child: Row(
-              children: [
-                Expanded(child: title),
-                AnimatedRotation(
-                  turns: _expanded ? .5 : 0,
-                  duration: const Duration(milliseconds: 200),
-                  child: Icon(
-                    Icons.expand_more_rounded,
-                    size: 20,
-                    color: p.text2,
-                  ),
-                ),
-              ],
-            ),
+    final traffic = ServerFormSection(
+      title: l10n.uiFormTraffic,
+      toggleKey: const ValueKey('resource-traffic-toggle'),
+      collapsible: widget.collapsible,
+      initiallyExpanded: widget.initiallyExpanded,
+      margin: widget.margin,
+      footer: l10n.resourceUnlimitedHelp,
+      children: [
+        _capacityRow(
+          'trafficBytes',
+          l10n.uiFormTraffic,
+          l10n.resourceTrafficQuotaLabel,
+        ),
+        Opacity(
+          opacity: widget.enabled ? 1 : .45,
+          child: AppFormRow.pick(
+            key: const ValueKey('resource-traffic-period'),
+            label: l10n.resourceTrafficPeriod,
+            value: _periodText(l10n, _trafficPeriodMonths),
+            onTap: widget.enabled ? _pickPeriod : null,
           ),
         ),
-      ),
+        Semantics(
+          toggled: _unlimited,
+          child: AppSwitchRow(
+            key: const ValueKey('resource-traffic-unlimited'),
+            title: l10n.resourceUnlimitedTraffic,
+            value: _unlimited,
+            onChanged: widget.enabled
+                ? (value) => setState(() => _unlimited = value)
+                : null,
+          ),
+        ),
+      ],
     );
+    return Form(
+      key: formKey,
+      child:
+          widget.builder?.call(addresses, hardware, traffic) ??
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppSection(margin: widget.margin, children: addresses),
+              hardware,
+              traffic,
+            ],
+          ),
+    );
+  }
+}
+
+class ServerFormSection extends StatefulWidget {
+  const ServerFormSection({
+    super.key,
+    required this.title,
+    required this.toggleKey,
+    required this.children,
+    this.footer,
+    this.collapsible = true,
+    this.initiallyExpanded = false,
+    this.margin = const EdgeInsets.symmetric(horizontal: 16),
+  });
+  final String title;
+  final Key toggleKey;
+  final List<Widget> children;
+  final String? footer;
+  final bool collapsible, initiallyExpanded;
+  final EdgeInsets margin;
+
+  @override
+  State<ServerFormSection> createState() => _ServerFormSectionState();
+}
+
+class _ServerFormSectionState extends State<ServerFormSection> {
+  late bool expanded = widget.initiallyExpanded;
+
+  void reveal() {
+    if (!expanded) setState(() => expanded = true);
+  }
+
+  void _toggle() {
+    setState(() => expanded = !expanded);
+    if (!expanded) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !expanded) return;
+      Scrollable.ensureVisible(
+        context,
+        alignment: .1,
+        alignmentPolicy:
+            context.size!.height >
+                Scrollable.of(context).position.viewportDimension * .9
+            ? ScrollPositionAlignmentPolicy.explicit
+            : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final footnote = l10n.resourceLocalHelp;
-    return Form(
-      key: formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _header(),
-          Visibility(
-            visible: _expanded,
-            maintainState: true,
-            child: AppSection(
-              topSpacing: 0,
-              margin: widget.margin,
-              footerWidget: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(footnote, style: context.footnoteStyle),
-                  const SizedBox(height: 6),
-                  Text(
-                    l10n.resourceUnlimitedHelp,
-                    style: context.footnoteStyle,
-                  ),
-                ],
-              ),
-              children: [
-                _vcpuRow(),
-                _capacityRow(
-                  'ramBytes',
-                  l10n.uiFormMemory,
-                  l10n.resourceMemoryCapacity,
-                ),
-                _capacityRow(
-                  'diskBytes',
-                  l10n.uiFormDisk,
-                  l10n.resourceDiskCapacity,
-                ),
-                _capacityRow(
-                  'trafficBytes',
-                  l10n.uiFormTraffic,
-                  l10n.resourceTrafficQuotaLabel,
-                ),
-                Opacity(
-                  opacity: widget.enabled ? 1 : .45,
-                  child: AppFormRow.pick(
-                    key: const ValueKey('resource-traffic-period'),
-                    label: l10n.resourceTrafficPeriod,
-                    value: _periodText(l10n, _trafficPeriodMonths),
-                    onTap: widget.enabled ? _pickPeriod : null,
-                  ),
-                ),
-                Semantics(
-                  toggled: _unlimited,
-                  child: AppSwitchRow(
-                    key: const ValueKey('resource-traffic-unlimited'),
-                    title: l10n.resourceUnlimitedTraffic,
-                    value: _unlimited,
-                    onChanged: widget.enabled
-                        ? (value) => setState(() => _unlimited = value)
-                        : null,
-                  ),
-                ),
-                _textRow('ip', l10n.r6IpIpv4),
-                _textRow('ipv6', l10n.r6IpIpv6),
-                _textRow('hostname', l10n.resourceHostname),
-              ],
+    if (!widget.collapsible) {
+      return AppSection(
+        header: widget.title,
+        margin: widget.margin,
+        footer: widget.footer,
+        children: widget.children,
+      );
+    }
+    return AppSection(
+      margin: widget.margin,
+      topSpacing: 10,
+      footer: expanded ? widget.footer : null,
+      dividers: expanded,
+      children: [
+        Semantics(
+          button: true,
+          expanded: expanded,
+          child: AppRow(
+            key: widget.toggleKey,
+            title: widget.title,
+            onTap: _toggle,
+            trailing: Icon(
+              expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              color: context.palette.text2,
             ),
           ),
-        ],
-      ),
+        ),
+        // Keep the validated FormField states when AppSection inserts dividers.
+        for (final (index, row) in widget.children.indexed)
+          Visibility(
+            key: ValueKey(index),
+            visible: expanded,
+            maintainState: true,
+            child: row,
+          ),
+      ],
     );
   }
 }

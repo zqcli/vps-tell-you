@@ -16,14 +16,17 @@ This comment is not shown.
 
 ### Changed
 
-- Reorganize the server list and details around connections, billing and active filters while retaining the full information and actions
+- See overdue servers and renewals in the next 30 days by date in Due, alongside All and Favorites
+- Check the actual SSH and SFTP destination beside the connection buttons. Enter addresses and billing first, with a prompt before discarding changes
 - Home statistics now open the exact overdue or next-30-days filter, or the Costs tab
-- Costs emphasizes the monthly reference and coverage, with direct access to incomplete-data and missing-rate details
+- Review missing details, exchange rates and due dates separately. Compare the total paid for multiple cycles with the reference price
 - Group the tools into a list and remove the duplicate introduction from Settings while retaining the existing tools, preferences and security entries
 
 ### Fixed
 
-- Label a displayed incomplete home monthly subtotal as the known portion; show — when a required exchange rate is missing
+- Sorting keeps the current filters. Opening monthly costs from Servers shows all groups
+- Keep payment actions within the selected group and ask for confirmation again after changes to the amount, currency or renewal period
+- Review changed SFTP destinations before connecting and confirm before recreating deleted files. Stop unsafe replacements without deleting the original
 - Improve large-text display of home categories, IPv6 and connection details, and complete accessibility semantics for statistics and tool actions
 
 ## 0.8.0 — Unreleased

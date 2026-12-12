@@ -176,6 +176,20 @@ enum FinanceTotalLayout {
   tile,
 }
 
+String originalSubtotals(FinanceTotal total) => total.originals.entries
+    .map((e) => '${e.key} ${formatRational(e.value)}')
+    .join(' · ');
+
+/// A compact figure for the overview. Keep unconverted amounts in their
+/// own currencies when there is no display-currency subtotal.
+String overviewAmount(FinanceTotal total, {bool emptyIsUnknown = false}) {
+  if (emptyIsUnknown && total.total == 0) return '—';
+  if (total.covered == 0 && total.originals.isNotEmpty) {
+    return originalSubtotals(total);
+  }
+  return total.formatted;
+}
+
 class FinanceTotalView extends StatelessWidget {
   const FinanceTotalView({
     super.key,
@@ -197,10 +211,6 @@ class FinanceTotalView extends StatelessWidget {
   bool get _unknownEmpty => emptyIsUnknown && total.total == 0;
   String get _formatted => _unknownEmpty ? '—' : total.formatted;
 
-  String get _originals => total.originals.entries
-      .map((e) => '${e.key} ${formatRational(e.value)}')
-      .join(' · ');
-
   @override
   Widget build(BuildContext context) => switch (layout) {
     FinanceTotalLayout.hero => _hero(context),
@@ -210,6 +220,21 @@ class FinanceTotalView extends StatelessWidget {
 
   Widget _hero(BuildContext context) {
     final p = context.palette;
+    final l10n = context.l10n;
+    if (total.covered == 0) {
+      return Text(
+        total.total == 0
+            ? l10n.financeNoServersInRange
+            : total.missingFx > 0
+            ? l10n.r22CostNoFx(total.currency)
+            : l10n.r22CostNoMonthly,
+        style: TextStyle(
+          color: p.text,
+          fontWeight: FontWeight.w600,
+          fontSize: 22,
+        ),
+      );
+    }
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: FittedBox(
@@ -236,20 +261,14 @@ class FinanceTotalView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              _formatted,
-              style: TextStyle(
-                color: p.text,
-                fontSize: 23,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-                fontFeatures: kTabularFigures,
-              ),
-            ),
+        Text(
+          overviewAmount(total, emptyIsUnknown: emptyIsUnknown),
+          style: TextStyle(
+            color: p.text,
+            fontSize: 16,
+            height: 1.3,
+            fontWeight: FontWeight.w600,
+            fontFeatures: kTabularFigures,
           ),
         ),
         if (!complete)
@@ -321,7 +340,7 @@ class FinanceTotalView extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              context.l10n.financeOriginalSubtotals(_originals),
+              context.l10n.financeOriginalSubtotals(originalSubtotals(total)),
               style: secondary,
             ),
           ),

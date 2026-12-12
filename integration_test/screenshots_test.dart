@@ -183,6 +183,25 @@ Future<void> main() async {
     await shot(tester, 'servers');
   });
 
+  tour('agenda', (tester) async {
+    final ledger = _ledger(tester);
+    final l10n = AppLocalizations.of(tester.element(find.byType(HomeShell)));
+    expect(ledger.listState.filter, ServerFilter.all);
+    await tap(
+      tester,
+      find.descendant(
+        of: find.byKey(const ValueKey('server-category')),
+        matching: find.text(l10n.r22ListDue),
+      ),
+      ensure: false, // Keep the summary above the segment in the screenshot.
+    );
+    expect(ledger.listState.filter, ServerFilter.pending);
+    expect(ledger.listState.dueFilter, DueFilter.all);
+    expect(ledger.visible, isNotEmpty);
+    expect(find.text(l10n.r22ListUpcoming), findsOneWidget);
+    await shot(tester, 'agenda');
+  });
+
   if (_partial) {
     tour('servers-partial', (tester) async {
       final ledger = _ledger(tester);
@@ -214,11 +233,28 @@ Future<void> main() async {
     expect(_ledger(tester).visible, isNotEmpty);
     expect(find.byKey(const ValueKey('server-filter-state')), findsOneWidget);
     await shot(tester, 'servers-metric-next30');
+    await tap(tester, find.byKey(const ValueKey('server-clear-filters')));
+    await tap(tester, find.text(l10n.r21ServersOverdueShort));
+    final ledger = _ledger(tester);
+    expect(ledger.listState.filter, ServerFilter.all);
+    expect(ledger.listState.dueFilter, DueFilter.overdue);
+    expect(find.byKey(const ValueKey('server-filter-state')), findsOneWidget);
+    expect(
+      ledger.visible,
+      unorderedEquals(ledger.active.where((s) => (ledger.dueIn(s) ?? 0) < 0)),
+    );
+    if (ledger.visible.isEmpty) {
+      expect(
+        find.byKey(const ValueKey('server-empty-clear-filters')),
+        findsOneWidget,
+      );
+    }
+    await shot(tester, 'servers-metric-overdue');
   });
 
   tour('servers-dark', (tester) async {
     await tab(tester, 'settings');
-    await tap(tester, find.text(t('外观', 'Appearance')));
+    await tap(tester, find.byKey(const ValueKey('settings-appearance')));
     await tap(
       tester,
       find.byKey(const ValueKey('appearance-dark')),
@@ -227,7 +263,7 @@ Future<void> main() async {
     await tab(tester, 'servers');
     await shot(tester, 'servers-dark');
     await tab(tester, 'settings');
-    await tap(tester, find.text(t('外观', 'Appearance')));
+    await tap(tester, find.byKey(const ValueKey('settings-appearance')));
     await tap(tester, find.byKey(ValueKey('appearance-$_theme')), wait: 1200);
   });
 
@@ -241,8 +277,10 @@ Future<void> main() async {
     await tap(tester, find.byKey(const ValueKey('form-provider')));
     await shot(tester, 'provider-picker');
     await typeText(tester, find.byType(EditableText).last, 'vul');
-    await tap(tester, find.text('Vultr'));
+    await tap(tester, find.byKey(const ValueKey('picker-catalog-vultr')));
     await typeText(tester, find.byKey(const ValueKey('field-name')), 'ams-lab');
+    unfocus();
+    await tap(tester, find.byKey(const ValueKey('form-details-toggle')));
     await typeText(
       tester,
       find.byKey(const ValueKey('field-region')),
@@ -288,6 +326,7 @@ Future<void> main() async {
 
   tour('calculator', (tester) async {
     await tap(tester, find.textContaining('la-ci'));
+    await tap(tester, find.byKey(const ValueKey('server-term-expand')));
     await tap(tester, find.byKey(const ValueKey('server-valuation')));
     await tap(
       tester,
@@ -299,7 +338,11 @@ Future<void> main() async {
 
   tour('reminders', (tester) async {
     await tab(tester, 'settings');
-    await tap(tester, find.text(t('通知权限', 'Notification Access')), wait: 2000);
+    await tap(
+      tester,
+      find.byKey(const ValueKey('settings-notifications')),
+      wait: 2000,
+    );
     await shot(tester, 'reminders');
   });
 
@@ -340,8 +383,10 @@ Future<void> main() async {
   tour('sftp', (tester) async {
     await ensureSsh(tester);
     await tap(tester, find.textContaining('hk-01'));
+    expect(find.textContaining('127.0.0.1:$_sshPort'), findsOneWidget);
+    await shot(tester, 'detail-configured');
     await tap(tester, find.byKey(const ValueKey('server-sftp')), wait: 2500);
-    tester.takeException();
+    expect(tester.takeException(), isNull);
     await acceptHostKey(tester);
     await settle(tester, 2500);
     await shot(tester, 'sftp');
@@ -369,8 +414,8 @@ Future<void> main() async {
     }
 
     await tab(tester, 'settings');
-    await visit('groups', find.text(t('分组管理', 'Manage Groups')));
-    await visit('archived', find.text(t('已归档记录', 'Archived Records')));
+    await visit('groups', find.byKey(const ValueKey('settings-groups')));
+    await visit('archived', find.byKey(const ValueKey('settings-archived')));
     await visit(
       'security',
       find.byKey(const ValueKey('settings-security')),
@@ -381,13 +426,13 @@ Future<void> main() async {
       },
     );
     await visit('proxies', find.byKey(const ValueKey('settings-proxies')));
+    await visit('currency', find.byKey(const ValueKey('settings-rates')));
     await visit(
-      'currency',
-      find.text(t('币种与参考汇率', 'Currencies & Reference Rates')),
+      'appearance',
+      find.byKey(const ValueKey('settings-appearance')),
     );
-    await visit('appearance', find.text(t('外观', 'Appearance')));
     await visit('language', find.byKey(const ValueKey('language-setting')));
-    await visit('backup', find.text(t('台账备份与恢复', 'Ledger Backup & Restore')));
+    await visit('backup', find.byKey(const ValueKey('settings-backup')));
     await visit('privacy', find.byKey(const ValueKey('settings-privacy')));
     await visit(
       'providers',
@@ -414,7 +459,7 @@ Future<void> main() async {
 
     await tab(tester, 'tools');
     await shot(tester, 'audit-tools');
-    await visit('snippets', find.text(t('命令片段', 'Command Snippets')));
+    await visit('snippets', find.byKey(const ValueKey('tools-snippets')));
 
     await tab(tester, 'servers');
     await tap(tester, find.textContaining('hk-01'));
@@ -454,7 +499,12 @@ Future<void> main() async {
         wait: 1200,
       );
       await typeText(tester, find.byType(EditableText).last, 'vul');
-      await tap(tester, find.text('Vultr'), wait: 1200);
+      await tap(
+        tester,
+        find.byKey(const ValueKey('picker-catalog-vultr')),
+        wait: 1200,
+      );
+      await tap(tester, find.byKey(const ValueKey('form-details-toggle')));
       await typeText(
         tester,
         find.byKey(const ValueKey('field-region')),
@@ -468,6 +518,9 @@ Future<void> main() async {
   });
 
   tour('gif-renew', (tester) async {
+    final ledger = _ledger(tester);
+    final server = ledger.active.singleWhere((s) => s.name == 'hk-01');
+    final paymentCount = ledger.payments.length;
     await record(tester, 'renew', () async {
       await tap(tester, find.textContaining('hk-01'), wait: 1500);
       await tap(
@@ -476,7 +529,14 @@ Future<void> main() async {
         wait: 1800,
       );
       await tap(tester, find.byKey(const ValueKey('pay-confirm')), wait: 1200);
-      await tap(tester, find.text(t('保存付款记录', 'Save Payment')), wait: 2500);
+      final save = find.byKey(const ValueKey('save-payment'));
+      expect(save, findsOneWidget);
+      await tap(tester, save, wait: 2500);
+      expect(ledger.payments, hasLength(paymentCount + 1));
+      expect(
+        ledger.byId(server.id)!.dueDate!.compareTo(server.dueDate!),
+        greaterThan(0),
+      );
       // Back to the top of the page, where the renewed due date is.
       await tester.fling(
         find.byType(Scrollable).first,

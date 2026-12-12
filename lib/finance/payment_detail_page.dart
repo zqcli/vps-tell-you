@@ -15,9 +15,11 @@ class PaymentDetailPage extends StatelessWidget {
     super.key,
     required this.controller,
     required this.id,
+    this.groupId,
   });
   final LedgerController controller;
   final String id;
+  final String? groupId;
 
   /// Delete = a voided tombstone (totals exclude it, the idempotency key stays
   /// used). A server renewal can also be rolled back (the default choice) while
@@ -28,15 +30,20 @@ class PaymentDetailPage extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     // The revision on display; the store refuses when the server moved on.
-    final revision = payment.isAccount
+    final server = payment.isAccount
         ? null
-        : controller.byId(payment.serverId!)?.revision;
+        : controller.byId(payment.serverId!);
+    final group = controller.groupName(server?.groupId, l10n: l10n);
+    final target = server == null
+        ? ''
+        : '${l10n.r22PayTarget(server.name, group)}\n${payment.from} → ${payment.until}\n';
     bool? rollback;
     if (!payment.isAccount && controller.canUndoPayment(payment)) {
       await showAppActionMenu<void>(
         context,
         title: l10n.r2FinanceDeleteTitle,
-        message: l10n.r4PayDeleteChoiceMsg(payment.until.toString()),
+        message:
+            '$target${l10n.r4PayDeleteChoiceMsg(payment.until.toString())}',
         actions: [
           AppMenuAction(
             key: const ValueKey('payment-delete-rollback'),
@@ -62,11 +69,12 @@ class PaymentDetailPage extends StatelessWidget {
         title: l10n.r2FinanceDeleteTitle,
         message: payment.isAccount
             ? l10n.r2FinanceDeleteAccountMsg
-            : later.isEmpty
-            ? l10n.r2FinanceDeleteKeepMsg
-            : l10n.r4PayDeleteLaterMsg(
-                later.map((p) => p.until.toString()).join(' · '),
-              ),
+            : target +
+                  (later.isEmpty
+                      ? l10n.r2FinanceDeleteKeepMsg
+                      : l10n.r4PayDeleteLaterMsg(
+                          later.map((p) => p.until.toString()).join(' · '),
+                        )),
         action: l10n.r2FinanceDelete,
         dangerous: true,
       )) {
@@ -75,10 +83,20 @@ class PaymentDetailPage extends StatelessWidget {
     }
     if (rollback == null || !context.mounted) return;
     try {
+      if (server != null) {
+        final current = controller.byId(server.id);
+        if (current == null ||
+            current.groupId != server.groupId ||
+            current.name != server.name ||
+            controller.groupName(current.groupId, l10n: l10n) != group) {
+          throw const LedgerConflict();
+        }
+      }
       await controller.deletePayment(
         payment,
         rollbackRenewal: rollback!,
-        expectedServerRevision: revision,
+        expectedGroupId: server == null ? groupId : server.groupId ?? '',
+        expectedServerRevision: server?.revision,
       );
       if (navigator.mounted) navigator.pop();
       messenger.showSnackBar(SnackBar(content: Text(l10n.r2FinanceDeleted)));
@@ -92,7 +110,11 @@ class PaymentDetailPage extends StatelessWidget {
     final l10n = context.l10n;
     final saved = await showAppModal<bool>(
       context,
-      builder: (_) => PaymentEditForm(controller: controller, payment: payment),
+      builder: (_) => PaymentEditForm(
+        controller: controller,
+        payment: payment,
+        groupId: groupId,
+      ),
     );
     if (saved == true) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.r2FinanceUpdated)));
@@ -103,7 +125,12 @@ class PaymentDetailPage extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
-      final p = controller.payments.where((p) => p.id == id).firstOrNull;
+      final p = controller.payments.where((p) {
+        if (p.id != id) return false;
+        if (groupId == null) return true;
+        final server = p.isAccount ? null : controller.byId(p.serverId!);
+        return server != null && (server.groupId ?? '') == groupId;
+      }).firstOrNull;
       final l10n = context.l10n;
       final palette = context.palette;
       return AppScaffold(
@@ -234,9 +261,11 @@ class PaymentEditForm extends StatefulWidget {
     super.key,
     required this.controller,
     required this.payment,
+    this.groupId,
   });
   final LedgerController controller;
   final PaymentRecord payment;
+  final String? groupId;
   @override
   State<PaymentEditForm> createState() => _PaymentEditFormState();
 }
@@ -276,6 +305,7 @@ class _PaymentEditFormState extends State<PaymentEditForm> {
       await c.mutate(
         () => c.store.editPayment(
           original: widget.payment,
+          expectedGroupId: widget.groupId,
           amount: Money(currency, Money.parseMinor(amount.text)!),
           paidDate: LedgerDate.tryParse(date.text.trim())!,
           note: note.text.trim(),

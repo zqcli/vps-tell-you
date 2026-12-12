@@ -143,6 +143,11 @@ void main() {
       expect(fieldController(tester, 'resource-ramBytes').text, '1.86');
       expect(fieldController(tester, 'resource-diskBytes').text, '50');
       expect(fieldController(tester, 'resource-trafficBytes').text, '1.36');
+      expect(key.currentState!.hasChanges, isFalse);
+      await chooseUnit(tester, 'ramBytes', 'B');
+      expect(key.currentState!.hasChanges, isTrue);
+      await chooseUnit(tester, 'ramBytes', 'GiB');
+      expect(key.currentState!.hasChanges, isFalse);
       final untouched = key.currentState!.validateAndRead()!;
       expect(untouched.ramBytes, 2000000000);
       expect(untouched.diskBytes, 53687091200);
@@ -152,6 +157,7 @@ void main() {
       await fill(tester, 'ramBytes', '1.86');
       expect(key.currentState!.validateAndRead()!.ramBytes, 2000000000);
       await fill(tester, 'ramBytes', '1.87');
+      expect(key.currentState!.hasChanges, isTrue);
       final edited = key.currentState!.validateAndRead()!;
       expect(edited.ramBytes, isNot(2000000000));
       expect(edited.ramBytes, (1.87 * 1073741824).round());

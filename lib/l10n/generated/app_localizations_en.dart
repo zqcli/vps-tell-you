@@ -10,6 +10,216 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get r22ListDue => 'Due';
+
+  @override
+  String get r22ListSortFavorites => 'Starred';
+
+  @override
+  String get r22ListSortDue => 'By date';
+
+  @override
+  String get r22ListSortUpdated => 'Updated';
+
+  @override
+  String get r22ListSearch => 'Search name or address';
+
+  @override
+  String get r22ListVerify => 'Ledger dates · Check service status';
+
+  @override
+  String get r22ListUpcoming => 'Next 30 days';
+
+  @override
+  String r22ListUntil(String date) {
+    return 'Today through $date';
+  }
+
+  @override
+  String get r22ListMissing => 'Missing cost or date';
+
+  @override
+  String get r22ListNoDue => 'No servers overdue or due soon';
+
+  @override
+  String r22ListNext(String date) {
+    return 'Next due: $date';
+  }
+
+  @override
+  String get r22ListViewAll => 'View all';
+
+  @override
+  String get r22ListOther => 'See All for later dates and metered servers.';
+
+  @override
+  String get r22DetailNotifications => 'Notifications & Reminders';
+
+  @override
+  String get r22DetailDenied => 'Notifications not allowed';
+
+  @override
+  String r22DetailCoverage(int scheduled, int uncovered) {
+    return 'Scheduled: $scheduled · Not covered: $uncovered';
+  }
+
+  @override
+  String get r22DetailLedger => 'Ledger address';
+
+  @override
+  String get r22DetailTarget => 'Connection target';
+
+  @override
+  String get r22DetailShared => 'Ledger & connection target';
+
+  @override
+  String get r22DetailSetup => 'Set up SSH';
+
+  @override
+  String get r22DetailConfigure => 'Configure';
+
+  @override
+  String get r22DetailSsh => 'SSH';
+
+  @override
+  String get r22DetailSftp => 'SFTP';
+
+  @override
+  String get r22DetailSftpCredential => 'Choose SFTP credential';
+
+  @override
+  String get r22DetailTerm => 'Current term';
+
+  @override
+  String get r22DetailValuation => 'Term & valuation';
+
+  @override
+  String get r22DetailSecurity => 'Connection & security';
+
+  @override
+  String get r22DetailHardware => 'Hardware & details';
+
+  @override
+  String get r22DetailUnsupported =>
+      'Scheduled notifications unavailable on this device';
+
+  @override
+  String get r22DetailFailed =>
+      'Schedule unverified. Older reminders may still be active.';
+
+  @override
+  String get r22FormDetails => 'Group, purpose, region & OS';
+
+  @override
+  String get r22FormDiscardTitle => 'Discard unsaved server changes?';
+
+  @override
+  String get r22FormContinue => 'Keep Editing';
+
+  @override
+  String get r22FormDiscard => 'Discard Changes';
+
+  @override
+  String r22CostNoFx(String currency) {
+    return 'Can’t convert to $currency yet';
+  }
+
+  @override
+  String get r22CostNoMonthly => 'No monthly estimate yet';
+
+  @override
+  String r22CostIncluded(int covered, int total) {
+    return '$covered of $total servers included';
+  }
+
+  @override
+  String get r22CostMetered => 'Includes usage estimates';
+
+  @override
+  String get r22CostData => 'Add billing details';
+
+  @override
+  String get r22CostFx => 'Add exchange rates';
+
+  @override
+  String get r22CostReview => 'Review overdue or due today';
+
+  @override
+  String r22CostServers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count servers',
+      one: '1 server',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String r22CostEvents(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count renewals',
+      one: '1 renewal',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get r22CostProjected => 'If earlier renewals are paid';
+
+  @override
+  String r22CostSelected(String date) {
+    return 'Projected renewal: $date';
+  }
+
+  @override
+  String r22CostActual(String start, String end) {
+    return 'Next recordable term: $start → $end';
+  }
+
+  @override
+  String r22CostHistory(String name) {
+    return '$name (historical name)';
+  }
+
+  @override
+  String get r22CostStart => 'Start date for estimating due date';
+
+  @override
+  String get r22CostFixed =>
+      'Due date fixed. The start date has no effect. Terms are counted back from the due date to cover the valuation date.';
+
+  @override
+  String get r22CostAuto =>
+      'Start date + one cycle sets the due date. It does not limit the valuation period.';
+
+  @override
+  String get r22PayTotal => 'Total paid';
+
+  @override
+  String r22PayReference(String amount) {
+    return 'List price total: $amount.';
+  }
+
+  @override
+  String r22PaySummary(String amount, int count, String until, String paid) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cycles',
+      one: '1 cycle',
+    );
+    return '$amount · $_temp0 · Renew to $until\nPaid on $paid';
+  }
+
+  @override
+  String r22PayTarget(String name, String group) {
+    return '$name · Group: $group';
+  }
+
+  @override
   String get r22FilesDeleted => 'File Deleted on the Server';
 
   @override

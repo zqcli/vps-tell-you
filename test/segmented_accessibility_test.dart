@@ -13,6 +13,10 @@ void main() {
     required int maxLines,
     required String value,
     required ValueChanged<String> onChanged,
+    Map<String, String> options = const {
+      'all': 'All 10',
+      'favorites': 'Favorites 10',
+    },
   }) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
@@ -42,7 +46,7 @@ void main() {
           body: Align(
             alignment: Alignment.topCenter,
             child: AppSegmented<String>(
-              options: const {'all': 'All 10', 'favorites': 'Favorites 10'},
+              options: options,
               value: value,
               onChanged: onChanged,
               maxLines: maxLines,
@@ -103,6 +107,42 @@ void main() {
       }
     },
   );
+
+  testWidgets('three English segments grow to full height at 320 pt, 2x', (
+    tester,
+  ) async {
+    const options = {
+      'due': 'Due soon',
+      'all': 'All 124',
+      'favorites': 'Favorites 10',
+    };
+    String? selected;
+    await mount(
+      tester,
+      maxLines: 1,
+      value: 'due',
+      onChanged: (v) => selected = v,
+      options: options,
+    );
+    for (final entry in options.entries) {
+      final label = find.text(entry.value);
+      final paragraph = tester.renderObject<RenderParagraph>(label);
+      final painter = TextPainter(
+        text: paragraph.text,
+        textDirection: TextDirection.ltr,
+        textScaler: paragraph.textScaler,
+      )..layout(maxWidth: paragraph.size.width);
+      expect(paragraph.size.height, greaterThanOrEqualTo(painter.height - .1));
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(paragraph.textScaler.scale(13.5), 27);
+      painter.dispose();
+      if (entry.key != 'due') {
+        await tester.tap(label);
+        await tester.pumpAndSettle();
+        expect(selected, entry.key);
+      }
+    }
+  });
 
   testWidgets('default single-line layout and selection stay unchanged', (
     tester,

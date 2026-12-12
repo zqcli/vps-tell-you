@@ -5,6 +5,7 @@ import '../l10n/generated/app_localizations.dart';
 import 'dart:math' as math;
 import 'dart:ui' show SemanticsValidationResult;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
@@ -49,9 +50,10 @@ class ServerForm extends StatefulWidget {
   State<ServerForm> createState() => _ServerFormState();
 }
 
-class _ServerFormState extends State<ServerForm>
-    with LocaleRevalidatingForm<ServerForm> {
+class _ServerFormState extends State<ServerForm> {
   final _resources = GlobalKey<ServerResourceFieldsState>();
+  final _hardware = GlobalKey();
+  final _scroll = ScrollController();
   late final Map<String, TextEditingController> fields;
   late BillingKind billing;
   late String currency;
@@ -66,6 +68,46 @@ class _ServerFormState extends State<ServerForm>
   /// leaving the form never leaves a provider behind.
   ProviderRecord? pendingNew;
   bool saving = false;
+  bool _confirming = false;
+  late final List<Object?> _initialValues;
+
+  // Compare the raw draft, including invalid or temporarily hidden input.
+  List<Object?> get _values => [
+    for (final field in fields.values) field.text,
+    billing,
+    currency,
+    cycle,
+    groupId,
+    selectedProvider?.id,
+    pendingCatalog?.catalogId,
+    pendingNew?.name,
+  ];
+
+  Future<void> _cancel() async {
+    if (saving || _confirming || ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    if (!listEquals(_initialValues, _values) ||
+        _resources.currentState!.hasChanges) {
+      _confirming = true;
+      final l10n = context.l10n;
+      final discard = await showAppActionMenu<bool>(
+        context,
+        title: l10n.r22FormDiscardTitle,
+        cancelLabel: l10n.r22FormContinue,
+        actions: [
+          AppMenuAction(
+            label: l10n.r22FormDiscard,
+            destructive: true,
+            value: true,
+          ),
+        ],
+      );
+      _confirming = false;
+      if (discard != true || !mounted || saving) return;
+    }
+    Navigator.pop(context);
+  }
 
   /// True while the due date is the value derived from start date + cycle (or
   /// still empty). A manual change of the due date turns it off, so later
@@ -97,6 +139,7 @@ class _ServerFormState extends State<ServerForm>
     currency = s?.currency ?? 'USD';
     cycle = s?.cycleMonths ?? 12;
     groupId = s?.groupId;
+    _initialValues = _values;
     final start = s?.startDate, due = s?.dueDate;
     _dueAuto = due == null || (start != null && start.addMonths(cycle) == due);
     _legacyHost = LegacyHost.of(s?.host ?? '');
@@ -107,9 +150,9 @@ class _ServerFormState extends State<ServerForm>
         if (!mounted) {
           return;
         }
-        final hardwareContext = _resources.currentContext;
+        final hardwareContext = _hardware.currentContext;
         if (hardwareContext != null) {
-          Scrollable.ensureVisible(hardwareContext);
+          Scrollable.ensureVisible(hardwareContext, alignment: .12);
         }
       });
     }
@@ -125,6 +168,7 @@ class _ServerFormState extends State<ServerForm>
 
   @override
   void dispose() {
+    _scroll.dispose();
     for (final field in fields.values) {
       field.dispose();
     }
@@ -603,8 +647,7 @@ class _ServerFormState extends State<ServerForm>
 
   Future<void> save() async {
     if (saving || !widget.controller.canMutate) return;
-    validationAttempted = true;
-    final invalid = formKey.currentState!.validateGranularly();
+    final invalid = <FormFieldState<Object?>>{};
     final resources = _resources.currentState?.validateAndRead(
       invalidFields: invalid,
     );
@@ -720,122 +763,142 @@ class _ServerFormState extends State<ServerForm>
               ?.name ??
           l10n.ungrouped;
       return PopScope(
-        canPop: !saving,
-        child: AppScaffold.modal(
-          title: widget.record == null ? l10n.serverAdd : l10n.serverEditTitle,
-          actionLabel: l10n.save,
-          onAction: canSave ? save : null,
-          actionBusy: saving,
-          slivers: [
-            // One non-lazy child keeps every field mounted, so scrolling can
-            // neither discard edits nor prevent validation of off-screen rows.
-            SliverToBoxAdapter(
-              child: Form(
-                key: formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppSection(
-                      header: l10n.serverBasicData,
-                      topSpacing: 8,
-                      children: [
-                        _textRow(
-                          'name',
-                          l10n.serverName,
-                          semanticLabel: l10n.serverName,
-                          hint: l10n.uiFormNameHint,
-                          required: true,
-                        ),
-                        AppFormRow.pick(
-                          key: const ValueKey('form-provider'),
-                          label: l10n.uiFormProvider,
-                          value: providerName,
-                          placeholder: l10n.r7FormProviderNone,
-                          onTap: canChooseProvider ? _pickProvider : null,
-                        ),
-                        AppFormRow.pick(
-                          key: const ValueKey('field-group'),
-                          label: l10n.serverGroup,
-                          value: groupName,
-                          onTap: saving ? null : _pickGroup,
-                        ),
-                        _textRow(
-                          'purpose',
-                          l10n.uiFormPurpose,
-                          semanticLabel: l10n.serverOptionalPurpose,
-                        ),
-                        _textRow(
-                          'region',
-                          l10n.uiFormRegion,
-                          semanticLabel: l10n.serverOptionalRegion,
-                        ),
-                        _textRow(
-                          'os',
-                          l10n.serverOperatingSystem,
-                          semanticLabel: l10n.serverOptionalOs,
-                        ),
-                      ],
-                    ),
-                    ServerResourceFields(
-                      key: _resources,
-                      initial: _initialResources,
-                      enabled: !saving,
-                      collapsible: true,
-                      defaultTrafficPeriodMonths: widget.record == null
-                          ? 1
-                          : null,
-                    ),
-                    AppSection(
-                      header: l10n.serverCostDetails,
-                      footerWidget: _costFootnote(amountLabel),
-                      children: [
-                        _billingRow(),
-                        if (billing != BillingKind.unknown)
-                          _amountRow(amountLabel),
-                        if (billing == BillingKind.prepaid) ...[
-                          _cycleRow(),
-                          _dateRow(
-                            'start',
-                            l10n.serverStartDate,
-                            l10n.serverOptionalStart,
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _cancel();
+        },
+        // The Cupertino sheet's primary scroll controller calls pop directly,
+        // bypassing PopScope. Handle a deliberate pull at the top locally.
+        child: Listener(
+          onPointerUp: (_) {
+            if (_scroll.hasClients && _scroll.offset < -90) _cancel();
+          },
+          child: AppScaffold.modal(
+            controller: _scroll,
+            onCancel: _cancel,
+            title: widget.record == null
+                ? l10n.serverAdd
+                : l10n.serverEditTitle,
+            actionLabel: l10n.save,
+            onAction: canSave ? save : null,
+            actionBusy: saving,
+            slivers: [
+              // One non-lazy child keeps every field mounted, so scrolling can
+              // neither discard edits nor prevent validation of off-screen rows.
+              SliverToBoxAdapter(
+                child: ServerResourceFields(
+                  key: _resources,
+                  initial: _initialResources,
+                  enabled: !saving,
+                  collapsible: true,
+                  initiallyExpanded: widget.focusHardware,
+                  defaultTrafficPeriodMonths: widget.record == null ? 1 : null,
+                  builder: (addresses, hardware, traffic) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppSection(
+                        header: l10n.serverBasicData,
+                        topSpacing: 8,
+                        children: [
+                          _textRow(
+                            'name',
+                            l10n.serverName,
+                            semanticLabel: l10n.serverName,
+                            hint: l10n.uiFormNameHint,
+                            required: true,
                           ),
-                          _dateRow(
-                            'due',
-                            l10n.serverDueDate,
-                            l10n.serverOptionalDue,
+                          AppFormRow.pick(
+                            key: const ValueKey('form-provider'),
+                            label: l10n.uiFormProvider,
+                            value: providerName,
+                            placeholder: l10n.r7FormProviderNone,
+                            onTap: canChooseProvider ? _pickProvider : null,
+                          ),
+                          ...addresses,
+                        ],
+                      ),
+                      AppSection(
+                        header: l10n.serverCostDetails,
+                        footerWidget: _costFootnote(amountLabel),
+                        children: [
+                          _billingRow(),
+                          if (billing != BillingKind.unknown)
+                            _amountRow(amountLabel),
+                          if (billing == BillingKind.prepaid) ...[
+                            _cycleRow(),
+                            _dateRow(
+                              'start',
+                              l10n.serverStartDate,
+                              l10n.serverOptionalStart,
+                            ),
+                            _dateRow(
+                              'due',
+                              l10n.serverDueDate,
+                              l10n.serverOptionalDue,
+                            ),
+                          ],
+                        ],
+                      ),
+                      ServerFormSection(
+                        title: l10n.r22FormDetails,
+                        toggleKey: const ValueKey('form-details-toggle'),
+                        children: [
+                          AppFormRow.pick(
+                            key: const ValueKey('field-group'),
+                            label: l10n.serverGroup,
+                            value: groupName,
+                            onTap: saving ? null : _pickGroup,
+                          ),
+                          _textRow(
+                            'purpose',
+                            l10n.uiFormPurpose,
+                            semanticLabel: l10n.serverOptionalPurpose,
+                          ),
+                          _textRow(
+                            'region',
+                            l10n.uiFormRegion,
+                            semanticLabel: l10n.serverOptionalRegion,
+                          ),
+                          _textRow(
+                            'os',
+                            l10n.serverOperatingSystem,
+                            semanticLabel: l10n.serverOptionalOs,
                           ),
                         ],
-                      ],
-                    ),
-                    AppSection(
-                      header: l10n.serverNotes,
-                      footer: l10n.serverNotesSafety,
-                      children: [
-                        AppRow.custom(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: AppTextField(
-                              key: const ValueKey('field-notes'),
-                              controller: fields['notes'],
-                              enabled: !saving,
-                              maxLength: 4000,
-                              minLines: 3,
-                              maxLines: 8,
-                              hint: l10n.uiFormOptional,
-                              label: l10n.serverOptionalNotes,
-                              textAlign: TextAlign.start,
-                              keyboardType: TextInputType.multiline,
-                              textInputAction: TextInputAction.newline,
+                      ),
+                      KeyedSubtree(key: _hardware, child: hardware),
+                      traffic,
+                      ServerFormSection(
+                        toggleKey: const ValueKey('form-notes-toggle'),
+                        title: l10n.serverNotes,
+                        footer: l10n.serverNotesSafety,
+                        children: [
+                          AppRow.custom(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: AppTextField(
+                                key: const ValueKey('field-notes'),
+                                controller: fields['notes'],
+                                enabled: !saving,
+                                maxLength: 4000,
+                                minLines: 3,
+                                maxLines: 8,
+                                hint: l10n.uiFormOptional,
+                                label: l10n.serverOptionalNotes,
+                                textAlign: TextAlign.start,
+                                keyboardType: TextInputType.multiline,
+                                textInputAction: TextInputAction.newline,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     },

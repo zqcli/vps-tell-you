@@ -12,6 +12,8 @@ import 'package:vps_tell_you/servers/server_detail.dart';
 import 'package:vps_tell_you/servers/server_form.dart';
 import 'package:vps_tell_you/servers/server_management_pages.dart';
 
+import 'support/form_test_helpers.dart';
+
 void main() {
   late Directory directory;
   late LedgerStore store;
@@ -104,15 +106,15 @@ void main() {
       await tester.pumpAndSettle();
       await fill(tester, 'name', 'Unsaved edit');
       await tester.tap(find.text('取消'));
-      await tester.pumpAndSettle();
+      await discardServerChanges(tester);
+      expect(find.byType(ServerDetail), findsOneWidget);
       expect((await store.servers()).single.name, 'My VPS');
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
       await fill(tester, 'name', 'Unsaved back');
-      // The edit form is a modal sheet without a back button; the system back
-      // action dismisses only the topmost route.
       await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+      await discardServerChanges(tester);
+      expect(find.byType(ServerDetail), findsOneWidget);
       expect((await store.servers()).single.name, 'My VPS');
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -125,7 +127,8 @@ void main() {
       await tester.pumpAndSettle();
       await fill(tester, 'name', 'Cancelled new');
       await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+      await discardServerChanges(tester);
+      expect(find.byType(ServerForm), findsNothing);
       expect((await store.servers()).length, 1);
       expect(tester.takeException(), isNull);
     },

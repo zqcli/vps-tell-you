@@ -109,6 +109,7 @@ void main() {
             );
             await tester.pumpAndSettle();
             final all = find.text('${locale == 'en' ? 'All' : '全部'} $total');
+            final due = find.text(locale == 'en' ? 'Due' : '到期');
             final favorites = find.text(
               '${locale == 'en' ? 'Favorites' : '常用'} $favoriteCount',
             );
@@ -170,6 +171,7 @@ void main() {
                 greaterThan(widths[FontWeight.w600]!),
               );
             }
+            expectWhole(due);
             expectWhole(all);
             expectWhole(favorites);
             if (locale == 'en' &&
@@ -201,7 +203,7 @@ void main() {
             expectSelection(all, true);
             expectSelection(favorites, false);
 
-            ledger.listState.updateFilters(category: ServerFilter.pending);
+            await tester.tap(due);
             await tester.pumpAndSettle();
             expect(
               tester
@@ -209,8 +211,9 @@ void main() {
                     control,
                   )
                   .groupValue,
-              isNull,
+              ServerFilter.pending,
             );
+            expectSelection(due, true);
             expectSelection(all, false);
             expectSelection(favorites, false);
 
@@ -223,13 +226,13 @@ void main() {
                     control,
                   )
                   .groupValue,
-              isNull,
+              ServerFilter.all,
             );
-            expectSelection(all, false);
+            expectSelection(all, true);
             expectSelection(favorites, false);
             await tester.tap(favorites);
             await tester.pumpAndSettle();
-            expect(ledger.listState.groupFilter, isNull);
+            expect(ledger.listState.groupFilter, '');
             expect(ledger.listState.filter, ServerFilter.favorites);
             expect(tester.takeException(), isNull);
           } finally {

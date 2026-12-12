@@ -192,6 +192,155 @@ void main() {
     },
   );
 
+  Finder pay(String key) => find.byKey(ValueKey('pay-$key'));
+
+  Future<void> tapRow(WidgetTester tester, Finder row) async {
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> cycles(WidgetTester tester, int n) async {
+    await tapRow(tester, pay('count'));
+    await tapRow(tester, pay('count-$n'));
+  }
+
+  testWidgets('changing currency clears the suggested list price', (
+    tester,
+  ) async {
+    await mount(tester, PaymentForm(controller: controller, server: server));
+    await tapRow(tester, pay('confirm'));
+    await tapRow(tester, pay('currency'));
+    await tapRow(tester, find.text('CNY'));
+    final field = find.descendant(
+      of: pay('amount'),
+      matching: find.byType(EditableText),
+    );
+    expect(tester.widget<EditableText>(field).controller.text, isEmpty);
+    expect(tester.widget<AppSwitchRow>(pay('confirm')).value, isFalse);
+    expect(controller.payments, isEmpty);
+  });
+
+  testWidgets('three cycles cannot silently book the one-cycle default', (
+    tester,
+  ) async {
+    await store.saveServer(
+      ServerRecord.fromMap({...server.toMap(), 'amount_minor': 4999}),
+      isNew: false,
+    );
+    await controller.refresh();
+    await mount(
+      tester,
+      opener(
+        PaymentForm(controller: controller, server: controller.records.single),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await cycles(tester, 3);
+    String amount() => tester
+        .widget<EditableText>(
+          find.descendant(
+            of: pay('amount'),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .controller
+        .text;
+    expect(amount(), isEmpty);
+    expect(find.textContaining('149.97 USD'), findsOneWidget);
+    expect(find.text('保存'), findsNothing);
+    await tapRow(tester, pay('confirm'));
+    await tapRow(tester, find.byKey(const ValueKey('save-payment')));
+    expect(controller.payments, isEmpty);
+    expect(find.text('请输入有效实付金额，0 表示免费').hitTestable(), findsOneWidget);
+    await fill(tester, 'pay-amount', '129.99');
+    await cycles(tester, 2);
+    expect(amount(), '129.99');
+    await fill(tester, 'pay-amount', '0');
+    await cycles(tester, 3);
+    expect(amount(), '0');
+    await fill(tester, 'pay-amount', '88.15');
+    await tapRow(tester, pay('currency'));
+    await tapRow(tester, find.text('EUR'));
+    await cycles(tester, 2);
+    expect(amount(), '88.15');
+    expect(find.textContaining('99.98'), findsNothing);
+    final summary = tester.widget<AppSwitchRow>(pay('confirm')).subtitle!;
+    for (final text in ['88.15 EUR', '2 期', '2029-01-01', '2026-09-23']) {
+      expect(summary, contains(text));
+    }
+    await tapRow(tester, pay('confirm'));
+    await tapRow(tester, find.byKey(const ValueKey('save-payment')));
+    final saved = controller.payments.single;
+    expect(saved.amount.currency, 'EUR');
+    expect(saved.amount.minor, 8815);
+    expect(saved.cycleCount, 2);
+    expect(controller.records.single.amountMinor, 4999);
+  });
+
+  testWidgets(
+    'payment confirmation follows changed values, not rebuild or selection',
+    (tester) async {
+      await mount(tester, PaymentForm(controller: controller, server: server));
+      bool checked() => tester.widget<AppSwitchRow>(pay('confirm')).value;
+      await tapRow(tester, pay('confirm'));
+      await controller.refresh();
+      final amount = tester
+          .widget<EditableText>(
+            find.descendant(
+              of: pay('amount'),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .controller;
+      amount.selection = const TextSelection.collapsed(offset: 1);
+      await tester.pumpAndSettle();
+      expect(checked(), isTrue);
+      await fill(tester, 'pay-amount', '88.15');
+      expect(checked(), isFalse);
+      await tapRow(tester, pay('confirm'));
+      await tapRow(tester, pay('currency'));
+      await tapRow(tester, find.text('EUR'));
+      expect(checked(), isFalse);
+      for (final item in {'date': '2026-09-21', 'note': 'discount'}.entries) {
+        await tapRow(tester, pay('confirm'));
+        await fill(tester, 'pay-${item.key}', item.value);
+        expect(checked(), isFalse);
+      }
+      await tapRow(tester, pay('confirm'));
+      await cycles(tester, 2);
+      expect(checked(), isFalse);
+      await tapRow(tester, find.byKey(const ValueKey('save-payment')));
+      expect(controller.payments, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'with the keyboard open the single save action reveals an offscreen invalid total',
+    (tester) async {
+      await mount(
+        tester,
+        PaymentForm(controller: controller, server: server),
+        scale: 1.5,
+      );
+      await fill(tester, 'pay-amount', '');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 310);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      final save = find.byKey(const ValueKey('save-payment'));
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      expect(save.hitTestable(), findsOneWidget);
+      expect(pay('amount').hitTestable(), findsNothing);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text('请输入有效实付金额，0 表示免费').hitTestable(), findsOneWidget);
+      expect(controller.payments, isEmpty);
+    },
+  );
+
   group('edit and delete from the payment detail page', () {
     Future<PaymentRecord> record({int cycles = 1, String id = 'p1'}) async {
       final current = controller.byId(server.id)!;
@@ -380,6 +529,181 @@ void main() {
         expect(again.until, const LedgerDate(2028, 1, 1));
         expect(
           controller.byId(server.id)!.dueDate,
+          const LedgerDate(2028, 1, 1),
+        );
+      },
+    );
+
+    Future<void> moveOut({bool refresh = true}) async {
+      await store.saveServer(
+        ServerRecord.fromMap({
+          ...controller.byId(server.id)!.toMap(),
+          'group_id': null,
+        }),
+        isNew: false,
+      );
+      if (refresh) await controller.refresh();
+    }
+
+    for (final edit in [false, true]) {
+      testWidgets(
+        'stale group ${edit ? 'edit' : 'delete-only'} cannot write before the next refresh',
+        (tester) async {
+          final payment = await record();
+          await mount(
+            tester,
+            PaymentListPage(controller: controller, groupId: server.groupId),
+          );
+          final row = find.byKey(ValueKey('payment-${payment.id}'));
+          await reveal(tester, row);
+          await tapRow(tester, row);
+          if (edit) {
+            await tapRow(tester, find.byKey(const ValueKey('payment-edit')));
+            await fill(tester, 'edit-amount', '99.98');
+          } else {
+            await tapRow(tester, find.byKey(const ValueKey('payment-delete')));
+            expect(find.textContaining('Production'), findsOneWidget);
+            expect(
+              find.textContaining('2027-01-01 → 2028-01-01'),
+              findsOneWidget,
+            );
+          }
+          await moveOut(refresh: false);
+          await tester.tap(
+            edit
+                ? find.text('保存')
+                : find.byKey(const ValueKey('payment-delete-keep')),
+          );
+          await tester.pumpAndSettle();
+          final stored = (await store.payments()).single;
+          expect(stored.voided, isFalse);
+          expect(stored.amount.minor, 3650);
+          // The edit sheet and the route behind it share a ScaffoldMessenger.
+          expect(find.text('记录已发生变化，请返回后重试').hitTestable(), findsOneWidget);
+        },
+      );
+    }
+
+    testWidgets(
+      'group picker and orphan banner use the same scope including archived history',
+      (tester) async {
+        await store.deletePayment(original: await record());
+        await store.saveServer(
+          ServerRecord.fromMap({
+            ...server.toMap(),
+            'id': 'archived',
+            'name': 'Archived',
+          }),
+          isNew: true,
+        );
+        await controller.refresh();
+        final archived = controller.byId('archived')!;
+        await store.recordPayment(
+          id: 'archived-bill',
+          server: archived,
+          amount: const Money('USD', 3650),
+          paidDate: today,
+          cycleCount: 1,
+          until: renewalDate(archived, 1),
+          confirmed: true,
+        );
+        await controller.refresh();
+        await store.archive(controller.byId('archived')!);
+        await moveOut();
+        for (final group in [server.groupId, '', null]) {
+          await tester.pumpWidget(const SizedBox());
+          await mount(
+            tester,
+            PaymentListPage(
+              controller: controller,
+              groupId: group,
+              serverId: server.id,
+            ),
+          );
+          final inScope = group != server.groupId;
+          expect(
+            find.byKey(const ValueKey('orphan-term-banner')),
+            inScope ? findsOneWidget : findsNothing,
+          );
+          await tapRow(tester, find.byKey(const ValueKey('payment-target')));
+          expect(
+            find.byKey(ValueKey('payment-target-${server.id}')),
+            inScope ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.byKey(const ValueKey('payment-target-archived')),
+            group == '' ? findsNothing : findsOneWidget,
+          );
+          if (group == server.groupId) {
+            await tapRow(
+              tester,
+              find.byKey(const ValueKey('payment-target-archived')),
+            );
+            await reveal(
+              tester,
+              find.byKey(const ValueKey('payment-archived-bill')),
+            );
+          } else {
+            await tapRow(
+              tester,
+              find.byKey(const ValueKey('payment-target-all')),
+            );
+          }
+          expect(
+            find.byKey(const ValueKey('orphan-term-banner')),
+            findsNothing,
+          );
+        }
+      },
+    );
+
+    testWidgets(
+      'a stale picker result cannot select a machine that moved away',
+      (tester) async {
+        await store.deletePayment(original: await record());
+        await controller.refresh();
+        await mount(
+          tester,
+          PaymentListPage(controller: controller, groupId: server.groupId),
+        );
+        await tapRow(tester, find.byKey(const ValueKey('payment-target')));
+        await moveOut();
+        await tester.pumpAndSettle();
+        await tapRow(
+          tester,
+          find.byKey(ValueKey('payment-target-${server.id}')),
+        );
+        expect(find.text('全部付款记录'), findsOneWidget);
+        expect(find.byKey(const ValueKey('orphan-term-banner')), findsNothing);
+        expect(find.text(server.name), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'move while repair confirmation is open invalidates selection and rollback',
+      (tester) async {
+        await store.deletePayment(original: await record());
+        await controller.refresh();
+        await mount(
+          tester,
+          PaymentListPage(
+            controller: controller,
+            groupId: server.groupId,
+            serverId: server.id,
+          ),
+        );
+        await tapRow(tester, find.byKey(const ValueKey('orphan-term-banner')));
+        final message = find.textContaining('2027-01-01 → 2028-01-01').last;
+        expect(tester.widget<Text>(message).data, contains(server.name));
+        expect(tester.widget<Text>(message).data, contains('Production'));
+        await moveOut();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('回退').last);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('orphan-term-banner')), findsNothing);
+        expect(find.text('全部付款记录'), findsOneWidget);
+        expect(
+          (await store.servers()).single.dueDate,
           const LedgerDate(2028, 1, 1),
         );
       },
@@ -746,8 +1070,88 @@ void main() {
     });
 
     testWidgets(
+      'missing FX leaves monthly costs partial and forecast months selectable without fake bars',
+      (tester) async {
+        // The USD annual renewal is unpriced in CNY. Only the CNY usage
+        // estimate contributes to monthly costs, and it generates no renewals.
+        await store.saveServer(
+          ServerRecord(
+            id: 'usage',
+            name: 'Usage',
+            vendor: '',
+            billing: BillingKind.metered,
+            currency: 'CNY',
+            amountMinor: 2800,
+            createdAt: server.createdAt,
+            updatedAt: server.updatedAt,
+          ),
+          isNew: true,
+        );
+        await controller.refresh();
+        await mount(tester, FinancePage(controller: controller));
+        final monthly = find.byKey(const ValueKey('metric-monthly'));
+        expect(
+          find.descendant(
+            of: monthly,
+            matching: find.text('月费用参考 · 已知部分 · CNY'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: monthly, matching: find.text('¥28.00')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: monthly,
+            matching: find.textContaining('2 台中计入 1 台'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: monthly,
+            matching: find.textContaining('USD 3.04'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('finance-missing-fx')),
+          findsOneWidget,
+        );
+
+        await reveal(tester, find.byKey(const ValueKey('forecast-open')));
+        final chart = find.byType(FinanceForecastChart);
+        final months = tester.widget<FinanceForecastChart>(chart).forecast;
+        expect(months, hasLength(6));
+        for (final month in months) {
+          final selector = find.byKey(ValueKey('forecast-${month.month}'));
+          final labels = tester.widgetList<Text>(
+            find.descendant(of: selector, matching: find.byType(Text)),
+          );
+          expect(labels.map((text) => text.data), ['${month.month.month} 月']);
+          expect(
+            find.descendant(of: selector, matching: find.byType(Container)),
+            findsNothing,
+          );
+        }
+        await tester.tap(find.byKey(const ValueKey('forecast-2027-01-01')));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: chart, matching: find.text('USD 36.50')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: chart, matching: find.textContaining('¥')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
       'forecast pill is flush right and bar captions carry the symbol',
       (tester) async {
+        await store.saveFx(const FxSettings(usdToCny: '7', rateDate: today));
         await controller.refresh();
         await mount(tester, FinancePage(controller: controller));
         final chart = find.byKey(const ValueKey('forecast-open'));
@@ -773,14 +1177,13 @@ void main() {
         final captions = tester
             .widgetList<Text>(
               find.descendant(
-                of: find.byKey(
-                  ValueKey('forecast-${const LedgerDate(2026, 9, 1)}'),
-                ),
+                of: find.byKey(const ValueKey('forecast-2027-01-01')),
                 matching: find.byType(Text),
               ),
             )
             .map((t) => t.data!);
-        expect(captions.any((t) => t.startsWith('¥')), isTrue);
+        // USD 36.50 × 7 = CNY 255.50, rounded for the compact bar label.
+        expect(captions, contains('¥256'));
       },
     );
   });
@@ -819,7 +1222,8 @@ void main() {
         find.byKey(const ValueKey('finance-slice-vendor-legacy:Vendor One')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Vendor One · 1 台未归档服务器'), findsOneWidget);
+      expect(find.text('Vendor One（历史名称） · 1 台未归档服务器'), findsOneWidget);
+      expect(controller.providerFor(controller.byId(server.id)!), isNull);
       await tester.pageBack();
       await tester.pumpAndSettle();
       await reveal(tester, find.byKey(const ValueKey('forecast-2027-01-01')));

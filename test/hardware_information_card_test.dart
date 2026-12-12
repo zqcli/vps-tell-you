@@ -93,6 +93,8 @@ void main() {
       );
       await tester.tap(expand);
       await tester.pumpAndSettle();
+      expect(find.text('硬件与资料'), findsOneWidget);
+      expect(find.byType(HardwareInformationCard), findsOneWidget);
       final edit = find.text('编辑硬件');
       await tester.scrollUntilVisible(
         edit,
@@ -102,9 +104,22 @@ void main() {
       await tester.tap(edit);
       await tester.pumpAndSettle();
       expect(find.byType(ServerForm), findsOneWidget);
-      final ip = find.byKey(const ValueKey('resource-hostname'));
-      expect(tester.getRect(ip).top, greaterThan(0));
-      expect(tester.getRect(ip).bottom, lessThan(844));
+      for (final key in [
+        'resource-vcpu',
+        'resource-ramBytes',
+        'resource-diskBytes',
+      ]) {
+        final field = find.byKey(ValueKey(key));
+        expect(field.hitTestable(), findsOneWidget, reason: key);
+        expect(tester.getRect(field).top, greaterThan(0));
+        expect(tester.getRect(field).bottom, lessThan(844));
+      }
+      final hostname = find.byKey(const ValueKey('resource-hostname'));
+      await Scrollable.ensureVisible(tester.element(hostname), alignment: .5);
+      await tester.pumpAndSettle();
+      expect(hostname.hitTestable(), findsOneWidget);
+      expect(tester.getRect(hostname).top, greaterThan(0));
+      expect(tester.getRect(hostname).bottom, lessThan(844));
       expect(
         find.descendant(
           of: find.byType(ServerForm),
@@ -119,6 +134,63 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final memory in [true, false]) {
+    testWidgets(
+      'partial ${memory ? 'memory' : 'disk'} summary keeps its label and legacy details',
+      (tester) async {
+        const capacity = 2 * 1024 * 1024 * 1024;
+        final resources = ServerResources(
+          ramBytes: memory ? capacity : null,
+          diskBytes: memory ? null : capacity,
+        );
+        final date = DateTime.utc(2026, 10, 6);
+        await store.saveServer(
+          ServerRecord(
+            id: 'partial',
+            name: 'Partial',
+            vendor: '',
+            createdAt: date,
+            updatedAt: date,
+            host: 'legacy.example',
+            spec: 'Custom hardware note',
+            resources: resources,
+          ),
+          isNew: true,
+        );
+        await ledger.refresh();
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: appTheme(),
+            home: ServerDetail(controller: ledger, id: 'partial'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final expand = find.byKey(const ValueKey('server-hardware-expand'));
+        await tester.ensureVisible(expand);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: expand,
+            matching: find.text(memory ? '内存容量 2 GiB' : '磁盘容量 2 GiB'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(memory ? '磁盘容量 2 GiB' : '内存容量 2 GiB'), findsNothing);
+        expect(find.text('2 GiB'), findsNothing);
+        expect(find.text('legacy.example'), findsOneWidget);
+        await tester.tap(expand);
+        await tester.pumpAndSettle();
+        expect(find.text('2 GiB'), findsOneWidget);
+        final note = find.text('Custom hardware note');
+        await tester.ensureVisible(note);
+        await tester.pumpAndSettle();
+        expect(note.hitTestable(), findsOneWidget);
+        expect(ledger.byId('partial')!.spec, 'Custom hardware note');
+        expect(ledger.byId('partial')!.host, 'legacy.example');
+      },
+    );
+  }
 
   testWidgets(
     'hardware card shows exact quota, independent period and unknowns',
