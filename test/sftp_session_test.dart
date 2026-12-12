@@ -67,8 +67,17 @@ void main() {
     await work.delete(recursive: true);
   });
 
-  Future<SshFixture> fixture({bool sftp = true}) async {
-    final result = await SshFixture.start(sftpRoot: sftp ? root.path : null);
+  Future<SshFixture> fixture({
+    bool sftp = true,
+    String? fault,
+    bool plain = false,
+  }) async {
+    final result = await SshFixture.start(
+      sftpRoot: sftp ? root.path : null,
+      sftpFault: fault,
+      disablePosixRename: plain,
+      pauseSftpReads: fault == 'reserve',
+    );
     fixtures.add(result);
     return result;
   }
@@ -627,6 +636,92 @@ void main() {
       },
     );
 
+    for (final fault in ['chmod', 'unknown-mode']) {
+      test('permissions verified before writing ($fault)', () async {
+        final remote = await fixture(fault: fault);
+        final session = await connect(remote);
+        final target = inRoot('private')..writeAsStringSync('original');
+        expect(Process.runSync('chmod', ['600', target.path]).exitCode, 0);
+        await expectLater(
+          session.writeText('/private', 'sensitive', overwrite: true),
+          _fails(SftpErrorKind.unsafeReplace),
+        );
+        expect(remote.of('sftp_write'), isEmpty);
+        expect(target.readAsStringSync(), 'original');
+        expect(target.statSync().mode & 0x1ff, 0x180);
+        expect(rootNames(), ['private']);
+        if (fault == 'chmod') {
+          expect(Process.runSync('chmod', ['644', target.path]).exitCode, 0);
+          await session.upload(
+            local('source')..writeAsStringSync('ok'),
+            '/private',
+            overwrite: true,
+          );
+          expect(target.readAsStringSync(), 'ok');
+          expect(target.statSync().mode & 0x1ff, 0x1a4);
+        }
+      });
+    }
+
+    for (final plain in [true, false]) {
+      test('failed text create (plain v3: $plain)', () async {
+        final session = await connect(
+          await fixture(fault: 'write', plain: plain),
+        );
+        await expectLater(
+          session.writeText('/note', 'draft', overwrite: false),
+          _fails(plain ? SftpErrorKind.failed : SftpErrorKind.incompleteCreate),
+        );
+        expect(rootNames(), plain ? isEmpty : ['note']);
+        if (!plain) expect(inRoot('note').readAsStringSync(), 'd');
+      });
+    }
+
+    test('plain v3 refuses a competing creator at rename', () async {
+      final session = await connect(
+        await fixture(fault: 'restore', plain: true),
+      );
+      await expectLater(
+        session.writeText('/note', 'draft', overwrite: false),
+        _fails(SftpErrorKind.exists),
+      );
+      expect(inRoot('note').readAsStringSync(), 'other');
+      expect(rootNames(), ['note']);
+    });
+
+    test('plain v3 creates files and refuses unsafe replacement', () async {
+      final remote = await fixture(plain: true);
+      final session = await connect(remote);
+      final source = local('source')..writeAsStringSync('upload');
+      await session.writeText('/note', 'original', overwrite: false);
+      await session.upload(source, '/new');
+      expect(inRoot('new').readAsStringSync(), 'upload');
+      await expectLater(
+        session.writeText('/note', 'changed', overwrite: true),
+        _fails(SftpErrorKind.unsafeReplace),
+      );
+      await expectLater(
+        session.upload(source, '/note', overwrite: true),
+        _fails(SftpErrorKind.unsafeReplace),
+      );
+      expect(inRoot('note').readAsStringSync(), 'original');
+      expect(rootNames(), ['new', 'note']);
+    });
+
+    test('editing a vanished file cannot implicitly create it', () async {
+      final session = await connect();
+      await expectLater(
+        session.writeText(
+          '/gone',
+          'mine',
+          overwrite: true,
+          requireExisting: true,
+        ),
+        _fails(SftpErrorKind.notFound),
+      );
+      expect(rootNames(), isEmpty);
+    });
+
     test(
       'writeText through a symlink replaces the target, not the link',
       () async {
@@ -815,6 +910,24 @@ void main() {
       expect(rootNames(), isEmpty);
     });
 
+    test(
+      'cancellation after exclusive reservation finishes the commit',
+      () async {
+        final remote = await fixture(fault: 'reserve');
+        final session = await connect(remote);
+        final token = SftpCancelToken();
+        final source = local('source')..writeAsStringSync('complete');
+        final upload = session.upload(source, '/target', cancel: token);
+        await remote.waitFor('sftp_reserved');
+        expect(inRoot('target').lengthSync(), 0);
+        token.cancel();
+        await remote.resumeSftpReads();
+        await upload;
+        expect(inRoot('target').readAsStringSync(), 'complete');
+        expect(rootNames(), ['target']);
+      },
+    );
+
     test('cancelled upload cleans up and keeps an existing target', () async {
       final source = local('big.bin')..writeAsBytesSync(pattern(4 << 20));
       inRoot('target.bin').writeAsStringSync('original');
@@ -838,7 +951,7 @@ void main() {
       expect(inRoot('target.bin').readAsStringSync(), 'original');
       expect(rootNames(), ['target.bin']);
 
-      // Without overwrite the reserved placeholder is removed again.
+      // A cancelled create leaves no placeholder.
       final again = SftpCancelToken();
       calls = 0;
       await expectLater(
@@ -859,6 +972,59 @@ void main() {
       expect(inRoot('ok.txt').readAsStringSync(), 'ok');
     });
 
+    for (final cancel in [false, true]) {
+      test('upload preserves a racing creator (cancel: $cancel)', () async {
+        final session = await connect();
+        final source = local('source')..writeAsBytesSync(pattern(128 << 10));
+        final destination = inRoot('target');
+        final token = SftpCancelToken();
+        var restored = false;
+        await expectLater(
+          session.upload(
+            source,
+            '/target',
+            cancel: token,
+            onProgress: (_, _) {
+              if (restored) return;
+              restored = true;
+              destination.writeAsStringSync('other');
+              if (cancel) token.cancel();
+            },
+          ),
+          _fails(cancel ? SftpErrorKind.cancelled : SftpErrorKind.exists),
+        );
+        expect(destination.readAsStringSync(), 'other');
+        expect(rootNames(), ['target']);
+      });
+    }
+
+    test(
+      'an unrelated replacement at the staging path is left alone',
+      () async {
+        final session = await connect();
+        final source = local('source')..writeAsBytesSync(pattern(128 << 10));
+        final target = inRoot('note')..writeAsStringSync('original');
+        File? replacement;
+        await expectLater(
+          session.upload(
+            source,
+            '/note',
+            overwrite: true,
+            onProgress: (_, _) {
+              if (replacement != null) return;
+              final name = rootNames().singleWhere((n) => n.endsWith('.part'));
+              replacement = inRoot(name)
+                ..deleteSync()
+                ..writeAsStringSync('other');
+            },
+          ),
+          _fails(SftpErrorKind.failed),
+        );
+        expect(target.readAsStringSync(), 'original');
+        expect(replacement!.readAsStringSync(), 'other');
+      },
+    );
+
     test('connection loss during upload leaves no completed target', () async {
       final remote = await fixture();
       final session = await connect(remote);
@@ -874,11 +1040,7 @@ void main() {
         ),
         _fails(SftpErrorKind.connectionLost),
       );
-      expect(
-        inRoot('lost.bin').lengthSync(),
-        0,
-        reason: 'only the placeholder',
-      );
+      expect(inRoot('lost.bin').existsSync(), isFalse);
     });
   });
 

@@ -16,6 +16,8 @@ enum SftpErrorKind {
   permissionDenied,
   notFound,
   exists,
+  unsafeReplace,
+  incompleteCreate,
   notEmpty,
 
   /// A directory where a file was needed, or the other way round.
@@ -164,12 +166,14 @@ abstract class SftpSession {
   });
 
   /// Without [overwrite] an existing path yields [SftpErrorKind.exists].
-  /// The new content is committed by rename, so a failure never leaves a
-  /// half-written target.
+  /// [requireExisting] prevents an edit from falling back to creation.
+  /// Staged except when POSIX rename would overwrite a competing creator.
+  /// [SftpErrorKind.incompleteCreate] means the new file may be partial.
   Future<void> writeText(
     String path,
     String content, {
     required bool overwrite,
+    bool requireExisting = false,
     int maxBytes = sftpDefaultTextLimit,
   });
 

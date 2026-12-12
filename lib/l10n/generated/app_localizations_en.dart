@@ -10,6 +10,27 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get r22FilesDeleted => 'File Deleted on the Server';
+
+  @override
+  String get r22FilesKeepEditing => 'Keep Editing';
+
+  @override
+  String get r22FilesRecreate => 'Recreate';
+
+  @override
+  String get r22FilesRestored =>
+      'A file is back at this path. It wasn’t overwritten. Review it before saving.';
+
+  @override
+  String get r22FilesUnsafeReplace =>
+      'The server can’t safely replace this file. Use a new filename.';
+
+  @override
+  String get r22FilesIncompleteCreate =>
+      'Save failed. The new file may be incomplete. Your draft is still in the editor.';
+
+  @override
   String get language => 'Language';
 
   @override

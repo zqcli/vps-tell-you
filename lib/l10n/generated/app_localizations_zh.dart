@@ -10,6 +10,24 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get r22FilesDeleted => '服务器上的文件已删除';
+
+  @override
+  String get r22FilesKeepEditing => '继续编辑';
+
+  @override
+  String get r22FilesRecreate => '重新创建';
+
+  @override
+  String get r22FilesRestored => '同名文件已恢复，未覆盖。请重新核对。';
+
+  @override
+  String get r22FilesUnsafeReplace => '服务器无法安全替换文件，请使用新文件名。';
+
+  @override
+  String get r22FilesIncompleteCreate => '保存失败，新文件可能不完整。草稿仍在编辑器中。';
+
+  @override
   String get language => '语言';
 
   @override

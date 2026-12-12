@@ -152,11 +152,43 @@ void main() {
       'edited 你好',
     );
     await tester.pump();
+    final readme = File('${root.path}/readme.txt');
+    readme.deleteSync();
     await tester.tap(find.byKey(const ValueKey('sftp-editor-save')));
     await pumpReal(tester);
-    expect(File('${root.path}/readme.txt').readAsStringSync(), 'edited 你好');
+    expect(find.text('/readme.txt'), findsOneWidget);
+    expect(readme.existsSync(), isFalse);
+    readme.writeAsStringSync('restored');
+    await tester.tap(find.text('Recreate'));
+    await pumpReal(tester);
+    expect(readme.readAsStringSync(), 'restored');
+    expect(find.textContaining('wasn’t overwritten'), findsOneWidget);
+    expect(find.text('Saved'), findsNothing);
+    expect(find.text('edited 你好'), findsOneWidget);
+    readme.deleteSync();
+    await tester.tap(find.byKey(const ValueKey('sftp-editor-save')));
+    await pumpReal(tester);
+    await tester.tap(find.text('Recreate'));
+    await pumpReal(tester);
+    expect(readme.readAsStringSync(), 'edited 你好');
+    await tester.enterText(
+      find.byKey(const ValueKey('sftp-editor-field')),
+      'second edit',
+    );
+    await tester.pump();
+    final save = find.byKey(const ValueKey('sftp-editor-save'));
+    await tester.tap(save);
+    await tester.pump();
+    // Rename is visible on disk before the editor's final stat completes.
+    for (var i = 0; i < 100 && save.evaluate().isEmpty; i++) {
+      await pumpReal(tester, 1);
+    }
+    expect(save, findsOneWidget);
+    expect(readme.readAsStringSync(), 'second edit');
     await tester.tap(find.byKey(const ValueKey('sftp-editor-close')));
-    await tester.pumpAndSettle();
+    // Returning from a saved edit refreshes the directory over real I/O.
+    await pumpReal(tester);
+    expect(entry('inbox'), findsOneWidget);
 
     // Delete the (now non-empty) folder recursively.
     await tester.longPress(entry('inbox'));

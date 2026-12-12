@@ -16,6 +16,8 @@ import 'syntax_highlight.dart';
 import 'syntax_highlight_controller.dart';
 import 'terminal_scheme.dart';
 
+enum _RemoteState { unchanged, modified, deleted }
+
 /// Plain-text editor for one remote file (UTF-8, up to 512 KiB).
 ///
 /// Saving first compares the file's size and modification time with what was
@@ -55,7 +57,7 @@ class _SftpTextEditorPageState extends State<SftpTextEditorPage> {
     language: _detected,
   )..addListener(_edited);
   late String _saved = widget.file.text;
-  late int _baseSize = widget.file.size;
+  late int? _baseSize = widget.file.size;
   late DateTime? _baseTime = widget.file.mtime;
   bool _saving = false, _wrote = false, _leaving = false;
 
@@ -181,13 +183,20 @@ class _SftpTextEditorPageState extends State<SftpTextEditorPage> {
     });
   }
 
-  Future<bool> _changedOnServer() async {
+  Future<_RemoteState> _remoteState() async {
     try {
       final now = await widget.session.stat(widget.path);
-      return now.size != _baseSize || now.mtime != _baseTime;
+      return _baseSize != null &&
+              now.size == _baseSize &&
+              now.mtime == _baseTime
+          ? _RemoteState.unchanged
+          : _RemoteState.modified;
     } on SftpException catch (problem) {
-      // Deleted in the meantime: saving simply recreates it.
-      if (problem.kind == SftpErrorKind.notFound) return false;
+      if (problem.kind == SftpErrorKind.notFound) {
+        // A restored file can have the same size and timestamp.
+        _baseSize = null;
+        return _RemoteState.deleted;
+      }
       rethrow;
     }
   }
@@ -197,8 +206,19 @@ class _SftpTextEditorPageState extends State<SftpTextEditorPage> {
     final l10n = context.l10n;
     setState(() => _saving = true);
     try {
-      if (await _changedOnServer()) {
-        if (!mounted) return;
+      final state = await _remoteState();
+      if (!mounted) return;
+      final recreate = state == _RemoteState.deleted;
+      if (recreate) {
+        final confirmed = await showAppActionMenu<bool>(
+          context,
+          title: l10n.r22FilesDeleted,
+          message: widget.path,
+          cancelLabel: l10n.r22FilesKeepEditing,
+          actions: [AppMenuAction(label: l10n.r22FilesRecreate, value: true)],
+        );
+        if (confirmed != true || !mounted) return;
+      } else if (state == _RemoteState.modified) {
         final overwrite = await showAppConfirm(
           context,
           title: l10n.r3SftpConflictTitle,
@@ -209,23 +229,35 @@ class _SftpTextEditorPageState extends State<SftpTextEditorPage> {
         if (!overwrite || !mounted) return;
       }
       final content = _text.text;
-      await widget.session.writeText(widget.path, content, overwrite: true);
-      SftpEntry? after;
-      try {
-        after = await widget.session.stat(widget.path);
-      } on SftpException {
-        // The next save will see a changed file and ask; that is safe.
+      await widget.session.writeText(
+        widget.path,
+        content,
+        overwrite: !recreate,
+        requireExisting: !recreate,
+      );
+      _wrote = true;
+      _baseSize = null;
+      final after = await widget.session.stat(widget.path);
+      if (after.isDir ||
+          (after.size != null && after.size != utf8.encode(content).length)) {
+        throw SftpException(SftpErrorKind.failed, widget.path);
       }
       if (!mounted) return;
       setState(() {
         _saved = content;
-        _baseSize = after?.size ?? utf8.encode(content).length;
-        _baseTime = after?.mtime;
-        _wrote = true;
+        _baseSize = after.size;
+        _baseTime = after.mtime;
       });
       showAppToast(context, l10n.r3SftpSaved);
     } on SftpException catch (problem) {
-      if (mounted) showAppToast(context, sftpErrorText(l10n, problem));
+      if (problem.kind == SftpErrorKind.notFound) _baseSize = null;
+      if (!mounted) return;
+      showAppToast(
+        context,
+        problem.kind == SftpErrorKind.exists
+            ? l10n.r22FilesRestored
+            : sftpErrorText(l10n, problem),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }

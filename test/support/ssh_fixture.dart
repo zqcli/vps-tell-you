@@ -39,6 +39,8 @@ class SshFixture {
 
     /// Holds SFTP read replies until [resumeSftpReads] is called.
     bool pauseSftpReads = false,
+    bool disablePosixRename = false,
+    String? sftpFault,
 
     /// `127.0.0.1` or `::1` (the fixture refuses any other address).
     String bindAddress = '127.0.0.1',
@@ -53,6 +55,8 @@ class SshFixture {
       '${delayAuth.inMilliseconds / 1000}',
       if (sftpRoot != null) ...['--sftp-root', sftpRoot],
       if (pauseSftpReads) '--pause-sftp-reads',
+      if (disablePosixRename) '--disable-posix-rename',
+      if (sftpFault != null) ...['--sftp-fault', sftpFault],
       '--bind',
       bindAddress,
     ]);

@@ -1,5 +1,11 @@
 {
   "@@locale": "en",
+  "r22FilesDeleted": "File Deleted on the Server",
+  "r22FilesKeepEditing": "Keep Editing",
+  "r22FilesRecreate": "Recreate",
+  "r22FilesRestored": "A file is back at this path. It wasn’t overwritten. Review it before saving.",
+  "r22FilesUnsafeReplace": "The server can’t safely replace this file. Use a new filename.",
+  "r22FilesIncompleteCreate": "Save failed. The new file may be incomplete. Your draft is still in the editor.",
   "language": "Language",
   "languageSystem": "Follow system",
   "languageSystemDescription": "If your device language isn’t Chinese or English, the app uses English.",

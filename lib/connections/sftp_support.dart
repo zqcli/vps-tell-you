@@ -23,6 +23,8 @@ String sftpErrorText(AppLocalizations l10n, Object error, {int? maxEntries}) {
     SftpErrorKind.permissionDenied => l10n.r3SftpErrPermission,
     SftpErrorKind.notFound => l10n.r3SftpErrNotFound,
     SftpErrorKind.exists => l10n.r3SftpErrExists,
+    SftpErrorKind.unsafeReplace => l10n.r22FilesUnsafeReplace,
+    SftpErrorKind.incompleteCreate => l10n.r22FilesIncompleteCreate,
     SftpErrorKind.notEmpty => l10n.r3SftpErrNotEmpty,
     SftpErrorKind.wrongType => l10n.r3SftpErrWrongType,
     SftpErrorKind.cancelled => l10n.r3SftpErrCancelled,

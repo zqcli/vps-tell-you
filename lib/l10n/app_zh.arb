@@ -1,5 +1,11 @@
 {
   "@@locale": "zh",
+  "r22FilesDeleted": "服务器上的文件已删除",
+  "r22FilesKeepEditing": "继续编辑",
+  "r22FilesRecreate": "重新创建",
+  "r22FilesRestored": "同名文件已恢复，未覆盖。请重新核对。",
+  "r22FilesUnsafeReplace": "服务器无法安全替换文件，请使用新文件名。",
+  "r22FilesIncompleteCreate": "保存失败，新文件可能不完整。草稿仍在编辑器中。",
   "language": "语言",
   "languageSystem": "跟随系统",
   "languageSystemDescription": "其他系统语言使用 English。",

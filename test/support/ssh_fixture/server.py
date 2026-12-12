@@ -14,6 +14,7 @@ import argparse
 import asyncio
 import base64
 import json
+import os
 import socket
 import struct
 import sys
@@ -156,9 +157,41 @@ class Server(asyncssh.SSHServer):
 
 
 class SftpServer(asyncssh.SFTPServer):
-    def __init__(self, channel, chroot, reads):
+    def __init__(self, channel, chroot, reads, fault):
         super().__init__(channel, chroot=chroot)
         self.reads = reads
+        self.fault = fault
+
+    async def open(self, path, pflags, attrs):
+        file_obj = super().open(path, pflags, attrs)
+        if self.fault == 'reserve' and path == b'/target':
+            event('sftp_reserved')
+            await self.reads.wait()
+        return file_obj
+
+    def fsetstat(self, file_obj, attrs):
+        if self.fault in ('chmod', 'unknown-mode'):
+            raise asyncssh.SFTPPermissionDenied('chmod denied')
+        return super().fsetstat(file_obj, attrs)
+
+    def fstat(self, file_obj):
+        if self.fault == 'unknown-mode':
+            return asyncssh.SFTPAttrs(size=os.fstat(file_obj.fileno()).st_size)
+        return super().fstat(file_obj)
+
+    def write(self, file_obj, offset, data):
+        if self.fault in ('chmod', 'unknown-mode'):
+            event('sftp_write')
+        if self.fault == 'write':
+            super().write(file_obj, offset, data[:1])
+            raise asyncssh.SFTPFailure('short write')
+        return super().write(file_obj, offset, data)
+
+    def rename(self, oldpath, newpath):
+        if self.fault == 'restore' and newpath == b'/note':
+            with open(self.map_path(newpath), 'xb') as restored:
+                restored.write(b'other')
+        return super().rename(oldpath, newpath)
 
     async def read(self, file_obj, offset, size):
         if not self.reads.is_set():
@@ -178,6 +211,9 @@ async def main():
     parser.add_argument("--login-timeout", type=float, default=10)
     parser.add_argument("--sftp-root", default=None)
     parser.add_argument("--pause-sftp-reads", action="store_true")
+    parser.add_argument("--disable-posix-rename", action="store_true")
+    parser.add_argument('--sftp-fault', choices=[
+        'chmod', 'unknown-mode', 'reserve', 'write', 'restore'])
     args = parser.parse_args()
     fixtures = Path(__file__).resolve().parents[2] / "fixtures" / "security"
     host_key = asyncssh.read_private_key(fixtures / args.host_key)
@@ -189,12 +225,19 @@ async def main():
     if not args.pause_sftp_reads:
         sftp_reads.set()
     if args.sftp_root:
+        if args.sftp_fault in ('chmod', 'unknown-mode'):
+            os.umask(0o022)
+        if args.disable_posix_rename:
+            # Each fixture runs in its own process. Advertise only v3 rename.
+            handler = asyncssh.sftp.SFTPServerHandler
+            handler._extensions = [ext for ext in handler._extensions
+                                   if ext[0] != b'posix-rename@openssh.com']
         root = Path(args.sftp_root).resolve()
         if not root.is_dir():
             raise SystemExit("--sftp-root must be an existing directory")
         chroot = str(root).encode("utf-8")
         state["sftp_factory"] = lambda chan: SftpServer(
-            chan, chroot, sftp_reads)
+            chan, chroot, sftp_reads, args.sftp_fault)
     listener = await asyncssh.create_server(
         lambda: Server(state), args.bind, args.port,
         server_host_keys=[host_key], encoding=None, line_editor=False,

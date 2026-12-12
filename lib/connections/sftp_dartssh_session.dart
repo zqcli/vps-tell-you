@@ -310,17 +310,17 @@ class DartSshSftpSession implements SftpSession {
     }
   });
 
-  Future<void> _createExclusive(String path) async {
+  Future<SftpFile> _openExclusive(String path) async {
     try {
-      final file = await _sftp.open(
+      return await _sftp.open(
         path,
         mode:
             SftpFileOpenMode.write |
             SftpFileOpenMode.create |
             SftpFileOpenMode.exclusive,
       );
-      await file.close();
     } on SftpStatusError catch (problem) {
+      if (problem.code == 11) throw SftpException(SftpErrorKind.exists, path);
       await _refine(path, problem, 0);
       rethrow;
     }
@@ -328,7 +328,7 @@ class DartSshSftpSession implements SftpSession {
 
   @override
   Future<void> createEmptyFile(String path) =>
-      _call(path, () => _createExclusive(path));
+      _call(path, () async => (await _openExclusive(path)).close());
 
   @override
   Future<void> rename(String from, String to) async {
@@ -473,23 +473,66 @@ class DartSshSftpSession implements SftpSession {
     String path,
     String content, {
     required bool overwrite,
+    bool requireExisting = false,
     int maxBytes = sftpDefaultTextLimit,
   }) async {
     final bytes = Uint8List.fromList(utf8.encode(content));
     if (bytes.length > maxBytes) {
       throw SftpException(SftpErrorKind.tooLarge, path);
     }
+    if (!overwrite && await _usesPosixRename()) {
+      // Never rename over a restored name. Even if this path is unlinked and
+      // reused during the write, only our exclusive handle is affected.
+      final file = await _call(path, () => _openExclusive(path));
+      try {
+        try {
+          if (bytes.isNotEmpty) await _call(path, () => file.writeBytes(bytes));
+        } finally {
+          await _call(path, file.close);
+        }
+      } on SftpException {
+        // Opening succeeded. Never unlink a path another client may now own.
+        throw SftpException(SftpErrorKind.incompleteCreate, path);
+      }
+      return;
+    }
     return await _put(
       Stream.value(bytes),
       bytes.length,
       path,
       overwrite: overwrite,
+      requireExisting: requireExisting,
       onProgress: null,
       cancel: null,
     );
   }
 
   // -------------------------------------------------------------- transfers
+
+  Future<bool> _usesPosixRename() async =>
+      (await _sftp.handshake).extensions[_posixRename] == '1';
+
+  Future<void> _preservePermissions(
+    SftpFile file,
+    SftpFileAttrs existing,
+    String path,
+  ) async {
+    final original = existing.mode?.value;
+    if (original == null) {
+      throw SftpException(SftpErrorKind.unsafeReplace, path);
+    }
+    try {
+      await file
+          .setStat(SftpFileAttrs(mode: SftpFileMode.value(original & 0xfff)))
+          .timeout(operationTimeout);
+    } on SftpStatusError {
+      // chmod may be disabled even when the default mode is already safe.
+    }
+    final actual = (await _call(path, file.stat)).mode?.value;
+    if (actual == null || (actual & ~original & 0xfff) != 0) {
+      throw SftpException(SftpErrorKind.unsafeReplace, path);
+    }
+  }
 
   String _suffix() =>
       List.generate(8, (_) => _random.nextInt(16).toRadixString(16)).join();
@@ -525,84 +568,47 @@ class DartSshSftpSession implements SftpSession {
     int total,
     String remotePath, {
     required bool overwrite,
+    bool requireExisting = false,
     required SftpProgress? onProgress,
     required SftpCancelToken? cancel,
   }) async {
     _ready(remotePath);
     _throwIfCancelled(cancel);
     final stall = _Stall(stallTimeout, cancel);
-    String? reservation; // zero-byte placeholder created for !overwrite
     String? temp;
     SftpFile? handle;
-    var committed = false;
     try {
       var finalPath = remotePath;
-      SftpFileAttrs? existingMode;
-      if (overwrite) {
-        final existing = await _call(
-          remotePath,
-          () => _lstatOrNull(remotePath),
+      var existing = await _call(remotePath, () => _lstatOrNull(remotePath));
+      if (existing == null && requireExisting) {
+        throw SftpException(SftpErrorKind.notFound, remotePath);
+      }
+      if (existing != null && !overwrite) {
+        throw SftpException(SftpErrorKind.exists, remotePath);
+      }
+      if (existing?.isSymbolicLink ?? false) {
+        finalPath = await _call(remotePath, () => _sftp.absolute(remotePath));
+        existing = await _call(
+          finalPath,
+          () => _sftp.stat(finalPath, followLink: false),
         );
-        if (existing != null) {
-          if (existing.isDirectory) {
-            throw SftpException(SftpErrorKind.wrongType, remotePath);
-          }
-          if (existing.isSymbolicLink) {
-            // Replace the file the link points to, not the link itself.
-            try {
-              finalPath = await _call(
-                remotePath,
-                () => _sftp.absolute(remotePath),
-              );
-            } on SftpException {
-              finalPath = remotePath;
-            }
-          }
-          existingMode = await _call(finalPath, () async {
-            try {
-              return await _sftp.stat(finalPath);
-            } on SftpStatusError {
-              return null;
-            }
-          });
-          if (existingMode?.isDirectory ?? false) {
-            throw SftpException(SftpErrorKind.wrongType, remotePath);
-          }
-        }
-      } else {
-        await _call(remotePath, () => _createExclusive(remotePath));
-        reservation = remotePath;
+      }
+      if (existing != null &&
+          (existing.isDirectory || existing.isSymbolicLink)) {
+        throw SftpException(SftpErrorKind.wrongType, remotePath);
       }
       final partial =
           '${SftpPath.parent(finalPath) == '/' ? '' : SftpPath.parent(finalPath)}'
           '/.${SftpPath.basename(finalPath)}.${_suffix()}.part';
+      final opened = await _call(partial, () => _openExclusive(partial));
       temp = partial;
-      final opened = await _call(
-        partial,
-        () => _sftp.open(
-          partial,
-          mode:
-              SftpFileOpenMode.write |
-              SftpFileOpenMode.create |
-              SftpFileOpenMode.exclusive,
-        ),
-      );
       handle = opened;
-      final mode = existingMode?.mode;
-      if (mode != null) {
-        try {
-          // Keep permission bits of the file being replaced (best effort).
-          await _sftp
-              .setStat(
-                partial,
-                SftpFileAttrs(mode: SftpFileMode.value(mode.value & 0xfff)),
-              )
-              .timeout(operationTimeout);
-        } catch (_) {}
+      if (existing != null) {
+        await _preservePermissions(opened, existing, remotePath);
       }
       stall.arm();
       final writer = opened.write(
-        source,
+        source.where((chunk) => chunk.isNotEmpty),
         onProgress: (done) {
           stall.arm();
           onProgress?.call(done, total);
@@ -616,42 +622,70 @@ class DartSshSftpSession implements SftpSession {
         unawaited(writer.abort().catchError((Object _) {}));
         throw stopped;
       }
+      if (writer.progress != total) {
+        throw SftpException(SftpErrorKind.failed, remotePath);
+      }
       onProgress?.call(total, total);
-      await _call(partial, () => handle!.close());
+      await _call(partial, opened.close);
       handle = null;
       _throwIfCancelled(cancel);
-      final from = partial;
-      final to = finalPath;
-      await _call(to, () async {
+      final staged = await _call(
+        partial,
+        () => _sftp.stat(partial, followLink: false),
+      );
+      if (staged.isSymbolicLink ||
+          staged.isDirectory ||
+          (staged.size != null && staged.size != total)) {
+        // The name no longer identifies the file we wrote. Don't publish it
+        // or remove whatever took its place.
+        temp = null;
+        throw SftpException(SftpErrorKind.failed, remotePath);
+      }
+      _throwIfCancelled(cancel);
+      final posix = await _usesPosixRename();
+      if (existing != null) {
+        final current = await _call(
+          finalPath,
+          () => _sftp.stat(finalPath, followLink: false),
+        );
+        if (current.isDirectory ||
+            current.isSymbolicLink ||
+            current.mode?.value != existing.mode?.value ||
+            current.size != existing.size ||
+            current.modifyTime != existing.modifyTime) {
+          throw SftpException(SftpErrorKind.exists, remotePath);
+        }
+      } else if (!posix &&
+          await _call(finalPath, () => _lstatOrNull(finalPath)) != null) {
+        throw SftpException(SftpErrorKind.exists, remotePath);
+      }
+      _throwIfCancelled(cancel);
+      // Reservation starts the commit. A late cancel must not strand an empty
+      // destination or mask the result of the rename.
+      if (existing == null && posix) await createEmptyFile(finalPath);
+      await _call(finalPath, () async {
         try {
-          await _sftp.rename(from, to);
-        } on SftpStatusError {
-          // Servers without posix-rename refuse to replace: remove, retry.
-          if ((await _sftp.handshake).extensions.containsKey(_posixRename)) {
-            rethrow;
+          await _sftp.rename(partial, finalPath);
+        } on SftpStatusError catch (problem) {
+          if (!posix &&
+              existing != null &&
+              (problem.code == 4 || problem.code == 8)) {
+            throw SftpException(SftpErrorKind.unsafeReplace, remotePath);
           }
-          await _sftp.remove(to);
-          await _sftp.rename(from, to);
+          if (existing == null && !posix) await _refine(finalPath, problem, 0);
+          rethrow;
         }
       });
-      committed = true;
       temp = null;
-      reservation = null;
     } catch (problem) {
       throw _map(problem, remotePath);
     } finally {
       stall.dispose();
-      if (!committed) {
-        await _cleanupRemote(handle, temp, reservation);
-      }
+      if (temp != null) await _cleanupRemote(handle, temp, total);
     }
   }
 
-  Future<void> _cleanupRemote(
-    SftpFile? handle,
-    String? temp,
-    String? reservation,
-  ) async {
+  Future<void> _cleanupRemote(SftpFile? handle, String temp, int total) async {
     if (!isAlive) return;
     const limit = Duration(seconds: 5);
     Future<void> quietly(Future<void> Function() action) async {
@@ -660,9 +694,21 @@ class DartSshSftpSession implements SftpSession {
       } catch (_) {}
     }
 
-    if (handle != null) await quietly(handle.close);
-    if (temp != null) await quietly(() => _sftp.remove(temp));
-    if (reservation != null) await quietly(() => _sftp.remove(reservation));
+    int? size = total;
+    if (handle != null) {
+      size = null;
+      await quietly(() async {
+        size = (await handle.stat()).size;
+      });
+      await quietly(handle.close);
+    }
+    if (size == null) return;
+    await quietly(() async {
+      final current = await _sftp.stat(temp, followLink: false);
+      if (!current.isSymbolicLink && current.size == size) {
+        await _sftp.remove(temp);
+      }
+    });
   }
 
   @override

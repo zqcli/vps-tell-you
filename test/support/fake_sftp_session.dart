@@ -256,10 +256,14 @@ class FakeSftpSession implements SftpSession {
     String path,
     String content, {
     required bool overwrite,
+    bool requireExisting = false,
     int maxBytes = sftpDefaultTextLimit,
   }) async {
     _enter('writeText', path);
     _needParent(path);
+    if (requireExisting && !exists(path)) {
+      throw SftpException(SftpErrorKind.notFound, path);
+    }
     if (!overwrite && exists(path)) {
       throw SftpException(SftpErrorKind.exists, path);
     }

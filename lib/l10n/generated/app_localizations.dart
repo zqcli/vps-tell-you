@@ -98,6 +98,42 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @r22FilesDeleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务器上的文件已删除'**
+  String get r22FilesDeleted;
+
+  /// No description provided for @r22FilesKeepEditing.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续编辑'**
+  String get r22FilesKeepEditing;
+
+  /// No description provided for @r22FilesRecreate.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新创建'**
+  String get r22FilesRecreate;
+
+  /// No description provided for @r22FilesRestored.
+  ///
+  /// In zh, this message translates to:
+  /// **'同名文件已恢复，未覆盖。请重新核对。'**
+  String get r22FilesRestored;
+
+  /// No description provided for @r22FilesUnsafeReplace.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务器无法安全替换文件，请使用新文件名。'**
+  String get r22FilesUnsafeReplace;
+
+  /// No description provided for @r22FilesIncompleteCreate.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败，新文件可能不完整。草稿仍在编辑器中。'**
+  String get r22FilesIncompleteCreate;
+
   /// No description provided for @language.
   ///
   /// In zh, this message translates to:

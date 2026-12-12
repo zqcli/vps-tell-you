@@ -658,6 +658,98 @@ void main() {
   });
 
   group('editor', () {
+    const path = '/home/user/notes.txt';
+    final field = find.byKey(const ValueKey('sftp-editor-field'));
+
+    Future<void> editDeleted(WidgetTester tester) async {
+      await open(tester);
+      await tester.tap(entry('notes.txt'));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'sftp-action-edit');
+      await tester.enterText(field, 'draft');
+      await tester.pump();
+      await fake.deleteFile(path);
+      await tapBusy(tester, 'sftp-editor-save');
+      expect(find.text('服务器上的文件已删除'), findsOneWidget);
+      expect(find.text(path), findsOneWidget);
+      expect(fake.calls, isNot(contains('writeText:$path')));
+    }
+
+    testWidgets('a deleted path requires explicit recreation', (tester) async {
+      await editDeleted(tester);
+      await tapText(tester, '继续编辑');
+      await tapBusy(tester, 'sftp-editor-save');
+      await tester.tapAt(const Offset(10, 80));
+      await tester.pumpAndSettle();
+      expect(fake.calls, isNot(contains('writeText:$path')));
+      expect(fake.exists(path), isFalse);
+      expect(tester.widget<TextField>(field).controller!.text, 'draft');
+      expect(find.text('已保存'), findsNothing);
+      await tapBusy(tester, 'sftp-editor-save');
+      await tapText(tester, '重新创建');
+      expect(fake.text(path), 'draft');
+      expect(fake.calls.where((c) => c == 'writeText:$path'), hasLength(1));
+      expect(find.text('已保存'), findsOneWidget);
+      await tapKey(tester, 'sftp-editor-close');
+      expect(field, findsNothing);
+    });
+
+    testWidgets('a failed recreate preserves the draft and reports the error', (
+      tester,
+    ) async {
+      await editDeleted(tester);
+      fake.failNext['writeText'] = SftpErrorKind.permissionDenied;
+      await tapText(tester, '重新创建');
+      expect(find.text('没有权限'), findsOneWidget);
+      expect(fake.exists(path), isFalse);
+      expect(find.text('已保存'), findsNothing);
+      expect(tester.widget<TextField>(field).controller!.text, 'draft');
+      await tapBusy(tester, 'sftp-editor-save');
+      expect(find.text('重新创建'), findsOneWidget);
+      await tapText(tester, '继续编辑');
+    });
+
+    testWidgets('partial recreation warns and keeps the draft', (tester) async {
+      await editDeleted(tester);
+      fake.failNext['writeText'] = SftpErrorKind.incompleteCreate;
+      await tapText(tester, '重新创建');
+      expect(find.textContaining('新文件可能不完整'), findsOneWidget);
+      expect(find.text('已保存'), findsNothing);
+      expect(tester.widget<TextField>(field).controller!.text, 'draft');
+      await tapBusy(tester, 'sftp-editor-save');
+      await tapText(tester, '继续编辑');
+    });
+
+    testWidgets('failed verification does not mark the draft saved', (
+      tester,
+    ) async {
+      await editDeleted(tester);
+      fake.failNext['stat'] = SftpErrorKind.permissionDenied;
+      await tapText(tester, '重新创建');
+      expect(fake.text(path), 'draft');
+      expect(find.text('没有权限'), findsOneWidget);
+      expect(find.text('已保存'), findsNothing);
+      await tapBusy(tester, 'sftp-editor-save');
+      expect(find.text('服务器上的文件已变化'), findsOneWidget);
+      await tapText(tester, '取消');
+    });
+
+    testWidgets('restoration during confirmation conflicts and stays dirty', (
+      tester,
+    ) async {
+      await editDeleted(tester);
+      fake.file(path, 'other');
+      await tapText(tester, '重新创建');
+      expect(fake.text(path), 'other');
+      expect(find.textContaining('同名文件已恢复'), findsOneWidget);
+      expect(find.text('已保存'), findsNothing);
+      expect(tester.widget<TextField>(field).controller!.text, 'draft');
+      await tapBusy(tester, 'sftp-editor-save');
+      expect(find.text('服务器上的文件已变化'), findsOneWidget);
+      await tapText(tester, '取消');
+      expect(fake.text(path), 'other');
+    });
+
     testWidgets('edit, save, and the list refreshes', (tester) async {
       await open(tester);
       await tester.tap(entry('notes.txt'));
