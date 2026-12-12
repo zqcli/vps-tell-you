@@ -19,8 +19,9 @@ This comment is not shown.
 - See overdue servers and renewals in the next 30 days by date in Due, alongside All and Favorites
 - Check the actual SSH and SFTP destination beside the connection buttons. Enter addresses and billing first, with a prompt before discarding changes
 - Home statistics now open the exact overdue or next-30-days filter, or the Costs tab
+- Costs shows the monthly estimate and the next three renewals first. Tap the heading for the full list. Payment records, remaining value and the calculator are grouped below
 - Review missing details, exchange rates and due dates separately. Compare the total paid for multiple cycles with the reference price
-- Group the tools into a list and remove the duplicate introduction from Settings while retaining the existing tools, preferences and security entries
+- Shorter instructions on server, form, tool and reminder screens keep warnings and confirmations visible
 
 ### Fixed
 

@@ -332,7 +332,6 @@ class _SnippetListPageState extends State<SnippetListPage> {
       return [
         AppEmptyState(
           icon: Icons.bookmarks_outlined,
-          title: l10n.commandSnippets,
           message: l10n.snippetEmptyHelp,
           actions: [
             AppButton(

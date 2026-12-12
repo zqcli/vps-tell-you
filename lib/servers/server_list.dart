@@ -244,14 +244,6 @@ class _ServerListState extends State<ServerList> {
           ),
         ],
       ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(32, 24, 32, 0),
-        child: Text(
-          l10n.serverManualStartHelp,
-          textAlign: TextAlign.center,
-          style: context.footnoteStyle,
-        ),
-      ),
     ];
   }
 
@@ -532,7 +524,7 @@ class _ServerListState extends State<ServerList> {
           compact: true,
           kind: all.isEmpty ? AppEmptyKind.nothing : AppEmptyKind.noResults,
           title: all.isEmpty ? l10n.serverNoUnarchived : l10n.serverNoMatches,
-          message: l10n.serverNoMatchesHelp,
+          message: c.archived.isEmpty ? null : l10n.serverNoMatchesHelp,
           actions: [
             if (all.isNotEmpty)
               AppButton(

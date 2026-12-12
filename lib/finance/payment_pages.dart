@@ -349,11 +349,13 @@ class _PaymentFormState extends State<PaymentForm>
                             l10n.financeExtendFromDue(
                               server.dueDate.toString(),
                             ),
-                            if (price != null && price.currency == currency)
+                            if (count > 1 &&
+                                price != null &&
+                                price.currency == currency)
                               l10n.r22PayReference(
                                 '${Money(currency, price.minor * count).formatted} $currency',
                               ),
-                          ].join(' '),
+                          ].join(' · '),
                           children: [
                             AppFormRow.pick(
                               key: const ValueKey('pay-count'),
@@ -495,12 +497,7 @@ class _PaymentFormState extends State<PaymentForm>
                           onPressed: canSave ? save : null,
                         ),
                       ),
-                      FinanceNote(
-                        [
-                          if (!account) l10n.financeLocalPaymentOnly,
-                          l10n.financeNotReceipt,
-                        ].join(' '),
-                      ),
+                      FinanceNote(l10n.financeNotReceipt),
                     ],
                   ),
                 ],

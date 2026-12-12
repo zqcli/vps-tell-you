@@ -297,6 +297,20 @@ void main() {
     expect(await store.payments(), hasLength(1));
   });
 
+  testWidgets('paid terms never suggest editing locked dates or billing', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.tap(row());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑'));
+    await tester.pumpAndSettle();
+    expect(find.text('已有续费付款：计费方式、周期和日期已锁定。'), findsOneWidget);
+    expect(find.text('0 表示免费。'), findsOneWidget);
+    expect(find.textContaining('到期日默认为'), findsNothing);
+    expect(find.textContaining('不确定选'), findsNothing);
+  });
+
   testWidgets('detail record payment row opens the real payment form', (
     tester,
   ) async {

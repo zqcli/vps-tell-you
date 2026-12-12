@@ -603,6 +603,36 @@ void main() {
     },
   );
 
+  testWidgets('renewal preview limits rows, not the total or the full list', (
+    tester,
+  ) async {
+    for (final day in [15, 14, 13, 12]) {
+      await addPrepaid(
+        id: 'day-$day',
+        currency: 'CNY',
+        amount: 1200,
+        due: LedgerDate(2026, 10, day),
+      );
+    }
+    await ledger.refresh();
+    await mount(tester, language: 'zh', brightness: Brightness.light);
+    final header = find.byKey(const ValueKey('metric-renewals'));
+    expect(
+      find.descendant(of: header, matching: find.text('¥48.00')),
+      findsOneWidget,
+    );
+    expect(find.text('Synthetic day-12'), findsOneWidget);
+    expect(find.text('Synthetic day-14'), findsOneWidget);
+    expect(find.text('Synthetic day-15'), findsNothing);
+    final more = find.byKey(const ValueKey('finance-renewals-all'));
+    await reveal(tester, more);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.byType(RenewalsPage), findsOneWidget);
+    await reveal(tester, find.text('Synthetic day-15'));
+    expect(find.text('Synthetic day-15').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('missing-FX-only warning opens rates; no convertible amount is '
       'shown as zero', (tester) async {
     await addPrepaid(
@@ -639,7 +669,7 @@ void main() {
       findsNothing,
     );
     expect(
-      tester.getSize(find.byKey(const ValueKey('finance-fx-status'))).height,
+      tester.getSize(find.byKey(const ValueKey('finance-missing-fx'))).height,
       greaterThanOrEqualTo(44),
     );
     await reveal(tester, find.byKey(const ValueKey('finance-split')));
@@ -665,13 +695,15 @@ void main() {
       find.descendant(of: monthly, matching: find.text('¥15.00')),
       findsOneWidget,
     );
-    expect(
-      find.descendant(
-        of: monthly,
-        matching: find.text(l10n.financeOriginalSubtotals('EUR 2.00')),
-      ),
-      findsOneWidget,
-    );
+    final rates = find.byKey(const ValueKey('finance-fx-status'));
+    expect(tester.getSize(rates).height, greaterThanOrEqualTo(44));
+    final originals = find.text(l10n.financeOriginalSubtotals('EUR 2.00'));
+    expect(originals, findsNothing);
+    await reveal(tester, monthly);
+    await tester.tap(monthly);
+    await tester.pumpAndSettle();
+    expect(find.byType(FinanceDetailPage), findsOneWidget);
+    expect(originals, findsOneWidget);
     expect(ledger.byId('eur')!.amountMinor, 2400);
     expect(tester.takeException(), isNull);
   });
@@ -1496,10 +1528,9 @@ void main() {
     );
     final row = find.byKey(const ValueKey('finance-renewal-cny'));
     await reveal(tester, row);
-    expect(
-      find.descendant(of: row, matching: find.text('¥120.00 CNY')),
-      findsOneWidget,
-    );
+    final price = find.descendant(of: row, matching: find.text('¥120.00'));
+    expect(price, findsOneWidget);
+    expect(tester.widget<Text>(price).semanticsLabel, '¥120.00 CNY');
     expect(
       find.descendant(of: row, matching: find.textContaining('Approx.')),
       findsNothing,

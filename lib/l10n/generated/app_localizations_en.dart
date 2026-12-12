@@ -10,6 +10,25 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String r23DetailDaysLeft(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days left',
+      one: '1 day left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String r23DetailDaysBefore(String days) {
+    return 'Days before: $days';
+  }
+
+  @override
+  String get r23FormFree => 'Enter 0 for free.';
+
+  @override
   String get r22ListDue => 'Due';
 
   @override
@@ -50,7 +69,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get r22ListViewAll => 'View all';
 
   @override
-  String get r22ListOther => 'See All for later dates and metered servers.';
+  String get r22ListOther => 'Later dates and metered servers are in All.';
 
   @override
   String get r22DetailNotifications => 'Notifications & Reminders';
@@ -129,7 +148,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String r22CostIncluded(int covered, int total) {
-    return '$covered of $total servers included';
+    return '$covered/$total servers included';
   }
 
   @override
@@ -142,7 +161,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get r22CostFx => 'Add exchange rates';
 
   @override
-  String get r22CostReview => 'Review overdue or due today';
+  String get r22CostReview => 'Due today or overdue';
 
   @override
   String r22CostServers(int count) {
@@ -163,11 +182,11 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count renewals',
       one: '1 renewal',
     );
-    return '$_temp0';
+    return 'Next 30 days · $_temp0';
   }
 
   @override
-  String get r22CostProjected => 'If earlier renewals are paid';
+  String get r22CostProjected => 'Assumes prior renewal';
 
   @override
   String r22CostSelected(String date) {
@@ -185,22 +204,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get r22CostStart => 'Start date for estimating due date';
+  String get r22CostStart => 'Start date';
 
   @override
   String get r22CostFixed =>
-      'Due date fixed. The start date has no effect. Terms are counted back from the due date to cover the valuation date.';
+      'Count cycles back from the fixed due date to the valuation date. The start date is ignored.';
 
   @override
   String get r22CostAuto =>
-      'Start date + one cycle sets the due date. It does not limit the valuation period.';
+      'Due date = start date + one cycle. The start date doesn’t limit valuation.';
 
   @override
   String get r22PayTotal => 'Total paid';
 
   @override
   String r22PayReference(String amount) {
-    return 'List price total: $amount.';
+    return 'List price total: $amount';
   }
 
   @override
@@ -211,7 +230,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count cycles',
       one: '1 cycle',
     );
-    return '$amount · $_temp0 · Renew to $until\nPaid on $paid';
+    return 'Paid $amount on $paid\n$_temp0 · New due date: $until';
   }
 
   @override
@@ -307,7 +326,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get powerControlWarning =>
-      'SSH can’t power a stopped server back on, so use the provider’s panel after a shutdown. Restarting or shutting down doesn’t stop provider billing.';
+      'Power on from the provider’s panel, not SSH. Restarting or shutting down doesn’t stop provider billing.';
 
   @override
   String get uiTabsCalculatorTile =>
@@ -368,15 +387,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get r21ToolsSshHint => 'Use a saved server or temporary target';
 
   @override
-  String get r21ToolsSnippetsHint =>
-      'Manage commands; insert into a terminal draft';
+  String get r21ToolsSnippetsHint => 'Draft only. Nothing runs automatically.';
 
   @override
   String get r21ToolsCalculatorHint => 'Estimate freely or use a server term';
 
   @override
   String get r21ToolsPowerHint =>
-      'Restart or shut down over SSH; confirm the target first';
+      'Confirm the target before SSH restart or shutdown';
 
   @override
   String get r21ToolsSftpHint =>
@@ -415,11 +433,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get notificationStatus => 'Notification Access & Reminder Status';
+  String get r23NotificationsAllowed => 'System notifications allowed';
 
   @override
   String reminderLastTimezone(String p0) {
-    return 'Time zone last used to schedule reminders: $p0';
+    return 'Last scheduling time zone: $p0';
   }
 
   @override
@@ -475,7 +493,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get r2TabsCoverageNote =>
-      'The system limits how many reminders can be pending, and reminders more than 366 days out aren’t scheduled.';
+      'Reminders beyond the system limit or more than 366 days away aren’t scheduled.';
 
   @override
   String get r2TabsNoReminderServers => 'Servers without reminders';
@@ -511,15 +529,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get r2TabsEmpty => 'Nothing to show';
 
   @override
-  String get r2TabsNoUpcoming => 'No upcoming reminders';
+  String get r2TabsNoUpcoming =>
+      'No upcoming reminders. Set expiry reminders in server details.';
 
   @override
   String get r2TabsEnableHelp =>
-      'Requires system notifications and per-server reminders to be on.';
+      'Allow notifications and set reminders for each server.';
 
   @override
   String get r2TabsPermissionHelp =>
-      'If you denied permission, turn notifications on in system settings.';
+      'Turn on notifications in system settings.';
 
   @override
   String r2TabsNotifyScheduled(String n) {
@@ -887,7 +906,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appLocalDataHelp =>
-      'Your data stays on this device, and no account is needed. Archiving doesn’t cancel the service or stop billing.';
+      'Data stays on this device. No account needed. Archiving doesn’t cancel the service or stop billing.';
 
   @override
   String get groupSaveFailed =>
@@ -1067,7 +1086,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financeFxScope =>
-      'Affects reference conversions only; no live rates are fetched. Leave blank if unknown.';
+      'Manual rates are for estimates only. No live rates are fetched.';
 
   @override
   String get financeDisplayCurrency => 'Currency for totals';
@@ -1094,7 +1113,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financeFxBasis =>
-      'CNY is the base. Currencies without a rate are left out of totals.';
+      'CNY is the base. Totals exclude currencies without a rate.';
 
   @override
   String get financeSaveFx => 'Save Reference Rates';
@@ -1104,7 +1123,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financeReferenceNote =>
-      'Copies the current renewal details only. The server isn’t changed.';
+      'Copies renewal details without changing the server.';
 
   @override
   String get financeNoPrepaid =>
@@ -1126,11 +1145,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financeIndependentRebuilt =>
-      'Switched to an independent estimate. Service periods are recalculated from the due date and cycle.';
+      'Now estimating independently, counting continuous cycles back from the due date.';
 
   @override
   String get financeIndependentNote =>
-      'Independent estimate; no server needed. Assumes continuous service before the due date.';
+      'No server selected. Assumes continuous service until the due date.';
 
   @override
   String get financeRenewalAmount => 'Renewal price';
@@ -1165,7 +1184,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The due date follows the start date and cycle until you pick a different one.';
 
   @override
-  String get financeAlgorithmTitle => 'Periods and calculation method';
+  String get financeAlgorithmTitle => 'How value is calculated';
 
   @override
   String get financeAlgorithmNote =>
@@ -1213,7 +1232,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financeQuoteNote =>
-      'Estimate only; no transaction is made. Check that the provider allows transfers.';
+      'No transaction is made. Check that the provider allows transfers.';
 
   @override
   String get financeQuoteAmountError =>
@@ -1242,7 +1261,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financeSplitFeeNote =>
-      'The fee is split in minor units; any odd 0.01 goes to the buyer.';
+      'Fees are converted before splitting. The buyer pays any extra 0.01.';
 
   @override
   String get financeCalculateQuote => 'Calculate Quote and Fees';
@@ -1301,12 +1320,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get financeRecordAccountBill => 'Record an Account Bill';
 
   @override
-  String get financeLocalPaymentOnly =>
-      'Saves a local ledger entry only. No payment is made to the provider.';
-
-  @override
   String get financeAccountBillNote =>
-      'A standalone bill, counted once. It isn’t split across periods and creates no service period.';
+      'Counted once, without splitting the bill or adding a service period.';
 
   @override
   String get financeAccountName => 'Account display name';
@@ -1322,7 +1337,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get financePaidCurrency => 'Payment currency';
 
   @override
-  String get financePaidDate => 'Actual payment date';
+  String get financePaidDate => 'Payment date';
 
   @override
   String get financeRenewalCount => 'Renewal cycles';
@@ -1335,7 +1350,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financePaymentRenewalNote =>
-      'The amount paid is saved separately and doesn’t change the renewal price. Whole cycles only.';
+      'The amount paid won’t change the renewal price.';
 
   @override
   String get financeBillStart => 'Billing period start (optional)';
@@ -1348,18 +1363,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financeConfirmAccountPaid =>
-      'I’ve paid the provider and checked the bill amount and dates.';
+      'I paid the provider and checked the bill amount and dates.';
 
   @override
   String get financeConfirmServerPaid =>
-      'I’ve paid the provider and checked the amount paid and new due date.';
+      'I paid the provider and checked these details.';
 
   @override
-  String get financeSavePayment => 'Save Payment';
+  String get financeSavePayment => 'Save Record';
 
   @override
   String get financeNotReceipt =>
-      'This isn’t a payment receipt from the provider, and it doesn’t change auto-renewal settings.';
+      'Local record only, not a provider receipt. Saving won’t charge you or change auto-renewal.';
 
   @override
   String get financePaymentTarget => 'Payment target';
@@ -1380,7 +1395,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get financePaymentDetails => 'Payment breakdown';
 
   @override
-  String get financeArchivedPayment => 'Server archived · Past payments kept';
+  String get financeArchivedPayment => 'Past payments kept';
 
   @override
   String get financeNoPaymentsInRange =>
@@ -1413,7 +1428,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financePaymentHistoryNote =>
-      'Original-currency history. It doesn’t follow renewal prices or exchange rates.';
+      'Renewal prices and exchange rates don’t affect the original amount paid.';
 
   @override
   String get r2FinanceEdit => 'Edit';
@@ -1423,7 +1438,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get r2FinanceEditHint =>
-      'Edits bookkeeping details only. Service periods, due date, and cycles stay as they are.';
+      'Service periods, due date and cycle count stay the same.';
 
   @override
   String get r2FinanceDelete => 'Delete Record';
@@ -1494,7 +1509,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get financeScope => 'Scope';
 
   @override
-  String get financeMonthlyReference => 'Monthly cost reference';
+  String get financeMonthlyReference => 'Est. monthly cost';
 
   @override
   String get r21FinanceScopeCurrency => 'Scope and currency';
@@ -1504,34 +1519,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get r21FinanceRenewalsUnknown =>
-      'Unknown billing or renewal dates are not included.';
+      'Excludes unknown billing or due dates';
 
   @override
-  String get financeMonthlyNotPaid =>
-      'Renewal prices spread monthly, plus metered estimates. Not what you paid this month.';
+  String get financeUpcomingRenewals => 'Renewals in the next 30 days';
 
   @override
-  String get financeUpcomingRenewals => 'Expected renewals in the next 30 days';
+  String r23AllRenewals(int count) {
+    return 'View all $count renewals';
+  }
 
   @override
   String get financeRecentPayments => 'Payment Records';
 
   @override
-  String get financeUnrecordedNotZero =>
-      'No payments recorded yet. That doesn’t mean you haven’t spent anything.';
+  String get financeUnrecordedNotZero => 'No records in the last 30 days';
 
   @override
-  String get financeMonthlyDistribution => 'Monthly cost breakdown';
+  String get financeMonthlyDistribution => 'Monthly breakdown';
 
   @override
   String get financeByVendor => 'By provider';
 
   @override
   String get financeByGroup => 'By group';
-
-  @override
-  String get financeDistributionEmpty =>
-      'Add cost details to see the breakdown.';
 
   @override
   String get financeDistributionNote => 'Tap a category for server details.';
@@ -1541,12 +1552,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Account-level payments aren’t split across groups. Tap a category for details.';
 
   @override
-  String get financeSixMonthTitle =>
-      'Six months from this month · Prepaid renewals';
-
-  @override
-  String get financeForecastNote =>
-      'Forecast at current renewal prices, assuming renewal continues. Excludes metered bills and expired services.';
+  String get financeSixMonthTitle => 'Six-month renewal forecast';
 
   @override
   String get financeMonthlyDetail => 'Monthly Cost Details';
@@ -1645,7 +1651,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financeRulesBody =>
-      'Monthly cost reference: unexpired prepaid renewal prices divided by the cycle length in months, plus metered monthly estimates. Prepaid services are excluded on and after their due date. Missing dates or costs are marked unknown.\n\nRemaining value: the current renewal price prorated by unused days in each known service period. The start date is included and the end date excluded. Future whole periods count at full price; ended periods count as 0. Not applicable to metered billing; unknown when details are insufficient. This isn’t a refundable amount or sale price.\n\nRenewal forecast: assumes continued renewal at the current price and cycle. The next 30 days includes today and the following 29 days. Six months means the rest of this month and the next five calendar months. Expired services aren’t projected forward. Metered bills are excluded. Local usage plans don’t change the forecast.\n\nPayments in the last 30 days: recorded payments from today and the preceding 29 days. The all-groups scope retains payments for archived servers and counts each independent account bill once. Account bills aren’t allocated to groups.\n\nWhen cross-currency rates are missing, only convertible amounts are totaled, while original-currency subtotals are retained. Exact amounts are summed before rounding to minor units. Reference conversions aren’t actual charges.';
+      'Monthly estimate: prepaid renewal prices spread over the cycle, plus monthly metered estimates. Prepaid costs drop out on the due date. Missing dates or costs count as unknown. This is not the amount paid this month.\n\nRemaining value: the renewal price prorated by unused days, including the start date but not the end date. Future periods count in full, past periods as zero. Metered services don’t apply. Missing details mean unknown. This isn’t a refund or sale price.\n\nForecast: assumes renewals at current prices and intervals, regardless of usage plans. Excludes expired and metered services. The next 30 days include today and 29 more days. Six months covers the rest of this month and the next five.\n\nPayments: records from today and the previous 29 days, including archived servers. Account bills count once across all groups and aren’t split between them.\n\nConversions: amounts without a rate appear only in original-currency subtotals. Estimates are rounded after summing.';
 
   @override
   String financeApproxAmount(String amount, String currency) {
@@ -1666,11 +1672,11 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       missing,
       locale: localeName,
-      other: ' · $missing items missing exchange rates',
-      one: ' · 1 item missing an exchange rate',
+      other: ' · $missing missing rates',
+      one: ' · 1 missing rate',
       zero: '',
     );
-    return 'Conversion coverage $covered / $total$_temp0';
+    return '$covered/$total included$_temp0';
   }
 
   @override
@@ -1738,7 +1744,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String financeReferenceBasis(String name) {
-    return 'Uses known periods from $name. Changing the inputs doesn’t change the original server.';
+    return 'Uses known periods from $name without changing the server.';
   }
 
   @override
@@ -1878,7 +1884,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String financeExtendFromDue(String date) {
-    return 'Extends from the current due date, $date.';
+    return 'Whole cycles from the current due date, $date';
   }
 
   @override
@@ -1937,8 +1943,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String financeFxOverview(String currency, String date) {
-    return '$currency reference · Manual rates $date';
+  String financeFxOverview(String date) {
+    return 'Manual rates · $date';
   }
 
   @override
@@ -2666,7 +2672,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverFirstDescription =>
-      'Due dates, costs, and connections in one place.';
+      'Add a server manually to track due dates, costs, and connections.';
 
   @override
   String get serverAddFirst => 'Add Your First Server';
@@ -2683,10 +2689,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverViewDemo => 'View Demo Data First';
-
-  @override
-  String get serverManualStartHelp =>
-      'Already have servers? Start by recording them manually.';
 
   @override
   String get serverSearchHint => 'Search servers';
@@ -2736,8 +2738,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverNoMatches => 'No matching records';
 
   @override
-  String get serverNoMatchesHelp =>
-      'Try changing the filters. You can restore archived records in Settings.';
+  String get serverNoMatchesHelp => 'Restore archived records in Settings.';
 
   @override
   String get uiServersDueSoon => 'Due <30d';
@@ -2790,8 +2791,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get uiServersRowHint =>
-      'Swipe or long-press a server for quick actions';
+  String get uiServersRowHint => 'Swipe or long-press for quick actions';
 
   @override
   String get serverClearFilters => 'Clear Filters';
@@ -2962,11 +2962,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverMeteredValueHelp =>
-      'Metered billing is a monthly estimate; no remaining value is calculated.';
+      'Remaining value isn’t calculated for metered servers.';
 
   @override
   String get serverRenewalValueHelp =>
-      'Remaining value is a reference at the renewal price, not a refund or resale price.';
+      'Estimated at the renewal price, not a refund or resale price.';
 
   @override
   String get serverReminderPlan => 'Reminders & Usage Plan';
@@ -2976,7 +2976,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverUnknownValueHelp =>
-      'Dates or cost details are incomplete. Remaining value is unknown, not 0.';
+      'Missing dates or costs. Remaining value is unknown, not 0.';
 
   @override
   String get serverRecordPayment => 'Record Payment';
@@ -3125,11 +3125,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverOriginalCurrency => 'Original currency';
 
   @override
-  String get serverMonthlyCostEstimate => 'Monthly cost estimate';
+  String get serverMonthlyCostEstimate =>
+      'Monthly estimate only. No payment recorded.';
 
   @override
   String serverRenewalPriceHelp(String p0) {
-    return 'Renewal amount: $p0. Record actual payments separately.';
+    return '$p0. Record payments separately.';
   }
 
   @override
@@ -3171,11 +3172,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverDatesHelp =>
-      'Due date defaults to start date plus cycle; you can change it.';
+      'Due one cycle after the start date unless you change it.';
 
   @override
   String get serverAmountHelp =>
-      '0 means free; choose Unknown if unsure. No payment is recorded.';
+      'Enter 0 for free or choose Unknown if unsure.';
 
   @override
   String get serverOptionalNotes => 'Notes (optional)';
@@ -3296,7 +3297,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tcpTestExplanation =>
-      'Only checks whether a TCP connection opens; no data is sent. Success doesn’t mean SSH login works or the service is healthy.';
+      'Opens a TCP connection without sending data to the target. Success doesn’t verify SSH login or service health.';
 
   @override
   String get tcpAddress => 'IP / domain';
@@ -3323,12 +3324,11 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$p0 seconds',
       one: '1 second',
     );
-    return 'Each test lasts up to $_temp0. Changing the target, leaving this page, or putting the app in the background cancels it.';
+    return 'Timeout: $_temp0. Changing the target, leaving this page or switching apps cancels the test.';
   }
 
   @override
-  String get tcpOneObservation =>
-      'This result reflects only this test, not ongoing status.';
+  String get tcpOneObservation => 'Result at test time only.';
 
   @override
   String get terminalCurrentDirectory => 'Current directory';
@@ -3438,7 +3438,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionIdentityFirst =>
-      'Connect to one server at a time. Your selected credentials are sent only after the host’s identity is verified.';
+      'One server at a time. Authentication starts only after host verification.';
 
   @override
   String get connectionWebPreviewWarning =>
@@ -3496,7 +3496,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionTemporaryChangesHelp =>
-      'Changes on this page apply only to this connection. Passwords or private keys come from saved credentials and aren’t entered or saved again here. In the background the session lasts only as long as the system allows (usually about 30 seconds). Use tmux / screen on the remote server for long-running tasks.';
+      'Changes apply once. Passwords and private keys come from saved credentials. The system limits background sessions, usually to about 30 seconds. For long tasks, use tmux or screen on the server.';
 
   @override
   String get connectionSnippetDraftOnly =>
@@ -3590,22 +3590,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get snippetSelectPreviewHelp =>
-      'Preview first. The snippet is only added to the draft; nothing is sent automatically.';
+      'Preview before inserting into the draft. Nothing is sent automatically.';
 
   @override
   String get snippetPlaintextHelp =>
-      'Snippets are stored as plain text on this device. Don’t save passwords, private keys, or tokens. Choose Insert Snippet in the terminal to add one to a draft.';
+      'Stored as plain text on this device. Don’t save passwords, private keys or tokens. Insert Snippet only adds to the terminal draft.';
 
   @override
   String get snippetAdd => 'Add Snippet';
 
   @override
   String get snippetEmptyHelp =>
-      'No snippets yet. Add templates for commands you use often.';
+      'No snippets yet. Save a command you use often.';
 
   @override
   String snippetCharacterCount(String p0) {
-    return 'Characters: $p0 · Local template';
+    return 'Characters: $p0';
   }
 
   @override
@@ -3638,8 +3638,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get snippetName => 'Snippet name';
 
   @override
-  String get snippetFullContent =>
-      'Full content (preserves original newlines and control characters)';
+  String get snippetFullContent => 'Snippet content';
 
   @override
   String get snippetContentRange =>
@@ -3647,7 +3646,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get snippetExactContentHelp =>
-      'Content is saved exactly, including whitespace and control characters. Check the full preview.';
+      'Spaces, line breaks and control characters are preserved. Check the full preview.';
 
   @override
   String get terminalCopyFailed => 'Couldn’t copy terminal content. Try again.';
@@ -5704,7 +5703,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get r13TcpProxiedNote =>
-      'The proxy reached the target. This only proves the proxy can reach it, not that this device can reach it directly.';
+      'The proxy reached the target. Direct access from this device is unverified.';
 
   @override
   String get r13TcpSourceProxy =>

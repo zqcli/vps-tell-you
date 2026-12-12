@@ -105,6 +105,11 @@ void main() {
 
       // Alpha: due +8 -> leads 7/3/1 at +1, +5, +7 days, all in the future.
       expect(controller.reminders.planned.length, 3);
+      expect(find.text('已允许系统通知'), findsOneWidget);
+      expect(find.text('申请系统通知权限'), findsNothing);
+      expect(find.text('重新检查'), findsOneWidget);
+      expect(find.text(controller.reminders.description), findsNothing);
+      expect(find.text('请在系统设置中开启通知。'), findsNothing);
       expect(find.text('明天'), findsOneWidget);
       expect(find.text('7 天内'), findsOneWidget);
       expect(find.text('Alpha'), findsNWidgets(3));
@@ -196,12 +201,20 @@ void main() {
     expect(find.text('已安排 3 条'), findsOneWidget);
   });
 
+  testWidgets('empty overview points to server settings', (tester) async {
+    final controller = await controllerFor();
+    await mount(tester, NotificationPage(controller: controller));
+    expect(find.text('暂无待发提醒。可在服务器详情中设置到期提醒。'), findsOneWidget);
+  });
+
   testWidgets('denied permission shows no overview', (tester) async {
     platform.permissionValue = ReminderPermission.denied;
     await store.saveServer(server('a', 'Alpha', dueIn: 8), isNew: true);
     final controller = await controllerFor();
     await mount(tester, NotificationPage(controller: controller));
     expect(find.byType(ReminderOverviewBlock), findsNothing);
+    expect(find.text('请在系统设置中开启通知。'), findsOneWidget);
+    expect(find.text('申请系统通知权限'), findsOneWidget);
     expect(find.text('Alpha'), findsNothing);
   });
 

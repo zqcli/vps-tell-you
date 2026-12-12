@@ -70,8 +70,9 @@ class _NotificationPageState extends State<NotificationPage> {
     builder: (context, _) {
       final l10n = context.l10n;
       final reminders = widget.controller.reminders;
+      final ready = reminders.state == ReminderSyncState.ready;
       return AppScaffold(
-        title: l10n.notificationStatus,
+        title: l10n.r22DetailNotifications,
         largeTitle: false,
         children: [
           AppSection(
@@ -80,14 +81,16 @@ class _NotificationPageState extends State<NotificationPage> {
                 : l10n.reminderLastTimezone(reminders.timezoneName.toString()),
             children: [
               _NoteRow(
-                reminders.descriptionFor(l10n),
+                ready
+                    ? l10n.r23NotificationsAllowed
+                    : reminders.descriptionFor(l10n),
                 key: const ValueKey('reminder-status'),
                 color: context.palette.text,
               ),
             ],
           ),
-          _Footnote(l10n.r2TabsEnableHelp),
-          if (reminders.platform.supported) ...[
+          if (reminders.platform.supported && !ready) ...[
+            _Footnote(l10n.r2TabsEnableHelp),
             _ButtonBlock(
               AppButton(
                 expand: true,
@@ -97,7 +100,8 @@ class _NotificationPageState extends State<NotificationPage> {
                 onPressed: requesting ? null : request,
               ),
             ),
-            _Footnote(l10n.r2TabsPermissionHelp),
+            if (reminders.state == ReminderSyncState.denied)
+              _Footnote(l10n.r2TabsPermissionHelp),
           ],
           _ButtonBlock(
             AppButton(
@@ -110,8 +114,7 @@ class _NotificationPageState extends State<NotificationPage> {
                   : reminders.reconcile,
             ),
           ),
-          if (reminders.state == ReminderSyncState.ready)
-            ReminderOverviewBlock(controller: widget.controller),
+          if (ready) ReminderOverviewBlock(controller: widget.controller),
           AppSection(
             children: [
               AppRow(

@@ -8,6 +8,7 @@ import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/finance/calculator_page.dart';
 import 'package:vps_tell_you/finance/payment_pages.dart';
+import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
 import 'package:vps_tell_you/servers/server_detail.dart';
 import 'package:vps_tell_you/servers/server_record.dart';
@@ -67,6 +68,7 @@ void main() {
   Future<void> mount(
     WidgetTester tester, {
     String id = 'one',
+    String locale = 'zh',
     bool settings = false,
   }) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -76,6 +78,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: appTheme(),
+        locale: Locale(locale),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: settings
             ? SettingsPage(controller: ledger)
             : ServerDetail(controller: ledger, id: id),
@@ -100,6 +105,8 @@ void main() {
     (tester) async {
       await mount(tester);
       expect(find.text('到期 2027-01-05'), findsOneWidget);
+      expect(find.text('还有 24 天'), findsOneWidget);
+      expect(find.text('继续使用 · 提前 7、3、1 天 · 09:00'), findsOneWidget);
       expect(find.text('续费金额'), findsOneWidget);
       expect(find.text('记录已付款').hitTestable(), findsOneWidget);
       expect(row('server-valuation'), findsNothing);
@@ -109,6 +116,23 @@ void main() {
       expect(find.byType(CalculatorPage), findsOneWidget);
     },
   );
+  testWidgets('advance reminders stay distinct from the due date', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await store.saveReminderRule(
+        ledger.reminderFor('one')!.copyWith(leadDays: [7, 1, 0]),
+      );
+      await ledger.refresh();
+    });
+    await mount(tester, locale: 'en');
+    expect(find.text('Due 2027-01-05'), findsOneWidget);
+    expect(find.text('24 days left'), findsOneWidget);
+    expect(
+      find.text('Keep using · Days before: 7, 1 · On the due date · 09:00'),
+      findsOneWidget,
+    );
+  });
   for (final (key, page) in [
     ('server-quick-payment', PaymentForm),
     ('server-payments', PaymentListPage),

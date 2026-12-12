@@ -574,7 +574,7 @@ class _ServerFormState extends State<ServerForm> {
         },
       );
 
-  Widget _costFootnote(String amountLabel) {
+  Widget _costFootnote() {
     final l10n = context.l10n;
     final style = context.footnoteStyle;
     final notes = <Widget>[
@@ -591,17 +591,18 @@ class _ServerFormState extends State<ServerForm> {
                 : '${Money(currency, minor).decimal} $currency · ';
             final period = billing == BillingKind.metered
                 ? l10n.serverMonthlyCostEstimate
-                : l10n.serverRenewalPriceHelp(
-                    _cycleDescription(cycle, l10n).toString(),
-                  );
+                : l10n.serverRenewalPriceHelp(_cycleDescription(cycle, l10n));
             // Keep the complete amount readable even while a narrow
             // single-line editor scrolls its digits at larger text sizes.
             return Text('$amount$period', style: style);
           },
         ),
-        if (billing == BillingKind.prepaid)
+        if (billing == BillingKind.prepaid && !termsLocked && _dueAuto)
           Text(l10n.serverDatesHelp, style: style),
-        Text(l10n.serverAmountHelp, style: style),
+        Text(
+          termsLocked ? l10n.r23FormFree : l10n.serverAmountHelp,
+          style: style,
+        ),
       ],
     ];
     return Column(
@@ -819,7 +820,7 @@ class _ServerFormState extends State<ServerForm> {
                       ),
                       AppSection(
                         header: l10n.serverCostDetails,
-                        footerWidget: _costFootnote(amountLabel),
+                        footerWidget: _costFootnote(),
                         children: [
                           _billingRow(),
                           if (billing != BillingKind.unknown)

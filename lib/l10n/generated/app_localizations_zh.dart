@@ -10,6 +10,19 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String r23DetailDaysLeft(int days) {
+    return '还有 $days 天';
+  }
+
+  @override
+  String r23DetailDaysBefore(String days) {
+    return '提前 $days 天';
+  }
+
+  @override
+  String get r23FormFree => '0 表示免费。';
+
+  @override
   String get r22ListDue => '到期';
 
   @override
@@ -39,7 +52,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r22ListMissing => '待补费用或日期';
 
   @override
-  String get r22ListNoDue => '没有已过期或近期到期的服务器';
+  String get r22ListNoDue => '暂无已过期或近期到期的服务器';
 
   @override
   String r22ListNext(String date) {
@@ -50,7 +63,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r22ListViewAll => '查看全部';
 
   @override
-  String get r22ListOther => '远期到期和按量计费的服务器请在「全部」查看。';
+  String get r22ListOther => '更晚到期和按量计费的服务器在「全部」中。';
 
   @override
   String get r22DetailNotifications => '通知与提醒';
@@ -127,7 +140,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String r22CostIncluded(int covered, int total) {
-    return '$total 台中计入 $covered 台';
+    return '已计入 $covered/$total 台';
   }
 
   @override
@@ -140,7 +153,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r22CostFx => '补汇率';
 
   @override
-  String get r22CostReview => '核对已过期或今天到期';
+  String get r22CostReview => '核对已到期服务';
 
   @override
   String r22CostServers(int count) {
@@ -149,11 +162,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String r22CostEvents(int count) {
-    return '$count 笔';
+    return '未来 30 天预计续费 · $count 笔';
   }
 
   @override
-  String get r22CostProjected => '若前期已续 · 预计再续';
+  String get r22CostProjected => '假设上期已续费';
 
   @override
   String r22CostSelected(String date) {
@@ -171,25 +184,25 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get r22CostStart => '开始日（辅助推算到期日）';
+  String get r22CostStart => '开始日';
 
   @override
-  String get r22CostFixed => '到期日已固定，开始日不参与估值。服务期从到期日按周期倒推至覆盖估值日。';
+  String get r22CostFixed => '从固定到期日按周期倒推至估值日，忽略开始日。';
 
   @override
-  String get r22CostAuto => '开始日加一个周期推算到期日，开始日不限制估值区间。';
+  String get r22CostAuto => '到期日为开始日后一个周期。开始日不限制估值范围。';
 
   @override
-  String get r22PayTotal => '本次实付总额';
+  String get r22PayTotal => '实付总额';
 
   @override
   String r22PayReference(String amount) {
-    return '按标价共 $amount。';
+    return '标价合计 $amount';
   }
 
   @override
   String r22PaySummary(String amount, int count, String until, String paid) {
-    return '$amount · $count 期 · 续至 $until\n付款日期 $paid';
+    return '$paid 实付 $amount\n$count 期 · 续至 $until';
   }
 
   @override
@@ -276,7 +289,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get powerControl => '电源控制';
 
   @override
-  String get powerControlWarning => '关机后无法通过 SSH 开机，需使用厂商面板。重启或关机不会停止厂商计费。';
+  String get powerControlWarning => 'SSH 无法开机，请用厂商面板。重启或关机后仍会计费。';
 
   @override
   String get uiTabsCalculatorTile => '独立试算或引用服务器，可导出不含隐私的图片';
@@ -336,13 +349,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r21ToolsSshHint => '连接已保存服务器或临时目标';
 
   @override
-  String get r21ToolsSnippetsHint => '管理常用命令，仅插入终端草稿';
+  String get r21ToolsSnippetsHint => '仅插入终端草稿，不自动执行';
 
   @override
   String get r21ToolsCalculatorHint => '独立试算，或引用服务器账期';
 
   @override
-  String get r21ToolsPowerHint => '经 SSH 重启或关机，执行前需确认目标';
+  String get r21ToolsPowerHint => 'SSH 重启或关机前需确认目标';
 
   @override
   String get r21ToolsSftpHint => '文件传输请从服务器详情或已连接终端进入。';
@@ -374,11 +387,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get notificationStatus => '通知权限与提醒状态';
+  String get r23NotificationsAllowed => '已允许系统通知';
 
   @override
   String reminderLastTimezone(String p0) {
-    return '最近安排提醒时使用的时区：$p0';
+    return '上次安排提醒的时区：$p0';
   }
 
   @override
@@ -388,7 +401,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get requestNotificationPermission => '申请系统通知权限';
 
   @override
-  String get checkReminderStatus => '重新核对提醒状态';
+  String get checkReminderStatus => '重新检查';
 
   @override
   String get reminderCoverage => '提醒范围';
@@ -433,7 +446,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r2TabsNotCoveredPill => '未覆盖';
 
   @override
-  String get r2TabsCoverageNote => '系统对待发送的提醒数量有上限，超过上限或 366 天以后的提醒不会安排。';
+  String get r2TabsCoverageNote => '超过系统数量上限或 366 天后的提醒暂未安排。';
 
   @override
   String get r2TabsNoReminderServers => '未提醒的服务器';
@@ -469,13 +482,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r2TabsEmpty => '没有符合条件的项目';
 
   @override
-  String get r2TabsNoUpcoming => '暂无即将提醒';
+  String get r2TabsNoUpcoming => '暂无待发提醒。可在服务器详情中设置到期提醒。';
 
   @override
-  String get r2TabsEnableHelp => '需同时开启系统通知和各服务器的提醒。';
+  String get r2TabsEnableHelp => '请开启系统通知，并为每台服务器设置提醒。';
 
   @override
-  String get r2TabsPermissionHelp => '已拒绝时，请到系统设置中开启通知。';
+  String get r2TabsPermissionHelp => '请在系统设置中开启通知。';
 
   @override
   String r2TabsNotifyScheduled(String n) {
@@ -810,7 +823,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get appLocalDataHelp => '数据仅保存在本机，无需账号。归档不会取消服务或停止扣费。';
+  String get appLocalDataHelp => '数据仅存本机，无需账号。归档不会取消服务或停止扣费。';
 
   @override
   String get groupSaveFailed => '未能保存分组。请检查名称是否重复，再重试。';
@@ -980,7 +993,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeFxTitle => '币种与参考汇率';
 
   @override
-  String get financeFxScope => '仅影响参考折算，不联网取汇率；留空表示未知。';
+  String get financeFxScope => '汇率手动填写，仅供折算，不联网获取。';
 
   @override
   String get financeDisplayCurrency => '合计显示币种';
@@ -1004,7 +1017,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financePastDateError => '请输入不晚于今天的有效日期';
 
   @override
-  String get financeFxBasis => '以 CNY 为基准；缺少汇率的币种不计入合计。';
+  String get financeFxBasis => '以 CNY 为基准。缺少汇率的币种不计入合计。';
 
   @override
   String get financeSaveFx => '保存参考汇率';
@@ -1013,7 +1026,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeReferenceTitle => '引用服务器资料';
 
   @override
-  String get financeReferenceNote => '仅复制当前续费资料，不会修改原服务器。';
+  String get financeReferenceNote => '只复制续费资料，不修改服务器。';
 
   @override
   String get financeNoPrepaid => '暂无预付费服务器，可使用独立试算。';
@@ -1032,10 +1045,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeReferenceServer => '引用服务器';
 
   @override
-  String get financeIndependentRebuilt => '已切换为独立试算，按到期日和周期重新推算服务期。';
+  String get financeIndependentRebuilt => '已改为独立试算，从到期日按周期倒推连续服务期。';
 
   @override
-  String get financeIndependentNote => '独立试算，无需添加服务器；假设到期日前服务连续。';
+  String get financeIndependentNote => '不引用服务器时，假设到期前服务连续。';
 
   @override
   String get financeRenewalAmount => '每周期续费金额';
@@ -1068,7 +1081,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r6CalcDueAutoNote => '到期日按开始日期和周期自动推算；手动选择其他日期后不再自动更新。';
 
   @override
-  String get financeAlgorithmTitle => '周期与算法说明';
+  String get financeAlgorithmTitle => '估值方法';
 
   @override
   String get financeAlgorithmNote =>
@@ -1111,7 +1124,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeQuoteTitle => '转让报价试算 · 可选';
 
   @override
-  String get financeQuoteNote => '仅按报价和手续费试算，不执行交易；请自行确认厂商是否允许转让。';
+  String get financeQuoteNote => '试算不会发起交易。请向厂商确认能否转让。';
 
   @override
   String get financeQuoteAmountError => '请输入 0 或正数报价';
@@ -1138,7 +1151,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeSplitFee => '各承担一半';
 
   @override
-  String get financeSplitFeeNote => '手续费先折算到分再均摊，不能均分的 0.01 由买方承担。';
+  String get financeSplitFeeNote => '均摊时先折算到分，多出的 0.01 由买方承担。';
 
   @override
   String get financeCalculateQuote => '计算报价与费用';
@@ -1189,10 +1202,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeRecordAccountBill => '记录账户账单';
 
   @override
-  String get financeLocalPaymentOnly => '仅本地记账，不向厂商发起支付。';
-
-  @override
-  String get financeAccountBillNote => '独立账单，仅计一次；不分摊，不产生服务期。';
+  String get financeAccountBillNote => '账单只计一次，不分摊，也不新增服务期。';
 
   @override
   String get financeAccountName => '账户显示名称';
@@ -1207,7 +1217,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financePaidCurrency => '实付币种';
 
   @override
-  String get financePaidDate => '实际付款日期';
+  String get financePaidDate => '付款日期';
 
   @override
   String get financeRenewalCount => '本次续期';
@@ -1219,7 +1229,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeNewDueHint => '须与所选周期推算的日期一致';
 
   @override
-  String get financePaymentRenewalNote => '实付单独保存，不改续费价。仅支持整周期续费。';
+  String get financePaymentRenewalNote => '实付金额不影响续费价。';
 
   @override
   String get financeBillStart => '账期开始日（选填）';
@@ -1231,16 +1241,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeOptionalNote => '备注（选填）';
 
   @override
-  String get financeConfirmAccountPaid => '我已在厂商完成付款，并核对账单金额与日期。';
+  String get financeConfirmAccountPaid => '已向厂商付款并核对账单金额和日期';
 
   @override
-  String get financeConfirmServerPaid => '我已在厂商完成付款，并核对实付金额与新到期日。';
+  String get financeConfirmServerPaid => '已向厂商付款并核对以下信息';
 
   @override
-  String get financeSavePayment => '保存付款记录';
+  String get financeSavePayment => '保存记录';
 
   @override
-  String get financeNotReceipt => '这不是厂商支付回执，不改变自动续费设置。';
+  String get financeNotReceipt => '仅本地记账，非厂商回执。不会扣款或更改自动续费设置。';
 
   @override
   String get financePaymentTarget => '付款对象';
@@ -1261,7 +1271,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financePaymentDetails => '付款明细';
 
   @override
-  String get financeArchivedPayment => '服务器已归档 · 历史实付保留';
+  String get financeArchivedPayment => '历史实付已保留';
 
   @override
   String get financeNoPaymentsInRange => '此范围暂无付款记录。可从服务器详情记录已完成的续费付款。';
@@ -1291,7 +1301,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeRecordedStatus => '已记录';
 
   @override
-  String get financePaymentHistoryNote => '原币历史实付，不随续费价或汇率变化。';
+  String get financePaymentHistoryNote => '原币实付不随续费价或汇率变化。';
 
   @override
   String get r2FinanceEdit => '编辑';
@@ -1300,7 +1310,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r2FinanceEditTitle => '编辑付款记录';
 
   @override
-  String get r2FinanceEditHint => '只修改记账信息，不改变服务期、到期日或周期数。';
+  String get r2FinanceEditHint => '服务期、到期日和周期数保持不变。';
 
   @override
   String get r2FinanceDelete => '删除记录';
@@ -1370,7 +1380,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeScope => '统计范围';
 
   @override
-  String get financeMonthlyReference => '月费用参考';
+  String get financeMonthlyReference => '月费估算';
 
   @override
   String get r21FinanceScopeCurrency => '范围与币种';
@@ -1379,22 +1389,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r21FinanceKnownPart => '已知部分';
 
   @override
-  String get r21FinanceRenewalsUnknown => '计费方式或续费日期未知的项目未计入。';
-
-  @override
-  String get financeMonthlyNotPaid => '续费价摊月 + 按量估算，不等于本月实付。';
+  String get r21FinanceRenewalsUnknown => '未计入计费方式或日期未知的服务';
 
   @override
   String get financeUpcomingRenewals => '未来 30 天预计续费';
 
   @override
+  String r23AllRenewals(int count) {
+    return '查看全部 $count 笔续费';
+  }
+
+  @override
   String get financeRecentPayments => '付款记录';
 
   @override
-  String get financeUnrecordedNotZero => '尚无已记录付款，不代表没有支出';
+  String get financeUnrecordedNotZero => '近 30 天暂无记录';
 
   @override
-  String get financeMonthlyDistribution => '月费用分布';
+  String get financeMonthlyDistribution => '月费分布';
 
   @override
   String get financeByVendor => '按厂商';
@@ -1403,19 +1415,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeByGroup => '按分组';
 
   @override
-  String get financeDistributionEmpty => '添加费用资料后显示分布。';
-
-  @override
   String get financeDistributionNote => '点击分类查看服务器明细。';
 
   @override
   String get financeGroupDistributionNote => '账户级实付不分摊到分组；点击分类查看明细。';
 
   @override
-  String get financeSixMonthTitle => '本月起六个月 · 预付续费';
-
-  @override
-  String get financeForecastNote => '按当前续费价预测，假设继续续费；不含按量账单和已过期项目。';
+  String get financeSixMonthTitle => '六个月续费预测';
 
   @override
   String get financeMonthlyDetail => '月费用明细';
@@ -1430,7 +1436,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeMeteredValueNa => '按量计费 · 剩余价值不适用';
 
   @override
-  String get financeExpiredMonthlyExcluded => '已到期，未计入月费用参考';
+  String get financeExpiredMonthlyExcluded => '已到期，未计入月费估算';
 
   @override
   String get financeUnknownAmount => '日期或费用资料不足，金额未知';
@@ -1500,7 +1506,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get financeRulesBody =>
-      '月费用参考：未到期的预付续费价 ÷ 周期月数，加上按量月估算。到期当天及已过期的预付服务不计入；缺少日期或费用时标记为未知。\n\n剩余价值：按各个已知服务期的未用天数折算当前续费价，包含开始日、不含结束日。尚未开始的整期计整价，已结束的期间计 0；按量付费不适用，资料不足时为未知。它不是可退款金额或成交价。\n\n续费预测：假设继续按当前周期和价格续费。未来 30 天含今天及后 29 天；六个月指本月剩余日期和后五个自然月。已过期项目不补推，不包含按量账单；本地使用计划不会改变预测。\n\n近 30 天实付：包含今天及前 29 天已记录的付款。全部范围保留归档服务器的付款，独立账户账单只计一次；按分组查看时不分摊账户账单。\n\n跨币种缺少汇率时，仅合计可折算的部分，并保留原币小计。先精确求和，再四舍五入到分；参考折算不等于实际扣款。';
+      '月费估算：预付续费价按月均摊，加上按量月估算。到期当天起不再计入，缺日期或费用时标为未知。估算不等于本月实付。\n\n剩余价值：按续费价和各期未用天数折算，含开始日、不含结束日。未开始的整期按全价，已结束的为 0。按量不适用，资料不足时未知。估值不代表退款或成交价。\n\n预计续费：按当前周期和价格连续续费，不含过期和按量服务，不受使用计划影响。未来 30 天含今天和后 29 天；六个月含本月剩余时间和之后五个月。\n\n近 30 天实付：今天和前 29 天的付款记录，含已归档服务器。独立账户账单只计一次，不分摊到分组。\n\n折算：缺汇率的金额只列入原币小计。合计后四舍五入到分，仅供参考。';
 
   @override
   String financeApproxAmount(String amount, String currency) {
@@ -1524,7 +1530,7 @@ class AppLocalizationsZh extends AppLocalizations {
       other: ' · $missing 项缺汇率',
       zero: '',
     );
-    return '折算覆盖 $covered / $total$_temp0';
+    return '计入 $covered/$total$_temp0';
   }
 
   @override
@@ -1574,7 +1580,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String financeReferenceBasis(String name) {
-    return '引用 $name 的已知服务期；修改输入不会改动原服务器。';
+    return '使用 $name 的已知服务期，不修改服务器。';
   }
 
   @override
@@ -1694,7 +1700,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String financeExtendFromDue(String date) {
-    return '从原到期日 $date 起延长。';
+    return '从原到期日 $date 起按整周期续费';
   }
 
   @override
@@ -1741,8 +1747,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String financeFxOverview(String currency, String date) {
-    return '$currency 参考 · 手动汇率 $date';
+  String financeFxOverview(String date) {
+    return '手动汇率 · $date';
   }
 
   @override
@@ -2319,7 +2325,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverFirstTitle => '你的第一台 VPS，\n从这里开始';
 
   @override
-  String get serverFirstDescription => '到期、费用和连接，一处记录。';
+  String get serverFirstDescription => '手动添加服务器，记录到期日、费用和连接信息。';
 
   @override
   String get serverAddFirst => '添加第一台服务器';
@@ -2335,9 +2341,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get serverViewDemo => '先看看演示数据';
-
-  @override
-  String get serverManualStartHelp => '已经有机器？手动记录就能开始。';
 
   @override
   String get serverSearchHint => '搜索服务器';
@@ -2387,7 +2390,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverNoMatches => '没有符合条件的记录';
 
   @override
-  String get serverNoMatchesHelp => '试试调整筛选；已归档记录可在设置中恢复。';
+  String get serverNoMatchesHelp => '可在设置中恢复已归档的记录。';
 
   @override
   String get uiServersDueSoon => '30 天内到期';
@@ -2420,7 +2423,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get uiServersRowHint => '左右滑动或长按服务器查看快捷操作';
+  String get uiServersRowHint => '左右滑动或长按，查看快捷操作';
 
   @override
   String get serverClearFilters => '清除筛选';
@@ -2563,10 +2566,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverUnknownCostHelp => '未填写的金额不会按 0 计算。';
 
   @override
-  String get serverMeteredValueHelp => '按量计费只作月估算，不计算剩余价值。';
+  String get serverMeteredValueHelp => '按量计费不计算剩余价值。';
 
   @override
-  String get serverRenewalValueHelp => '剩余价值仅为按续费价折算的参考，不是退款或成交价。';
+  String get serverRenewalValueHelp => '按续费价估算，仅供参考，不代表退款或成交价。';
 
   @override
   String get serverReminderPlan => '到期提醒与使用计划';
@@ -2575,7 +2578,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverRemindersOff => '提醒已关闭';
 
   @override
-  String get serverUnknownValueHelp => '日期或费用资料不足，剩余价值未知，不按 0 计算。';
+  String get serverUnknownValueHelp => '缺少日期或费用，剩余价值未知，不按 0 计算。';
 
   @override
   String get serverRecordPayment => '记录已付款';
@@ -2711,7 +2714,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverOriginalCurrency => '原币种';
 
   @override
-  String get serverMonthlyCostEstimate => '每月费用估算';
+  String get serverMonthlyCostEstimate => '每月费用估算，不记录付款';
 
   @override
   String serverRenewalPriceHelp(String p0) {
@@ -2755,10 +2758,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverPaymentLockHelp => '已有续费付款：计费方式、周期和日期已锁定。';
 
   @override
-  String get serverDatesHelp => '到期日默认按开始日加周期计算，可手动修改。';
+  String get serverDatesHelp => '到期日默认为开始日加一个周期，可修改。';
 
   @override
-  String get serverAmountHelp => '0 表示免费；未知请选“未知”。不会记录付款。';
+  String get serverAmountHelp => '免费填 0，不确定选“未知”。';
 
   @override
   String get serverOptionalNotes => '备注（选填）';
@@ -2872,7 +2875,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tcpSingleTarget => '单目标 TCP 测试';
 
   @override
-  String get tcpTestExplanation => '仅测试能否建立 TCP 连接，不发送数据。成功不代表 SSH 可登录或服务正常。';
+  String get tcpTestExplanation => '仅测试 TCP 连通性，不向目标发送数据。成功不代表 SSH 可登录或服务正常。';
 
   @override
   String get tcpAddress => 'IP / 域名';
@@ -2893,11 +2896,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String tcpTimeoutHelp(int p0) {
-    return '单次最多 $p0 秒；修改目标、离开页面或进入后台会取消测试。';
+    return '限时 $p0 秒。更改目标、离开页面或切到后台会取消测试。';
   }
 
   @override
-  String get tcpOneObservation => '此结果仅反映当次观察，不是持续状态。';
+  String get tcpOneObservation => '结果仅反映测试时的状态。';
 
   @override
   String get terminalCurrentDirectory => '当前目录';
@@ -2996,7 +2999,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get connectionChoosePowerTarget => '选择单机电源目标';
 
   @override
-  String get connectionIdentityFirst => '一次只连接一台。核对主机身份后，才向服务器发送所选凭据的认证信息。';
+  String get connectionIdentityFirst => '每次连接一台，核验主机身份后才发送认证信息。';
 
   @override
   String get connectionWebPreviewWarning =>
@@ -3051,7 +3054,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get connectionTemporaryChangesHelp =>
-      '本页改动只用于本次连接。密码或私钥从已保存的凭据中读取，不在这里输入或另存。进入后台后会话只保留系统允许的短暂时间（通常约 30 秒）；长任务建议在远端使用 tmux / screen。';
+      '改动仅本次有效。密码或私钥取自已存凭据，无需输入或另存。后台会话时长受系统限制（通常约 30 秒），长任务请在远端用 tmux 或 screen。';
 
   @override
   String get connectionSnippetDraftOnly => '片段将放入独立待发送区。连接、核验、认证都不会发送片段。';
@@ -3139,21 +3142,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get snippetReadFailed => '片段读取失败，未修改本地数据';
 
   @override
-  String get snippetSelectPreviewHelp => '选择后先预览，只插入草稿，不会自动发送。';
+  String get snippetSelectPreviewHelp => '先预览，再插入草稿，不会自动发送。';
 
   @override
-  String get snippetPlaintextHelp =>
-      '片段是本地普通文本，请勿保存密码、私钥或令牌。从终端“插入片段”可选入待发送草稿。';
+  String get snippetPlaintextHelp => '片段以明文保存在本机，勿存密码、私钥或令牌。终端“插入片段”只会添加到草稿。';
 
   @override
   String get snippetAdd => '新增片段';
 
   @override
-  String get snippetEmptyHelp => '还没有片段。新增自己的常用命令模板。';
+  String get snippetEmptyHelp => '还没有片段。先保存一条常用命令吧。';
 
   @override
   String snippetCharacterCount(String p0) {
-    return '$p0 个字符 · 本地模板';
+    return '$p0 个字符';
   }
 
   @override
@@ -3184,13 +3186,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get snippetName => '片段名称';
 
   @override
-  String get snippetFullContent => '完整内容（保留原始换行与控制字符）';
+  String get snippetFullContent => '片段内容';
 
   @override
   String get snippetContentRange => '内容不能为空，最多 16384 个字符';
 
   @override
-  String get snippetExactContentHelp => '内容原样保存，含空白和控制字符；请用完整预览核对。';
+  String get snippetExactContentHelp => '空格、换行和控制字符均原样保存，请核对完整预览。';
 
   @override
   String get terminalCopyFailed => '未能复制终端内容，请重试。';
@@ -5038,7 +5040,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r13TcpProxyReason => '原因';
 
   @override
-  String get r13TcpProxiedNote => '代理已连接到目标。这只说明代理能到达目标，不说明本机能直接到达。';
+  String get r13TcpProxiedNote => '代理能连到目标，不代表本机能直连。';
 
   @override
   String get r13TcpSourceProxy => '本机经代理发起的 TCP 连接测试';
@@ -5159,7 +5161,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r18PrivacyPublicFooter => '同样的内容也公开发布在上面的地址。';
 
   @override
-  String get r20ServersMonthlyCost => '月费用参考';
+  String get r20ServersMonthlyCost => '月费估算';
 
   @override
   String get r20FxRatesSection => '参考汇率';

@@ -31,7 +31,7 @@ class ToolsPage extends StatelessWidget {
               icon: Icons.terminal,
               color: p.primary,
               title: l10n.sshQuickConnect,
-              subtitle: l10n.r21ToolsSshHint,
+              hint: l10n.r21ToolsSshHint,
               onTap: () =>
                   _open(context, (_) => SshConnectPage(ledger: controller)),
             ),
@@ -41,7 +41,7 @@ class ToolsPage extends StatelessWidget {
               icon: Icons.cable_outlined,
               color: p.primary,
               title: l10n.tcpConnectionTest,
-              subtitle: l10n.uiTabsTcpTile,
+              hint: l10n.uiTabsTcpTile,
               onTap: () =>
                   _open(context, (_) => TcpTestPage(ledger: controller)),
             ),
@@ -68,7 +68,7 @@ class ToolsPage extends StatelessWidget {
               icon: Icons.calculate_outlined,
               color: p.teal,
               title: l10n.remainingValueCalculator,
-              subtitle: l10n.r21ToolsCalculatorHint,
+              hint: l10n.r21ToolsCalculatorHint,
               onTap: () =>
                   _open(context, (_) => CalculatorPage(controller: controller)),
             ),
@@ -119,7 +119,8 @@ class ToolsPage extends StatelessWidget {
     required IconData icon,
     required Color color,
     required String title,
-    required String subtitle,
+    String? hint,
+    String? subtitle,
     required VoidCallback onTap,
     bool destructive = false,
   }) {
@@ -131,6 +132,7 @@ class ToolsPage extends StatelessWidget {
       onTap: onTap,
       child: Semantics(
         button: true,
+        hint: hint,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: Column(
@@ -146,11 +148,13 @@ class ToolsPage extends StatelessWidget {
                   color: destructive ? p.red : p.text,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                style: TextStyle(fontSize: 13, height: 1.4, color: p.text2),
-              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: TextStyle(fontSize: 13, height: 1.4, color: p.text2),
+                ),
+              ],
             ],
           ),
         ),

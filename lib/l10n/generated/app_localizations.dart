@@ -98,6 +98,24 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @r23DetailDaysLeft.
+  ///
+  /// In zh, this message translates to:
+  /// **'还有 {days} 天'**
+  String r23DetailDaysLeft(int days);
+
+  /// No description provided for @r23DetailDaysBefore.
+  ///
+  /// In zh, this message translates to:
+  /// **'提前 {days} 天'**
+  String r23DetailDaysBefore(String days);
+
+  /// No description provided for @r23FormFree.
+  ///
+  /// In zh, this message translates to:
+  /// **'0 表示免费。'**
+  String get r23FormFree;
+
   /// No description provided for @r22ListDue.
   ///
   /// In zh, this message translates to:
@@ -155,7 +173,7 @@ abstract class AppLocalizations {
   /// No description provided for @r22ListNoDue.
   ///
   /// In zh, this message translates to:
-  /// **'没有已过期或近期到期的服务器'**
+  /// **'暂无已过期或近期到期的服务器'**
   String get r22ListNoDue;
 
   /// No description provided for @r22ListNext.
@@ -173,7 +191,7 @@ abstract class AppLocalizations {
   /// No description provided for @r22ListOther.
   ///
   /// In zh, this message translates to:
-  /// **'远期到期和按量计费的服务器请在「全部」查看。'**
+  /// **'更晚到期和按量计费的服务器在「全部」中。'**
   String get r22ListOther;
 
   /// No description provided for @r22DetailNotifications.
@@ -317,7 +335,7 @@ abstract class AppLocalizations {
   /// No description provided for @r22CostIncluded.
   ///
   /// In zh, this message translates to:
-  /// **'{total} 台中计入 {covered} 台'**
+  /// **'已计入 {covered}/{total} 台'**
   String r22CostIncluded(int covered, int total);
 
   /// No description provided for @r22CostMetered.
@@ -341,7 +359,7 @@ abstract class AppLocalizations {
   /// No description provided for @r22CostReview.
   ///
   /// In zh, this message translates to:
-  /// **'核对已过期或今天到期'**
+  /// **'核对已到期服务'**
   String get r22CostReview;
 
   /// No description provided for @r22CostServers.
@@ -353,13 +371,13 @@ abstract class AppLocalizations {
   /// No description provided for @r22CostEvents.
   ///
   /// In zh, this message translates to:
-  /// **'{count} 笔'**
+  /// **'未来 30 天预计续费 · {count} 笔'**
   String r22CostEvents(int count);
 
   /// No description provided for @r22CostProjected.
   ///
   /// In zh, this message translates to:
-  /// **'若前期已续 · 预计再续'**
+  /// **'假设上期已续费'**
   String get r22CostProjected;
 
   /// No description provided for @r22CostSelected.
@@ -383,37 +401,37 @@ abstract class AppLocalizations {
   /// No description provided for @r22CostStart.
   ///
   /// In zh, this message translates to:
-  /// **'开始日（辅助推算到期日）'**
+  /// **'开始日'**
   String get r22CostStart;
 
   /// No description provided for @r22CostFixed.
   ///
   /// In zh, this message translates to:
-  /// **'到期日已固定，开始日不参与估值。服务期从到期日按周期倒推至覆盖估值日。'**
+  /// **'从固定到期日按周期倒推至估值日，忽略开始日。'**
   String get r22CostFixed;
 
   /// No description provided for @r22CostAuto.
   ///
   /// In zh, this message translates to:
-  /// **'开始日加一个周期推算到期日，开始日不限制估值区间。'**
+  /// **'到期日为开始日后一个周期。开始日不限制估值范围。'**
   String get r22CostAuto;
 
   /// No description provided for @r22PayTotal.
   ///
   /// In zh, this message translates to:
-  /// **'本次实付总额'**
+  /// **'实付总额'**
   String get r22PayTotal;
 
   /// No description provided for @r22PayReference.
   ///
   /// In zh, this message translates to:
-  /// **'按标价共 {amount}。'**
+  /// **'标价合计 {amount}'**
   String r22PayReference(String amount);
 
   /// No description provided for @r22PaySummary.
   ///
   /// In zh, this message translates to:
-  /// **'{amount} · {count} 期 · 续至 {until}\n付款日期 {paid}'**
+  /// **'{paid} 实付 {amount}\n{count} 期 · 续至 {until}'**
   String r22PaySummary(String amount, int count, String until, String paid);
 
   /// No description provided for @r22PayTarget.
@@ -581,7 +599,7 @@ abstract class AppLocalizations {
   /// No description provided for @powerControlWarning.
   ///
   /// In zh, this message translates to:
-  /// **'关机后无法通过 SSH 开机，需使用厂商面板。重启或关机不会停止厂商计费。'**
+  /// **'SSH 无法开机，请用厂商面板。重启或关机后仍会计费。'**
   String get powerControlWarning;
 
   /// No description provided for @uiTabsCalculatorTile.
@@ -701,7 +719,7 @@ abstract class AppLocalizations {
   /// No description provided for @r21ToolsSnippetsHint.
   ///
   /// In zh, this message translates to:
-  /// **'管理常用命令，仅插入终端草稿'**
+  /// **'仅插入终端草稿，不自动执行'**
   String get r21ToolsSnippetsHint;
 
   /// No description provided for @r21ToolsCalculatorHint.
@@ -713,7 +731,7 @@ abstract class AppLocalizations {
   /// No description provided for @r21ToolsPowerHint.
   ///
   /// In zh, this message translates to:
-  /// **'经 SSH 重启或关机，执行前需确认目标'**
+  /// **'SSH 重启或关机前需确认目标'**
   String get r21ToolsPowerHint;
 
   /// No description provided for @r21ToolsSftpHint.
@@ -770,16 +788,16 @@ abstract class AppLocalizations {
   /// **'提前 {p0} 天'**
   String reminderDaysBefore(int p0);
 
-  /// No description provided for @notificationStatus.
+  /// No description provided for @r23NotificationsAllowed.
   ///
   /// In zh, this message translates to:
-  /// **'通知权限与提醒状态'**
-  String get notificationStatus;
+  /// **'已允许系统通知'**
+  String get r23NotificationsAllowed;
 
   /// No description provided for @reminderLastTimezone.
   ///
   /// In zh, this message translates to:
-  /// **'最近安排提醒时使用的时区：{p0}'**
+  /// **'上次安排提醒的时区：{p0}'**
   String reminderLastTimezone(String p0);
 
   /// No description provided for @requestingPermission.
@@ -797,7 +815,7 @@ abstract class AppLocalizations {
   /// No description provided for @checkReminderStatus.
   ///
   /// In zh, this message translates to:
-  /// **'重新核对提醒状态'**
+  /// **'重新检查'**
   String get checkReminderStatus;
 
   /// No description provided for @reminderCoverage.
@@ -875,7 +893,7 @@ abstract class AppLocalizations {
   /// No description provided for @r2TabsCoverageNote.
   ///
   /// In zh, this message translates to:
-  /// **'系统对待发送的提醒数量有上限，超过上限或 366 天以后的提醒不会安排。'**
+  /// **'超过系统数量上限或 366 天后的提醒暂未安排。'**
   String get r2TabsCoverageNote;
 
   /// No description provided for @r2TabsNoReminderServers.
@@ -947,19 +965,19 @@ abstract class AppLocalizations {
   /// No description provided for @r2TabsNoUpcoming.
   ///
   /// In zh, this message translates to:
-  /// **'暂无即将提醒'**
+  /// **'暂无待发提醒。可在服务器详情中设置到期提醒。'**
   String get r2TabsNoUpcoming;
 
   /// No description provided for @r2TabsEnableHelp.
   ///
   /// In zh, this message translates to:
-  /// **'需同时开启系统通知和各服务器的提醒。'**
+  /// **'请开启系统通知，并为每台服务器设置提醒。'**
   String get r2TabsEnableHelp;
 
   /// No description provided for @r2TabsPermissionHelp.
   ///
   /// In zh, this message translates to:
-  /// **'已拒绝时，请到系统设置中开启通知。'**
+  /// **'请在系统设置中开启通知。'**
   String get r2TabsPermissionHelp;
 
   /// No description provided for @r2TabsNotifyScheduled.
@@ -1553,7 +1571,7 @@ abstract class AppLocalizations {
   /// No description provided for @appLocalDataHelp.
   ///
   /// In zh, this message translates to:
-  /// **'数据仅保存在本机，无需账号。归档不会取消服务或停止扣费。'**
+  /// **'数据仅存本机，无需账号。归档不会取消服务或停止扣费。'**
   String get appLocalDataHelp;
 
   /// No description provided for @groupSaveFailed.
@@ -1877,7 +1895,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeFxScope.
   ///
   /// In zh, this message translates to:
-  /// **'仅影响参考折算，不联网取汇率；留空表示未知。'**
+  /// **'汇率手动填写，仅供折算，不联网获取。'**
   String get financeFxScope;
 
   /// No description provided for @financeDisplayCurrency.
@@ -1925,7 +1943,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeFxBasis.
   ///
   /// In zh, this message translates to:
-  /// **'以 CNY 为基准；缺少汇率的币种不计入合计。'**
+  /// **'以 CNY 为基准。缺少汇率的币种不计入合计。'**
   String get financeFxBasis;
 
   /// No description provided for @financeSaveFx.
@@ -1943,7 +1961,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeReferenceNote.
   ///
   /// In zh, this message translates to:
-  /// **'仅复制当前续费资料，不会修改原服务器。'**
+  /// **'只复制续费资料，不修改服务器。'**
   String get financeReferenceNote;
 
   /// No description provided for @financeNoPrepaid.
@@ -1979,13 +1997,13 @@ abstract class AppLocalizations {
   /// No description provided for @financeIndependentRebuilt.
   ///
   /// In zh, this message translates to:
-  /// **'已切换为独立试算，按到期日和周期重新推算服务期。'**
+  /// **'已改为独立试算，从到期日按周期倒推连续服务期。'**
   String get financeIndependentRebuilt;
 
   /// No description provided for @financeIndependentNote.
   ///
   /// In zh, this message translates to:
-  /// **'独立试算，无需添加服务器；假设到期日前服务连续。'**
+  /// **'不引用服务器时，假设到期前服务连续。'**
   String get financeIndependentNote;
 
   /// No description provided for @financeRenewalAmount.
@@ -2051,7 +2069,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeAlgorithmTitle.
   ///
   /// In zh, this message translates to:
-  /// **'周期与算法说明'**
+  /// **'估值方法'**
   String get financeAlgorithmTitle;
 
   /// No description provided for @financeAlgorithmNote.
@@ -2135,7 +2153,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeQuoteNote.
   ///
   /// In zh, this message translates to:
-  /// **'仅按报价和手续费试算，不执行交易；请自行确认厂商是否允许转让。'**
+  /// **'试算不会发起交易。请向厂商确认能否转让。'**
   String get financeQuoteNote;
 
   /// No description provided for @financeQuoteAmountError.
@@ -2189,7 +2207,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeSplitFeeNote.
   ///
   /// In zh, this message translates to:
-  /// **'手续费先折算到分再均摊，不能均分的 0.01 由买方承担。'**
+  /// **'均摊时先折算到分，多出的 0.01 由买方承担。'**
   String get financeSplitFeeNote;
 
   /// No description provided for @financeCalculateQuote.
@@ -2288,16 +2306,10 @@ abstract class AppLocalizations {
   /// **'记录账户账单'**
   String get financeRecordAccountBill;
 
-  /// No description provided for @financeLocalPaymentOnly.
-  ///
-  /// In zh, this message translates to:
-  /// **'仅本地记账，不向厂商发起支付。'**
-  String get financeLocalPaymentOnly;
-
   /// No description provided for @financeAccountBillNote.
   ///
   /// In zh, this message translates to:
-  /// **'独立账单，仅计一次；不分摊，不产生服务期。'**
+  /// **'账单只计一次，不分摊，也不新增服务期。'**
   String get financeAccountBillNote;
 
   /// No description provided for @financeAccountName.
@@ -2327,7 +2339,7 @@ abstract class AppLocalizations {
   /// No description provided for @financePaidDate.
   ///
   /// In zh, this message translates to:
-  /// **'实际付款日期'**
+  /// **'付款日期'**
   String get financePaidDate;
 
   /// No description provided for @financeRenewalCount.
@@ -2351,7 +2363,7 @@ abstract class AppLocalizations {
   /// No description provided for @financePaymentRenewalNote.
   ///
   /// In zh, this message translates to:
-  /// **'实付单独保存，不改续费价。仅支持整周期续费。'**
+  /// **'实付金额不影响续费价。'**
   String get financePaymentRenewalNote;
 
   /// No description provided for @financeBillStart.
@@ -2375,25 +2387,25 @@ abstract class AppLocalizations {
   /// No description provided for @financeConfirmAccountPaid.
   ///
   /// In zh, this message translates to:
-  /// **'我已在厂商完成付款，并核对账单金额与日期。'**
+  /// **'已向厂商付款并核对账单金额和日期'**
   String get financeConfirmAccountPaid;
 
   /// No description provided for @financeConfirmServerPaid.
   ///
   /// In zh, this message translates to:
-  /// **'我已在厂商完成付款，并核对实付金额与新到期日。'**
+  /// **'已向厂商付款并核对以下信息'**
   String get financeConfirmServerPaid;
 
   /// No description provided for @financeSavePayment.
   ///
   /// In zh, this message translates to:
-  /// **'保存付款记录'**
+  /// **'保存记录'**
   String get financeSavePayment;
 
   /// No description provided for @financeNotReceipt.
   ///
   /// In zh, this message translates to:
-  /// **'这不是厂商支付回执，不改变自动续费设置。'**
+  /// **'仅本地记账，非厂商回执。不会扣款或更改自动续费设置。'**
   String get financeNotReceipt;
 
   /// No description provided for @financePaymentTarget.
@@ -2435,7 +2447,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeArchivedPayment.
   ///
   /// In zh, this message translates to:
-  /// **'服务器已归档 · 历史实付保留'**
+  /// **'历史实付已保留'**
   String get financeArchivedPayment;
 
   /// No description provided for @financeNoPaymentsInRange.
@@ -2495,7 +2507,7 @@ abstract class AppLocalizations {
   /// No description provided for @financePaymentHistoryNote.
   ///
   /// In zh, this message translates to:
-  /// **'原币历史实付，不随续费价或汇率变化。'**
+  /// **'原币实付不随续费价或汇率变化。'**
   String get financePaymentHistoryNote;
 
   /// No description provided for @r2FinanceEdit.
@@ -2513,7 +2525,7 @@ abstract class AppLocalizations {
   /// No description provided for @r2FinanceEditHint.
   ///
   /// In zh, this message translates to:
-  /// **'只修改记账信息，不改变服务期、到期日或周期数。'**
+  /// **'服务期、到期日和周期数保持不变。'**
   String get r2FinanceEditHint;
 
   /// No description provided for @r2FinanceDelete.
@@ -2627,7 +2639,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeMonthlyReference.
   ///
   /// In zh, this message translates to:
-  /// **'月费用参考'**
+  /// **'月费估算'**
   String get financeMonthlyReference;
 
   /// No description provided for @r21FinanceScopeCurrency.
@@ -2645,20 +2657,20 @@ abstract class AppLocalizations {
   /// No description provided for @r21FinanceRenewalsUnknown.
   ///
   /// In zh, this message translates to:
-  /// **'计费方式或续费日期未知的项目未计入。'**
+  /// **'未计入计费方式或日期未知的服务'**
   String get r21FinanceRenewalsUnknown;
-
-  /// No description provided for @financeMonthlyNotPaid.
-  ///
-  /// In zh, this message translates to:
-  /// **'续费价摊月 + 按量估算，不等于本月实付。'**
-  String get financeMonthlyNotPaid;
 
   /// No description provided for @financeUpcomingRenewals.
   ///
   /// In zh, this message translates to:
   /// **'未来 30 天预计续费'**
   String get financeUpcomingRenewals;
+
+  /// No description provided for @r23AllRenewals.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看全部 {count} 笔续费'**
+  String r23AllRenewals(int count);
 
   /// No description provided for @financeRecentPayments.
   ///
@@ -2669,13 +2681,13 @@ abstract class AppLocalizations {
   /// No description provided for @financeUnrecordedNotZero.
   ///
   /// In zh, this message translates to:
-  /// **'尚无已记录付款，不代表没有支出'**
+  /// **'近 30 天暂无记录'**
   String get financeUnrecordedNotZero;
 
   /// No description provided for @financeMonthlyDistribution.
   ///
   /// In zh, this message translates to:
-  /// **'月费用分布'**
+  /// **'月费分布'**
   String get financeMonthlyDistribution;
 
   /// No description provided for @financeByVendor.
@@ -2689,12 +2701,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'按分组'**
   String get financeByGroup;
-
-  /// No description provided for @financeDistributionEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'添加费用资料后显示分布。'**
-  String get financeDistributionEmpty;
 
   /// No description provided for @financeDistributionNote.
   ///
@@ -2711,14 +2717,8 @@ abstract class AppLocalizations {
   /// No description provided for @financeSixMonthTitle.
   ///
   /// In zh, this message translates to:
-  /// **'本月起六个月 · 预付续费'**
+  /// **'六个月续费预测'**
   String get financeSixMonthTitle;
-
-  /// No description provided for @financeForecastNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'按当前续费价预测，假设继续续费；不含按量账单和已过期项目。'**
-  String get financeForecastNote;
 
   /// No description provided for @financeMonthlyDetail.
   ///
@@ -2747,7 +2747,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeExpiredMonthlyExcluded.
   ///
   /// In zh, this message translates to:
-  /// **'已到期，未计入月费用参考'**
+  /// **'已到期，未计入月费估算'**
   String get financeExpiredMonthlyExcluded;
 
   /// No description provided for @financeUnknownAmount.
@@ -2885,7 +2885,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeRulesBody.
   ///
   /// In zh, this message translates to:
-  /// **'月费用参考：未到期的预付续费价 ÷ 周期月数，加上按量月估算。到期当天及已过期的预付服务不计入；缺少日期或费用时标记为未知。\n\n剩余价值：按各个已知服务期的未用天数折算当前续费价，包含开始日、不含结束日。尚未开始的整期计整价，已结束的期间计 0；按量付费不适用，资料不足时为未知。它不是可退款金额或成交价。\n\n续费预测：假设继续按当前周期和价格续费。未来 30 天含今天及后 29 天；六个月指本月剩余日期和后五个自然月。已过期项目不补推，不包含按量账单；本地使用计划不会改变预测。\n\n近 30 天实付：包含今天及前 29 天已记录的付款。全部范围保留归档服务器的付款，独立账户账单只计一次；按分组查看时不分摊账户账单。\n\n跨币种缺少汇率时，仅合计可折算的部分，并保留原币小计。先精确求和，再四舍五入到分；参考折算不等于实际扣款。'**
+  /// **'月费估算：预付续费价按月均摊，加上按量月估算。到期当天起不再计入，缺日期或费用时标为未知。估算不等于本月实付。\n\n剩余价值：按续费价和各期未用天数折算，含开始日、不含结束日。未开始的整期按全价，已结束的为 0。按量不适用，资料不足时未知。估值不代表退款或成交价。\n\n预计续费：按当前周期和价格连续续费，不含过期和按量服务，不受使用计划影响。未来 30 天含今天和后 29 天；六个月含本月剩余时间和之后五个月。\n\n近 30 天实付：今天和前 29 天的付款记录，含已归档服务器。独立账户账单只计一次，不分摊到分组。\n\n折算：缺汇率的金额只列入原币小计。合计后四舍五入到分，仅供参考。'**
   String get financeRulesBody;
 
   /// No description provided for @financeApproxAmount.
@@ -2903,7 +2903,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeCoverage.
   ///
   /// In zh, this message translates to:
-  /// **'折算覆盖 {covered} / {total}{missing, plural, =0{} other{ · {missing} 项缺汇率}}'**
+  /// **'计入 {covered}/{total}{missing, plural, =0{} other{ · {missing} 项缺汇率}}'**
   String financeCoverage(int covered, int total, int missing);
 
   /// No description provided for @financeUnknownExcluded.
@@ -2962,7 +2962,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeReferenceBasis.
   ///
   /// In zh, this message translates to:
-  /// **'引用 {name} 的已知服务期；修改输入不会改动原服务器。'**
+  /// **'使用 {name} 的已知服务期，不修改服务器。'**
   String financeReferenceBasis(String name);
 
   /// No description provided for @financeEveryMonths.
@@ -3154,7 +3154,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeExtendFromDue.
   ///
   /// In zh, this message translates to:
-  /// **'从原到期日 {date} 起延长。'**
+  /// **'从原到期日 {date} 起按整周期续费'**
   String financeExtendFromDue(String date);
 
   /// No description provided for @financeNextRenewalPrice.
@@ -3202,8 +3202,8 @@ abstract class AppLocalizations {
   /// No description provided for @financeFxOverview.
   ///
   /// In zh, this message translates to:
-  /// **'{currency} 参考 · 手动汇率 {date}'**
-  String financeFxOverview(String currency, String date);
+  /// **'手动汇率 · {date}'**
+  String financeFxOverview(String date);
 
   /// No description provided for @financeRenewalEventNote.
   ///
@@ -4209,7 +4209,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverFirstDescription.
   ///
   /// In zh, this message translates to:
-  /// **'到期、费用和连接，一处记录。'**
+  /// **'手动添加服务器，记录到期日、费用和连接信息。'**
   String get serverFirstDescription;
 
   /// No description provided for @serverAddFirst.
@@ -4241,12 +4241,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'先看看演示数据'**
   String get serverViewDemo;
-
-  /// No description provided for @serverManualStartHelp.
-  ///
-  /// In zh, this message translates to:
-  /// **'已经有机器？手动记录就能开始。'**
-  String get serverManualStartHelp;
 
   /// No description provided for @serverSearchHint.
   ///
@@ -4341,7 +4335,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverNoMatchesHelp.
   ///
   /// In zh, this message translates to:
-  /// **'试试调整筛选；已归档记录可在设置中恢复。'**
+  /// **'可在设置中恢复已归档的记录。'**
   String get serverNoMatchesHelp;
 
   /// No description provided for @uiServersDueSoon.
@@ -4395,7 +4389,7 @@ abstract class AppLocalizations {
   /// No description provided for @uiServersRowHint.
   ///
   /// In zh, this message translates to:
-  /// **'左右滑动或长按服务器查看快捷操作'**
+  /// **'左右滑动或长按，查看快捷操作'**
   String get uiServersRowHint;
 
   /// No description provided for @serverClearFilters.
@@ -4665,13 +4659,13 @@ abstract class AppLocalizations {
   /// No description provided for @serverMeteredValueHelp.
   ///
   /// In zh, this message translates to:
-  /// **'按量计费只作月估算，不计算剩余价值。'**
+  /// **'按量计费不计算剩余价值。'**
   String get serverMeteredValueHelp;
 
   /// No description provided for @serverRenewalValueHelp.
   ///
   /// In zh, this message translates to:
-  /// **'剩余价值仅为按续费价折算的参考，不是退款或成交价。'**
+  /// **'按续费价估算，仅供参考，不代表退款或成交价。'**
   String get serverRenewalValueHelp;
 
   /// No description provided for @serverReminderPlan.
@@ -4689,7 +4683,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverUnknownValueHelp.
   ///
   /// In zh, this message translates to:
-  /// **'日期或费用资料不足，剩余价值未知，不按 0 计算。'**
+  /// **'缺少日期或费用，剩余价值未知，不按 0 计算。'**
   String get serverUnknownValueHelp;
 
   /// No description provided for @serverRecordPayment.
@@ -4941,7 +4935,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverMonthlyCostEstimate.
   ///
   /// In zh, this message translates to:
-  /// **'每月费用估算'**
+  /// **'每月费用估算，不记录付款'**
   String get serverMonthlyCostEstimate;
 
   /// No description provided for @serverRenewalPriceHelp.
@@ -5025,13 +5019,13 @@ abstract class AppLocalizations {
   /// No description provided for @serverDatesHelp.
   ///
   /// In zh, this message translates to:
-  /// **'到期日默认按开始日加周期计算，可手动修改。'**
+  /// **'到期日默认为开始日加一个周期，可修改。'**
   String get serverDatesHelp;
 
   /// No description provided for @serverAmountHelp.
   ///
   /// In zh, this message translates to:
-  /// **'0 表示免费；未知请选“未知”。不会记录付款。'**
+  /// **'免费填 0，不确定选“未知”。'**
   String get serverAmountHelp;
 
   /// No description provided for @serverOptionalNotes.
@@ -5259,7 +5253,7 @@ abstract class AppLocalizations {
   /// No description provided for @tcpTestExplanation.
   ///
   /// In zh, this message translates to:
-  /// **'仅测试能否建立 TCP 连接，不发送数据。成功不代表 SSH 可登录或服务正常。'**
+  /// **'仅测试 TCP 连通性，不向目标发送数据。成功不代表 SSH 可登录或服务正常。'**
   String get tcpTestExplanation;
 
   /// No description provided for @tcpAddress.
@@ -5295,13 +5289,13 @@ abstract class AppLocalizations {
   /// No description provided for @tcpTimeoutHelp.
   ///
   /// In zh, this message translates to:
-  /// **'单次最多 {p0} 秒；修改目标、离开页面或进入后台会取消测试。'**
+  /// **'限时 {p0} 秒。更改目标、离开页面或切到后台会取消测试。'**
   String tcpTimeoutHelp(int p0);
 
   /// No description provided for @tcpOneObservation.
   ///
   /// In zh, this message translates to:
-  /// **'此结果仅反映当次观察，不是持续状态。'**
+  /// **'结果仅反映测试时的状态。'**
   String get tcpOneObservation;
 
   /// No description provided for @terminalCurrentDirectory.
@@ -5499,7 +5493,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectionIdentityFirst.
   ///
   /// In zh, this message translates to:
-  /// **'一次只连接一台。核对主机身份后，才向服务器发送所选凭据的认证信息。'**
+  /// **'每次连接一台，核验主机身份后才发送认证信息。'**
   String get connectionIdentityFirst;
 
   /// No description provided for @connectionWebPreviewWarning.
@@ -5601,7 +5595,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectionTemporaryChangesHelp.
   ///
   /// In zh, this message translates to:
-  /// **'本页改动只用于本次连接。密码或私钥从已保存的凭据中读取，不在这里输入或另存。进入后台后会话只保留系统允许的短暂时间（通常约 30 秒）；长任务建议在远端使用 tmux / screen。'**
+  /// **'改动仅本次有效。密码或私钥取自已存凭据，无需输入或另存。后台会话时长受系统限制（通常约 30 秒），长任务请在远端用 tmux 或 screen。'**
   String get connectionTemporaryChangesHelp;
 
   /// No description provided for @connectionSnippetDraftOnly.
@@ -5769,13 +5763,13 @@ abstract class AppLocalizations {
   /// No description provided for @snippetSelectPreviewHelp.
   ///
   /// In zh, this message translates to:
-  /// **'选择后先预览，只插入草稿，不会自动发送。'**
+  /// **'先预览，再插入草稿，不会自动发送。'**
   String get snippetSelectPreviewHelp;
 
   /// No description provided for @snippetPlaintextHelp.
   ///
   /// In zh, this message translates to:
-  /// **'片段是本地普通文本，请勿保存密码、私钥或令牌。从终端“插入片段”可选入待发送草稿。'**
+  /// **'片段以明文保存在本机，勿存密码、私钥或令牌。终端“插入片段”只会添加到草稿。'**
   String get snippetPlaintextHelp;
 
   /// No description provided for @snippetAdd.
@@ -5787,13 +5781,13 @@ abstract class AppLocalizations {
   /// No description provided for @snippetEmptyHelp.
   ///
   /// In zh, this message translates to:
-  /// **'还没有片段。新增自己的常用命令模板。'**
+  /// **'还没有片段。先保存一条常用命令吧。'**
   String get snippetEmptyHelp;
 
   /// No description provided for @snippetCharacterCount.
   ///
   /// In zh, this message translates to:
-  /// **'{p0} 个字符 · 本地模板'**
+  /// **'{p0} 个字符'**
   String snippetCharacterCount(String p0);
 
   /// No description provided for @snippetPreviewInsert.
@@ -5853,7 +5847,7 @@ abstract class AppLocalizations {
   /// No description provided for @snippetFullContent.
   ///
   /// In zh, this message translates to:
-  /// **'完整内容（保留原始换行与控制字符）'**
+  /// **'片段内容'**
   String get snippetFullContent;
 
   /// No description provided for @snippetContentRange.
@@ -5865,7 +5859,7 @@ abstract class AppLocalizations {
   /// No description provided for @snippetExactContentHelp.
   ///
   /// In zh, this message translates to:
-  /// **'内容原样保存，含空白和控制字符；请用完整预览核对。'**
+  /// **'空格、换行和控制字符均原样保存，请核对完整预览。'**
   String get snippetExactContentHelp;
 
   /// No description provided for @terminalCopyFailed.
@@ -9283,7 +9277,7 @@ abstract class AppLocalizations {
   /// No description provided for @r13TcpProxiedNote.
   ///
   /// In zh, this message translates to:
-  /// **'代理已连接到目标。这只说明代理能到达目标，不说明本机能直接到达。'**
+  /// **'代理能连到目标，不代表本机能直连。'**
   String get r13TcpProxiedNote;
 
   /// No description provided for @r13TcpSourceProxy.
@@ -9511,7 +9505,7 @@ abstract class AppLocalizations {
   /// No description provided for @r20ServersMonthlyCost.
   ///
   /// In zh, this message translates to:
-  /// **'月费用参考'**
+  /// **'月费估算'**
   String get r20ServersMonthlyCost;
 
   /// No description provided for @r20FxRatesSection.

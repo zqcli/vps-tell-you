@@ -112,6 +112,8 @@ void main() {
   ) async {
     await tester.runAsync(openFreshLedger);
     await mount(tester, shell: true);
+    expect(find.text('手动添加服务器，记录到期日、费用和连接信息。'), findsOneWidget);
+    expect(find.text('添加第一台服务器').hitTestable(), findsOneWidget);
     await tester.tap(find.text('先看看演示数据'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('载入演示'));
@@ -119,6 +121,7 @@ void main() {
     expect(ledger.listState.filter, ServerFilter.all);
     expect(ledger.listState.sort, ServerSort.favorites);
     expect(ledger.visible, hasLength(4));
+    expect(find.text('左右滑动或长按，查看快捷操作'), findsOneWidget);
     expect(ledger.visible.map((s) => s.favorite), [true, true, false, false]);
     await tester.tap(find.text('到期'));
     await tester.pumpAndSettle();
@@ -668,7 +671,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('tab-0')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('月费用参考'));
+      await tester.tap(find.text('月费估算'));
       await tester.pumpAndSettle();
       expect(tester.widget<AppTabBar>(find.byType(AppTabBar)).selected, 1);
       expect(tester.state(find.byType(FinancePage)), same(costsState));
@@ -781,6 +784,7 @@ void main() {
     await mount(tester);
     final clear = find.byKey(const ValueKey('server-empty-clear-filters'));
     expect(find.text('清除筛选'), findsOneWidget);
+    expect(find.text('可在设置中恢复已归档的记录。'), findsNothing);
     expect(find.byKey(const ValueKey('server-clear-filters')), findsNothing);
     expect(
       find.text(

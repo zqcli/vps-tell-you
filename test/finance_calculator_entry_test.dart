@@ -237,7 +237,8 @@ void main() {
         await reveal(tester, metric);
         final summaryTop = contentTop(metric);
         await reveal(tester, entry);
-        expect(find.text(l10n.calculatorDescription), findsOneWidget);
+        expect(find.text(l10n.remainingValueCalculator), findsOneWidget);
+        expect(find.text(l10n.calculatorDescription), findsNothing);
         final entryTop = contentTop(entry);
         expect(entryTop, greaterThan(summaryTop));
         // The redesigned Costs page lists renewals first and keeps the
@@ -248,6 +249,12 @@ void main() {
         await tap(tester, entry);
         expect(find.byType(CalculatorPage), findsOneWidget);
         expect(find.text(l10n.financeIndependentNote), findsOneWidget);
+        expect(find.text(l10n.financeEstimatedOnly), findsOneWidget);
+        expect(find.text(l10n.financeEstimateNoWrite), findsNothing);
+        final method = find.byKey(const ValueKey('calc-algorithm'));
+        await tap(tester, method);
+        expect(find.text(l10n.financeEstimateNoWrite), findsOneWidget);
+        await tap(tester, method);
         await reveal(tester, find.byKey(const ValueKey('calc-start')));
         expect(find.text(l10n.r22CostStart), findsOneWidget);
         expect(find.text(l10n.r22CostAuto), findsOneWidget);
@@ -312,7 +319,7 @@ void main() {
       expect(data.flagsCollection.isButton, isTrue);
       expect(data.hasAction(ui.SemanticsAction.tap), isTrue);
       expect(data.label, contains(en.remainingValueCalculator));
-      expect(data.label, contains(en.calculatorDescription));
+      expect(data.hint, contains(en.calculatorDescription));
       final activate = tester.widget<AppRow>(entry).onTap!;
       activate();
       activate();
@@ -446,7 +453,10 @@ void main() {
       await tester.pumpAndSettle();
       await reveal(tester, entry);
       expect(find.text(zh.remainingValueCalculator), findsOneWidget);
-      expect(find.text(zh.calculatorDescription), findsOneWidget);
+      expect(
+        tester.getSemantics(entry).hint,
+        contains(zh.calculatorDescription),
+      );
       await tap(tester, entry);
       await fill(tester, 'calc-price', '12.34');
       locale.value = const Locale('en');

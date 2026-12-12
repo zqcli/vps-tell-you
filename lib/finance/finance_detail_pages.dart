@@ -136,6 +136,17 @@ class FinanceDetailPage extends StatelessWidget {
                   ),
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                 ),
+                if (metric == FinanceMetric.monthly &&
+                    vendor == null &&
+                    scope.monthly.originals.keys.any(
+                      (code) => code != c.fx.displayCurrency,
+                    ))
+                  FinanceNote(
+                    l10n.financeOriginalSubtotals(
+                      originalSubtotals(scope.monthly),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                  ),
               ],
             ),
           ),

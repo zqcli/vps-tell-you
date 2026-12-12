@@ -293,9 +293,7 @@ class _TcpTestPageState extends State<TcpTestPage>
                             : _proxyId != null
                             ? routeName!
                             : l10n.r13ProxyTemporaryTitle,
-                        subtitle: routeProxy == null
-                            ? l10n.r13ProxyDirectSubtitle
-                            : routeProxy.label,
+                        subtitle: routeProxy?.label,
                         chevron: true,
                         enabled: !running && !_loadingProxy,
                         onTap: _chooseProxy,

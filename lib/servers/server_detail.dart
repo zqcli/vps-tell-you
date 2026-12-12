@@ -450,13 +450,11 @@ class ServerDetail extends StatelessWidget {
     );
   }
 
-  String _dueText(BuildContext context, int? days) => days == null
-      ? context.l10n.serverDueUnknown
-      : days < 0
+  String _dueText(BuildContext context, int days) => days < 0
       ? context.l10n.serverExpiredDays(-days)
       : days == 0
       ? context.l10n.serverDueToday
-      : context.l10n.serverDueInDays(days);
+      : context.l10n.r23DetailDaysLeft(days);
 
   void _recordPayment(BuildContext context, ServerRecord s) {
     final l10n = context.l10n;
@@ -708,6 +706,17 @@ class ServerDetail extends StatelessWidget {
     }
   }
 
+  String _reminderDays(BuildContext context, List<int> days) {
+    final l10n = context.l10n;
+    final before = days.where((day) => day > 0);
+    if (before.length < 2) return reminderDaysLabel(days, l10n: l10n);
+    final separator = l10n.localeName.startsWith('zh') ? '、' : ', ';
+    return [
+      l10n.r23DetailDaysBefore(before.join(separator)),
+      if (days.contains(0)) l10n.reminderOnDueDate,
+    ].join(' · ');
+  }
+
   Widget _resources(BuildContext context, ServerRecord s) {
     final l10n = context.l10n;
     final rule = controller.reminderFor(s.id);
@@ -727,8 +736,14 @@ class ServerDetail extends StatelessWidget {
           AppRow(
             key: const ValueKey('server-reminder'),
             title: l10n.serverReminderPlan,
-            subtitle:
-                '${usagePlanLabel(rule.usagePlan, l10n: l10n)} · ${rule.enabled ? '${reminderDaysLabel(rule.leadDays, l10n: l10n)} · ${reminderTime(rule.minuteOfDay)}' : l10n.serverRemindersOff}',
+            subtitle: [
+              usagePlanLabel(rule.usagePlan, l10n: l10n),
+              if (rule.enabled) ...[
+                _reminderDays(context, rule.leadDays),
+                reminderTime(rule.minuteOfDay),
+              ] else
+                l10n.serverRemindersOff,
+            ].join(' · '),
             chevron: true,
             onTap: () => _push(
               context,

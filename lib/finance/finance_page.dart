@@ -42,13 +42,11 @@ void showFinanceRules(BuildContext context, {bool groupScoped = false}) =>
                 style: TextStyle(fontSize: 14, height: 1.65, color: p.text),
               ),
             ),
-            FinanceNote(l10n.financeMonthlyNotPaid),
             FinanceNote(
               groupScoped
                   ? l10n.financeGroupDistributionNote
                   : l10n.financeDistributionNote,
             ),
-            FinanceNote(l10n.financeForecastNote),
             FinanceNote(l10n.financeUnknownZeroNote),
             const SizedBox(height: 16),
           ],
@@ -277,25 +275,14 @@ class FinancePageState extends State<FinancePage> {
               ],
             ),
           ),
-          SliverToBoxAdapter(
-            child: FinanceMetricRow(
-              key: const ValueKey('metric-renewals'),
-              label: l10n.financeUpcomingRenewals,
-              renewals: true,
-              total: scope.renewals,
-              fx: c.fx,
-              emptyScope: scope.records.isEmpty,
-              eligibilityUnknown: scope.renewalEligibilityUnknown,
-              onTap: () =>
-                  open((_) => RenewalsPage(controller: c, groupId: groupId)),
-            ),
-          ),
-          _upcoming(context, c, scope.events),
           SliverList(
             delegate: SliverChildListDelegate([
+              _upcoming(context, c, scope),
               _tools(context, c, scope),
-              _distribution(context, c, scope),
-              _forecast(context, c, scope),
+              if (scope.records.isNotEmpty) ...[
+                _distribution(context, c, scope),
+                _forecast(context, c, scope),
+              ],
             ]),
           ),
         ],
@@ -303,51 +290,46 @@ class FinancePageState extends State<FinancePage> {
     },
   );
 
-  Widget _sectionTitle(BuildContext context, String title) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
-    child: Text(
-      title,
-      style: TextStyle(
-        fontSize: 19,
-        fontWeight: FontWeight.w600,
-        color: context.palette.text,
-      ),
-    ),
-  );
-
   Widget _upcoming(
     BuildContext context,
     LedgerController c,
-    List<RenewalEvent> events,
+    FinanceScope scope,
   ) {
     final l10n = context.l10n;
-    return AppLazySections(
+    const previewCount = 3;
+    final events = scope.events;
+    void viewAll() =>
+        open((_) => RenewalsPage(controller: c, groupId: scope.groupId));
+    return AppSection(
       key: const ValueKey('finance-upcoming'),
-      sections: [
-        AppListSection(
-          topSpacing: 8,
-          count: events.isEmpty ? 1 : events.length,
-          itemKey: (i) => events.isEmpty
-              ? const ValueKey('upcoming-empty')
-              : ValueKey('upcoming-${events[i].server.id}-${events[i].date}'),
-          itemBuilder: (context, i) {
-            if (events.isEmpty) {
-              return AppRow.custom(
-                child: AppEmptyState(
-                  compact: true,
-                  icon: Icons.event_available_outlined,
-                  message: l10n.financeNoKnownRenewals,
-                ),
-              );
-            }
-            final e = events[i];
-            return FinanceRenewalRow(
-              event: e,
-              controller: c,
-              onTap: () => openRenewal(context, c, e),
-            );
-          },
+      topSpacing: 12,
+      children: [
+        FinanceMetricRow(
+          key: const ValueKey('metric-renewals'),
+          label: events.isEmpty
+              ? l10n.financeUpcomingRenewals
+              : l10n.r22CostEvents(events.length),
+          renewals: true,
+          total: scope.renewals,
+          fx: c.fx,
+          emptyScope: scope.records.isEmpty,
+          eligibilityUnknown: scope.renewalEligibilityUnknown,
+          onTap: viewAll,
         ),
+        for (final event in events.take(previewCount))
+          FinanceRenewalRow(
+            key: ValueKey('upcoming-${event.server.id}-${event.date}'),
+            event: event,
+            controller: c,
+            onTap: () => openRenewal(context, c, event),
+          ),
+        if (events.length > previewCount)
+          AppRow(
+            key: const ValueKey('finance-renewals-all'),
+            title: l10n.r23AllRenewals(events.length),
+            center: true,
+            onTap: viewAll,
+          ),
       ],
     );
   }
@@ -368,14 +350,13 @@ class FinancePageState extends State<FinancePage> {
             for (final slice in entries)
               (slice.total.convertedMinor / monthly.convertedMinor).toDouble(),
           ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return AppSection(
+      header: l10n.financeMonthlyDistribution,
       children: [
-        _sectionTitle(context, l10n.financeMonthlyDistribution),
         Padding(
           padding: largeText
-              ? const EdgeInsets.fromLTRB(12, 12, 12, 0)
-              : const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              ? const EdgeInsets.fromLTRB(8, 12, 8, 4)
+              : const EdgeInsets.fromLTRB(16, 14, 16, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -390,27 +371,19 @@ class FinancePageState extends State<FinancePage> {
                 value: byVendor,
                 onChanged: (v) => setState(() => byVendor = v),
               ),
-              if (entries.isEmpty)
-                AppEmptyState(
-                  compact: true,
-                  icon: Icons.pie_chart_outline_rounded,
-                  message: l10n.financeDistributionEmpty,
-                )
-              else ...[
-                if (ratios != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 14, bottom: 4),
-                    child: FinanceStackBar(
-                      ratios: ratios,
-                      colors: [
-                        for (var i = 0; i < entries.length; i++)
-                          _sliceColor(p, i),
-                      ],
-                    ),
+              if (ratios != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14, bottom: 4),
+                  child: FinanceStackBar(
+                    ratios: ratios,
+                    colors: [
+                      for (var i = 0; i < entries.length; i++)
+                        _sliceColor(p, i),
+                    ],
                   ),
-                for (var i = 0; i < entries.length; i++)
-                  _sliceRow(context, c, i, entries[i], ratios?[i]),
-              ],
+                ),
+              for (var i = 0; i < entries.length; i++)
+                _sliceRow(context, c, i, entries[i], ratios?[i]),
             ],
           ),
         ),
@@ -645,33 +618,17 @@ class FinancePageState extends State<FinancePage> {
           total: scope.value,
           onTap: () => detail(FinanceMetric.value),
         ),
-        _CalculatorEntry(onTap: openCalculator),
+        Semantics(
+          button: true,
+          hint: l10n.calculatorDescription,
+          child: AppRow(
+            key: const ValueKey('finance-calculator-entry'),
+            title: l10n.remainingValueCalculator,
+            chevron: true,
+            onTap: openCalculator,
+          ),
+        ),
       ],
     );
   }
-}
-
-/// The remaining-value calculator row. `finance-calculator-entry` is on the
-/// row that performs the action; the wrapper only adds button semantics.
-class _CalculatorEntry extends StatelessWidget implements AppSectionItem {
-  const _CalculatorEntry({required this.onTap});
-  final VoidCallback onTap;
-  @override
-  double get separatorInset => 58;
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    child: AppRow(
-      key: const ValueKey('finance-calculator-entry'),
-      leading: Icon(
-        Icons.calculate_outlined,
-        size: 21,
-        color: context.palette.text2,
-      ),
-      title: context.l10n.remainingValueCalculator,
-      subtitle: context.l10n.calculatorDescription,
-      chevron: true,
-      onTap: onTap,
-    ),
-  );
 }

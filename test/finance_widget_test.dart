@@ -161,6 +161,9 @@ void main() {
       );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
+      expect(find.text('已向厂商付款并核对以下信息'), findsOneWidget);
+      expect(find.text('仅本地记账，非厂商回执。不会扣款或更改自动续费设置。'), findsOneWidget);
+      expect(find.textContaining('标价合计'), findsNothing);
       await fill(tester, 'pay-date', '2026-09-24');
       await reveal(tester, find.byKey(const ValueKey('save-payment')));
       await tester.tap(find.byKey(const ValueKey('save-payment')));
@@ -249,7 +252,7 @@ void main() {
         .controller
         .text;
     expect(amount(), isEmpty);
-    expect(find.textContaining('149.97 USD'), findsOneWidget);
+    expect(find.textContaining(r'标价合计 $149.97 USD'), findsOneWidget);
     expect(find.text('保存'), findsNothing);
     await tapRow(tester, pay('confirm'));
     await tapRow(tester, find.byKey(const ValueKey('save-payment')));
@@ -1093,7 +1096,7 @@ void main() {
         expect(
           find.descendant(
             of: monthly,
-            matching: find.text('月费用参考 · 已知部分 · CNY'),
+            matching: find.text('月费估算 · 已知部分 · CNY'),
           ),
           findsOneWidget,
         );
@@ -1104,7 +1107,7 @@ void main() {
         expect(
           find.descendant(
             of: monthly,
-            matching: find.textContaining('2 台中计入 1 台'),
+            matching: find.textContaining('已计入 1/2 台'),
           ),
           findsOneWidget,
         );

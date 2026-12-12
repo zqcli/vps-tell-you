@@ -168,6 +168,8 @@ void main() {
     final billing = key('field-billing');
     await tester.ensureVisible(billing);
     await tap(tester, find.descendant(of: billing, matching: find.text('预付')));
+    expect(find.text('到期日默认为开始日加一个周期，可修改。'), findsOneWidget);
+    expect(find.text('免费填 0，不确定选“未知”。'), findsOneWidget);
     await back(tester);
     await tap(tester, find.text('继续编辑'));
     await tap(tester, find.descendant(of: billing, matching: find.text('未知')));

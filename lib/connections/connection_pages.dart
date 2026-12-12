@@ -442,8 +442,7 @@ class _SshConnectPageState extends State<SshConnectPage>
                   ],
                 ),
                 AppSection(
-                  header: l10n.r13ProxyRow,
-                  footer: l10n.r13ProxyRowFooter,
+                  footer: _proxyId == null ? null : l10n.r13ProxyRowFooter,
                   children: [
                     AppFormRow.pick(
                       key: const ValueKey('connect-proxy'),

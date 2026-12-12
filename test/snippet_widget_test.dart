@@ -88,6 +88,8 @@ void main() {
     'CRUD preserves exact controls; dirty cancel and delete confirmation',
     (tester) async {
       await mount(tester);
+      expect(find.text('还没有片段。先保存一条常用命令吧。'), findsOneWidget);
+      expect(find.textContaining('明文保存在本机，勿存密码、私钥或令牌'), findsOneWidget);
       await tap(tester, '新增片段');
       await tester.enterText(find.byKey(const Key('snippet-name')), 'Fixture');
       const content = '  printf test\r\nnext\t\x1b\x00  \n';
@@ -146,6 +148,7 @@ void main() {
           selection = result;
         },
       );
+      expect(find.text('先预览，再插入草稿，不会自动发送。'), findsOneWidget);
       await tap(tester, 'Fixture');
       expect(inSheet(escapedCommandPreview(content)), findsOneWidget);
       expect(returned, isFalse);

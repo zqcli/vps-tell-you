@@ -124,6 +124,15 @@ void main() {
       'Dangerous Actions',
     ]);
     expect(groups.last.footer, contains('doesn’t stop provider billing'));
+    expect(groups.last.footer, contains('provider’s panel, not SSH'));
+    expect(
+      find.text('Draft only. Nothing runs automatically.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Confirm the target before SSH restart or shutdown'),
+      findsOneWidget,
+    );
     expect(find.byType(AppIconSquare), findsNothing);
 
     for (final (key, page) in <(String, Type)>[
@@ -143,6 +152,11 @@ void main() {
         expect(connection.powerMode, key == 'tools-power');
         expect(find.byKey(const ValueKey('connect-target')), findsOneWidget);
         expect(find.byKey(const ValueKey('connect-start')), findsOneWidget);
+        expect(find.text('Proxy'), findsOneWidget);
+        expect(
+          find.textContaining('only after host verification'),
+          findsOneWidget,
+        );
         if (connection.powerMode) {
           expect(find.textContaining('both confirmations'), findsOneWidget);
         }
@@ -152,6 +166,13 @@ void main() {
           same(ledger),
         );
         expect(find.byKey(const ValueKey('tcp-host')), findsOneWidget);
+        expect(find.text('Direct'), findsOneWidget);
+        expect(find.text('Connect without a proxy'), findsNothing);
+        expect(find.textContaining('Timeout: 10 seconds.'), findsOneWidget);
+        expect(
+          find.textContaining('doesn’t verify SSH login or service health'),
+          findsOneWidget,
+        );
       } else if (page == SnippetListPage) {
         expect(
           tester.widget<SnippetListPage>(find.byType(page)).store,
@@ -179,6 +200,11 @@ void main() {
     try {
       await mount(tester, ToolsPage(controller: ledger));
 
+      const hints = {
+        'tools-ssh': 'Use a saved server or temporary target',
+        'tools-tcp': 'Check one host and port',
+        'tools-calculator': 'Estimate freely or use a server term',
+      };
       for (final (key, label) in <(String, String)>[
         ('tools-ssh', 'SSH Quick Connect'),
         ('tools-tcp', 'TCP Connection Test'),
@@ -196,6 +222,10 @@ void main() {
             )
             .getSemanticsData();
         expect(data.label, contains(label), reason: key);
+        if (hints[key] case final hint?) {
+          expect(find.text(hint), findsNothing);
+          expect(data.hint, contains(hint), reason: key);
+        }
         expect(data.flagsCollection.isButton, isTrue, reason: key);
         expect(data.hasAction(ui.SemanticsAction.tap), isTrue, reason: key);
       }
@@ -229,6 +259,11 @@ void main() {
     ]);
     expect(ledgerRows.first.value, '1');
     expect(groups.last.footer, contains('doesn’t cancel the service'));
+    expect(groups.last.footer, contains('or stop billing'));
+    expect(
+      groups.last.children.whereType<AppRow>().first.subtitle,
+      'Excludes credentials and host trust · Unencrypted JSON',
+    );
     final about = groups.last.children.whereType<AppRow>().last;
     expect(about.key, const ValueKey('settings-about'));
     expect(about.value, kAppVersion);

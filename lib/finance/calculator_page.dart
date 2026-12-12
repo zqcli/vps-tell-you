@@ -371,7 +371,7 @@ class _CalculatorPageState extends State<CalculatorPage>
                 ],
               ),
               AppSection(
-                footer: l10n.financeEstimateNoWrite,
+                footer: algorithmOpen ? l10n.financeEstimateNoWrite : null,
                 children: [
                   AppRow(
                     key: const ValueKey('calc-algorithm'),

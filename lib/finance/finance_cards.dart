@@ -39,20 +39,32 @@ class FinanceSummary extends StatelessWidget {
       fx.displayCurrency,
       ?scopeLabel,
     ].join(' · ');
+    final foreign = monthly.originals.keys.any(
+      (code) => code != monthly.currency,
+    );
+    final coverage = [
+      if (monthly.covered > 0 && !monthly.complete)
+        l10n.r22CostIncluded(monthly.covered, monthly.total),
+      if (includesMetered) l10n.r22CostMetered,
+    ].join(' · ');
+    final largeText = MediaQuery.textScalerOf(context).scale(16) > 22;
     Widget action(String key, String label, int count, VoidCallback onTap) =>
         AppRow(
           key: ValueKey(key),
           title: label,
-          trailing: Text(
-            l10n.r22CostServers(count),
-            style: TextStyle(color: p.amber),
-          ),
+          subtitle: largeText ? l10n.r22CostServers(count) : null,
+          trailing: largeText
+              ? null
+              : Text(
+                  l10n.r22CostServers(count),
+                  style: TextStyle(color: p.amber),
+                ),
           chevron: true,
           onTap: onTap,
         );
     return Padding(
       key: const ValueKey('finance-summary'),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -63,7 +75,7 @@ class FinanceSummary extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
               onTap: onMonthly,
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.all(4),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -80,17 +92,8 @@ class FinanceSummary extends StatelessWidget {
                       fx: fx,
                       layout: FinanceTotalLayout.hero,
                     ),
-                    if (monthly.covered > 0)
-                      Text(
-                        [
-                          l10n.r22CostIncluded(monthly.covered, monthly.total),
-                          if (includesMetered) l10n.r22CostMetered,
-                        ].join(' · '),
-                        style: secondary,
-                      ),
-                    if (monthly.originals.keys.any(
-                      (code) => code != monthly.currency,
-                    ))
+                    if (coverage.isNotEmpty) Text(coverage, style: secondary),
+                    if (monthly.missingFx > 0)
                       Text(
                         l10n.financeOriginalSubtotals(
                           originalSubtotals(monthly),
@@ -104,6 +107,29 @@ class FinanceSummary extends StatelessWidget {
               ),
             ),
           ),
+          if (foreign && monthly.missingFx == 0)
+            InkWell(
+              key: const ValueKey('finance-fx-status'),
+              onTap: onFx,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        l10n.financeFxOverview(
+                          fx.rateDate?.toString() ?? l10n.financeNotSet,
+                        ),
+                        style: secondary,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const AppChevron(size: 12),
+                  ],
+                ),
+              ),
+            ),
           if (incomplete + review + monthly.missingFx > 0)
             AppSection(
               margin: EdgeInsets.zero,
@@ -132,30 +158,6 @@ class FinanceSummary extends StatelessWidget {
                   ),
               ],
             ),
-          Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              key: const ValueKey('finance-fx-status'),
-              onTap: onFx,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        l10n.financeFxOverview(
-                          fx.displayCurrency,
-                          fx.rateDate?.toString() ?? l10n.financeNotSet,
-                        ),
-                        style: secondary.copyWith(color: p.primary),
-                      ),
-                    ),
-                    const AppChevron(),
-                  ],
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -199,15 +201,13 @@ class FinanceMetricRow extends StatelessWidget {
                 Text(
                   [
                     label,
-                    if (renewals && total.total > 0)
-                      l10n.r22CostEvents(total.total),
                     if ((!total.complete || eligibilityUnknown) &&
                         total.covered > 0)
                       l10n.r21FinanceKnownPart,
                   ].join(' · '),
                   style: TextStyle(
                     color: p.text,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: renewals ? FontWeight.w600 : FontWeight.w400,
                     fontSize: renewals ? 17 : 16,
                   ),
                 ),
@@ -259,9 +259,7 @@ class FinanceRenewalRow extends StatelessWidget implements AppSectionItem {
         ? p.red
         : p.amber;
     final amount = event.amount;
-    final converted = amount.currency == fx.displayCurrency
-        ? null
-        : convertedAmount(amount, fx, l10n: l10n);
+    final converted = convertedAmountOrNull(amount, fx, l10n: l10n);
     return AppRow.custom(
       key: ValueKey(
         projected
@@ -304,7 +302,8 @@ class FinanceRenewalRow extends StatelessWidget implements AppSectionItem {
                 crossAxisAlignment: align,
                 children: [
                   Text(
-                    '${amount.formatted} ${amount.currency}',
+                    amount.formatted,
+                    semanticsLabel: '${amount.formatted} ${amount.currency}',
                     textAlign: textAlign,
                     style: TextStyle(
                       fontSize: 15,
@@ -343,9 +342,10 @@ class FinanceRenewalRow extends StatelessWidget implements AppSectionItem {
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: info()),
+                      Expanded(flex: 5, child: info()),
                       const SizedBox(width: 8),
-                      Flexible(
+                      Expanded(
+                        flex: 6,
                         child: amounts(CrossAxisAlignment.end, TextAlign.end),
                       ),
                     ],
