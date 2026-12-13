@@ -13,9 +13,11 @@ import UserNotifications
   }
 
   private var backgroundTime: BackgroundTimeChannel?
+  let renewals = RenewalChannel()
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    renewals.connect(engineBridge.applicationRegistrar.messenger())
     backgroundTime = BackgroundTimeChannel(
       messenger: engineBridge.applicationRegistrar.messenger())
   }

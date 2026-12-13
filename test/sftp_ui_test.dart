@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vps_tell_you/connections/sftp_editor_page.dart';
+import 'package:vps_tell_you/connections/sftp_identity.dart';
 import 'package:vps_tell_you/connections/sftp_pages.dart';
 import 'package:vps_tell_you/connections/sftp_session.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
@@ -63,6 +64,11 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
+  const identity = SftpIdentity(
+    title: 'db · Production',
+    endpoint: 'ops@[2001:db8::1]:2200',
+  );
+  const details = 'db · Production\nops@[2001:db8::1]:2200';
   late Directory work;
   late FakeSftpSession fake;
   late FakeLocalFiles local;
@@ -123,6 +129,7 @@ void main() {
                 MaterialPageRoute(
                   builder: (_) => SftpBrowserPage(
                     session: session ?? fake,
+                    identity: identity,
                     sheet: sheet,
                     localFiles: local,
                   ),
@@ -190,7 +197,13 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      expect(find.text('user'), findsWidgets); // title and breadcrumb
+      expect(find.text('user'), findsOneWidget);
+      expect(find.text('db · Production'), findsOneWidget);
+      expect(find.textContaining(identity.endpoint), findsNothing);
+      await tapKey(tester, 'sftp-connection');
+      expect(find.text(details), findsOneWidget);
+      await tapKey(tester, 'sftp-connection');
+      expect(find.textContaining(identity.endpoint), findsNothing);
       expect(fake.calls, containsAllInOrder(['home:.', 'list:/home/user']));
       // Hidden file is not shown by default; folders first, then name.
       expect(entry('.profile'), findsNothing);
@@ -425,6 +438,22 @@ void main() {
   });
 
   group('mutations', () {
+    for (final kind in ['file', 'folder']) {
+      testWidgets('disconnect during new $kind prompt prevents creation', (
+        tester,
+      ) async {
+        await open(tester);
+        await tapKey(tester, 'sftp-add');
+        await tapKey(tester, 'sftp-new-$kind');
+        await enter(tester, 'sftp-name-field', 'new');
+        fake.alive = false;
+        await tapKey(tester, 'sftp-name-submit');
+        expect(find.text('SFTP 连接已断开'), findsOneWidget);
+        expect(fake.calls, isNot(contains('mkdir:/home/user/new')));
+        expect(fake.calls, isNot(contains('create:/home/user/new')));
+      });
+    }
+
     testWidgets('new folder and new file validate names and create', (
       tester,
     ) async {
@@ -463,6 +492,12 @@ void main() {
       await tapKey(tester, 'sftp-action-rename');
       expect(find.text('重命名或移动'), findsOneWidget);
       await enter(tester, 'sftp-name-field', 'journal.txt');
+      expect(
+        find.text(
+          '$details\n原路径: /home/user/notes.txt\n目标路径: /home/user/journal.txt',
+        ),
+        findsOneWidget,
+      );
       await tapKey(tester, 'sftp-name-submit');
       expect(fake.exists('/home/user/journal.txt'), isTrue);
       expect(fake.exists('/home/user/notes.txt'), isFalse);
@@ -474,6 +509,12 @@ void main() {
       await tapKey(tester, 'sftp-name-submit');
       expect(find.text('文件夹须为以 / 开头的绝对路径'), findsOneWidget);
       await enter(tester, 'sftp-folder-field', '/etc');
+      expect(
+        find.text(
+          '$details\n原路径: /home/user/journal.txt\n目标路径: /etc/journal.txt',
+        ),
+        findsOneWidget,
+      );
       await tapKey(tester, 'sftp-name-submit');
       expect(fake.exists('/etc/journal.txt'), isTrue);
       expect(entry('journal.txt'), findsNothing);
@@ -533,7 +574,10 @@ void main() {
       await tester.pumpAndSettle();
       await tapKey(tester, 'sftp-action-delete');
       expect(find.text('删除“notes.txt”？'), findsOneWidget);
-      expect(find.text('将在服务器上永久删除该文件。'), findsOneWidget);
+      expect(
+        find.text('$details\n/home/user/notes.txt\n\n将在服务器上永久删除该文件。'),
+        findsOneWidget,
+      );
       await tapText(tester, '取消');
       expect(fake.exists('/home/user/notes.txt'), isTrue);
       await tester.longPress(entry('notes.txt'));
@@ -544,6 +588,24 @@ void main() {
       expect(fake.exists('/home/user/notes.txt'), isFalse);
       expect(entry('notes.txt'), findsNothing);
     });
+
+    testWidgets(
+      'delete shows escaped controls but uses the exact remote path',
+      (tester) async {
+        const name = 'a\u202Etxt';
+        fake.file('/home/user/$name', 'x');
+        await open(tester);
+        await tester.tap(entry(name));
+        await tester.pumpAndSettle();
+        await tapKey(tester, 'sftp-action-delete');
+        expect(
+          find.textContaining('$details\n/home/user/a\\u{202e}txt\n'),
+          findsOneWidget,
+        );
+        await tapText(tester, '删除');
+        expect(fake.calls, contains('deleteFile:/home/user/$name'));
+      },
+    );
 
     testWidgets('deleting a link removes the link only', (tester) async {
       await open(tester);
@@ -583,6 +645,10 @@ void main() {
       await tester.tap(find.text('删除').last);
       await tester.pumpAndSettle();
       expect(find.text('删除文件夹及其全部内容？'), findsOneWidget);
+      expect(
+        find.textContaining('$details\n/home/user/proj\n'),
+        findsOneWidget,
+      );
       expect(find.textContaining('递归删除'), findsOneWidget);
       expect(find.textContaining('2000'), findsOneWidget);
       // Backing out leaves everything.
@@ -714,7 +780,7 @@ void main() {
       await fake.deleteFile(path);
       await tapBusy(tester, 'sftp-editor-save');
       expect(find.text('服务器上的文件已删除'), findsOneWidget);
-      expect(find.text(path), findsOneWidget);
+      expect(find.text('$details\n$path'), findsOneWidget);
       expect(fake.calls, isNot(contains('writeText:$path')));
     }
 
@@ -818,6 +884,11 @@ void main() {
       await tester.pumpAndSettle();
       await tapKey(tester, 'sftp-action-edit');
       fake.touch('/home/user/notes.txt', 'someone else');
+      expect(find.text('db · Production\n$path'), findsOneWidget);
+      expect(find.textContaining(identity.endpoint), findsNothing);
+      await tapKey(tester, 'sftp-connection');
+      expect(find.text('$details\n$path'), findsOneWidget);
+      await tapKey(tester, 'sftp-connection');
       await tester.enterText(
         find.byKey(const ValueKey('sftp-editor-field')),
         'mine',
@@ -825,6 +896,7 @@ void main() {
       await tester.pump();
       await tapBusy(tester, 'sftp-editor-save');
       expect(find.text('服务器上的文件已变化'), findsOneWidget);
+      expect(find.textContaining('$details\n$path\n'), findsOneWidget);
       await tapText(tester, '取消');
       expect(fake.text('/home/user/notes.txt'), 'someone else');
       await tapBusy(tester, 'sftp-editor-save');
@@ -1154,6 +1226,94 @@ void main() {
     File picked(String name, String content) =>
         File('${work.path}/$name')..writeAsStringSync(content);
 
+    testWidgets('slow navigation blocks add until the destination loads', (
+      tester,
+    ) async {
+      final remote = _HeldListSession()..dir('/other');
+      await open(tester, session: remote);
+      final listing = remote.heldLists['/other'] = Completer<void>();
+      await tester.tap(entry('other'));
+      await tester.pump();
+      expect(remote.inFlight, 1);
+      await tester.tap(
+        find.byKey(const ValueKey('sftp-add')),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      for (final key in ['sftp-new-file', 'sftp-new-folder', 'sftp-upload']) {
+        expect(find.byKey(ValueKey(key)), findsNothing);
+      }
+
+      listing.complete();
+      await tester.pumpAndSettle();
+      local.picks = [picked('new.txt', 'new')];
+      await tapKey(tester, 'sftp-add');
+      await tapBusy(tester, 'sftp-upload');
+      expect(remote.text('/other/new.txt'), 'new');
+      expect(remote.exists('/new.txt'), isFalse);
+    });
+
+    testWidgets(
+      'slow navigation invalidates a picker but keeps queued uploads',
+      (tester) async {
+        final remote = _HeldListSession()..dir('/other');
+        final upload = remote.hold = Completer<void>();
+        final gate = Completer<List<File>>();
+        final accepted = picked('first.txt', 'first');
+        final stale = picked('second.txt', 'second');
+        local = _GatedLocalFiles(work, gate.future)..picks = [accepted];
+        await open(tester, session: remote);
+        await tapKey(tester, 'sftp-add');
+        await tapBusy(tester, 'sftp-upload');
+        expect(remote.calls, contains('upload:/first.txt'));
+        await tapKey(tester, 'sftp-add');
+        await tapKey(tester, 'sftp-upload');
+        final listing = remote.heldLists['/other'] = Completer<void>();
+        await tester.tap(entry('other'));
+        await tester.pump();
+        gate.complete([stale]);
+        await _settle(tester);
+        expect(local.discarded, [stale.path]);
+        expect(find.text('已取消'), findsOneWidget);
+        listing.complete();
+        upload.complete();
+        await _settle(tester);
+        expect(remote.text('/first.txt'), 'first');
+        expect(remote.uploads, 1);
+        expect(local.discarded, [stale.path, accepted.path]);
+      },
+    );
+
+    for (final change in ['navigate', 'disconnect', 'close']) {
+      testWidgets('picker discards all unqueued files after $change', (
+        tester,
+      ) async {
+        final gate = Completer<List<File>>();
+        local = _GatedLocalFiles(work, gate.future);
+        await open(tester, sheet: true);
+        await tapKey(tester, 'sftp-add');
+        await tapKey(tester, 'sftp-upload');
+        switch (change) {
+          case 'navigate':
+            await tapKey(tester, 'sftp-crumb-0');
+          case 'disconnect':
+            fake.alive = false;
+          case 'close':
+            await tapKey(tester, 'sftp-close');
+        }
+        final files = [picked('one.txt', '1'), picked('two.txt', '2')];
+        gate.complete(files);
+        await _settle(tester);
+        expect(local.discarded, unorderedEquals(files.map((f) => f.path)));
+        expect(fake.calls.where((c) => c.startsWith('upload:')), isEmpty);
+        expect(find.byKey(const ValueKey('sftp-transfer-bar')), findsNothing);
+        if (change == 'navigate') expect(find.text('已取消'), findsOneWidget);
+        if (change == 'disconnect') {
+          expect(find.text('SFTP 连接已断开'), findsOneWidget);
+        }
+      });
+    }
+
     testWidgets('batch uploads coalesce a pending directory refresh', (
       tester,
     ) async {
@@ -1268,6 +1428,45 @@ void main() {
       expect(entry('three.txt'), findsOneWidget);
       // Picker copies are discarded when done.
       expect(local.discarded, hasLength(3));
+    });
+
+    testWidgets('queued overwrite keeps its destination after navigation', (
+      tester,
+    ) async {
+      local.picks = [picked('one.txt', '1'), picked('notes.txt', 'new')];
+      fake.hold = Completer<void>();
+      await open(tester);
+      await tapKey(tester, 'sftp-add');
+      await tapKey(tester, 'sftp-upload');
+      await _settle(tester);
+      await tapKey(tester, 'sftp-crumb-0');
+      expect(entry('etc'), findsOneWidget);
+      fake.hold!.complete();
+      await _settle(tester);
+      expect(
+        find.textContaining('$details\n/home/user/notes.txt\n'),
+        findsOneWidget,
+      );
+      await tapText(tester, '覆盖');
+      await _settle(tester);
+      expect(fake.text('/home/user/notes.txt'), 'new');
+      expect(fake.exists('/notes.txt'), isFalse);
+    });
+
+    testWidgets('disconnect at overwrite stops this upload and queued files', (
+      tester,
+    ) async {
+      local.picks = [picked('notes.txt', 'new'), picked('next.txt', 'next')];
+      await open(tester);
+      await tapKey(tester, 'sftp-add');
+      await tapBusy(tester, 'sftp-upload');
+      fake.alive = false;
+      await tapText(tester, '覆盖');
+      await _settle(tester);
+      expect(find.text('SFTP 连接已断开'), findsOneWidget);
+      expect(fake.calls.where((c) => c.startsWith('upload:')), isEmpty);
+      expect(fake.calls, isNot(contains('stat:/home/user/next.txt')));
+      expect(local.discarded, unorderedEquals(local.picks.map((f) => f.path)));
     });
 
     testWidgets('overwrite answer replaces the remote file', (tester) async {
@@ -1525,6 +1724,7 @@ void main() {
             ),
             home: SftpTextEditorPage(
               session: fake,
+              identity: identity,
               path: '/home/user/notes.txt',
               name: 'an-extremely-long-file-name-for-the-editor.sh',
               file: SftpTextFile(text: text, size: text.length),
@@ -1533,6 +1733,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        await tapKey(tester, 'sftp-connection');
+        expect(find.textContaining(identity.endpoint), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('sftp-editor-keyboard')));
         tester.view.viewInsets = const FakeViewPadding(bottom: 560);
         await tester.pumpAndSettle();
@@ -1560,6 +1762,19 @@ void main() {
           initialPath: '/home/user',
         );
         expect(tester.takeException(), isNull);
+        final disclosure = find.byKey(const ValueKey('sftp-connection'));
+        final semantics = tester.getSemantics(disclosure);
+        expect(
+          semantics.label,
+          contains(locale == 'zh' ? 'SFTP 连接详情' : 'SFTP connection details'),
+        );
+        expect(semantics.label, isNot(contains(identity.endpoint)));
+        await tapKey(tester, 'sftp-connection');
+        expect(
+          tester.getSemantics(disclosure).label,
+          contains(identity.endpoint),
+        );
+        await tapKey(tester, 'sftp-connection');
         for (final key in ['sftp-add', 'sftp-more']) {
           await tapKey(tester, key);
           expect(tester.takeException(), isNull, reason: key);
@@ -1598,5 +1813,8 @@ class _GatedLocalFiles extends FakeLocalFiles {
   _GatedLocalFiles(super.root, this.gate);
   final Future<List<File>> gate;
   @override
-  Future<List<File>> pickUploads() => gate;
+  Future<List<File>> pickUploads() {
+    if (picks.isNotEmpty && picked == 0) return super.pickUploads();
+    return gate;
+  }
 }

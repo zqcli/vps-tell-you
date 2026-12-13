@@ -98,6 +98,54 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @r25RowMonthly.
+  ///
+  /// In zh, this message translates to:
+  /// **'/月'**
+  String get r25RowMonthly;
+
+  /// No description provided for @r25RowToday.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天'**
+  String get r25RowToday;
+
+  /// No description provided for @r25RowTomorrow.
+  ///
+  /// In zh, this message translates to:
+  /// **'明天'**
+  String get r25RowTomorrow;
+
+  /// No description provided for @r25RowInDays.
+  ///
+  /// In zh, this message translates to:
+  /// **'{days} 天后'**
+  String r25RowInDays(int days);
+
+  /// No description provided for @r25RowNoAddress.
+  ///
+  /// In zh, this message translates to:
+  /// **'未记录地址'**
+  String get r25RowNoAddress;
+
+  /// No description provided for @r25RowHistoricalVendor.
+  ///
+  /// In zh, this message translates to:
+  /// **'历史提供商：{vendor}'**
+  String r25RowHistoricalVendor(String vendor);
+
+  /// No description provided for @r25CostPaid.
+  ///
+  /// In zh, this message translates to:
+  /// **'近 30 天已记录实付 · {count} 笔'**
+  String r25CostPaid(int count);
+
+  /// No description provided for @r25CostApprox.
+  ///
+  /// In zh, this message translates to:
+  /// **'约'**
+  String get r25CostApprox;
+
   /// No description provided for @r23DetailDaysLeft.
   ///
   /// In zh, this message translates to:
@@ -115,6 +163,54 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'0 表示免费。'**
   String get r23FormFree;
+
+  /// No description provided for @r25ListGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'按分组显示目录'**
+  String get r25ListGroup;
+
+  /// No description provided for @r25ListFlat.
+  ///
+  /// In zh, this message translates to:
+  /// **'平铺显示目录'**
+  String get r25ListFlat;
+
+  /// No description provided for @r25ListFields.
+  ///
+  /// In zh, this message translates to:
+  /// **'可搜索名称、地址（IPv4、IPv6、主机名）、服务商、地区和用途'**
+  String get r25ListFields;
+
+  /// No description provided for @r25ListMatches.
+  ///
+  /// In zh, this message translates to:
+  /// **'找到 {count} 台'**
+  String r25ListMatches(int count);
+
+  /// No description provided for @r25ListCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 台'**
+  String r25ListCount(int count);
+
+  /// No description provided for @r25ListWeek.
+  ///
+  /// In zh, this message translates to:
+  /// **'未来 7 天'**
+  String get r25ListWeek;
+
+  /// No description provided for @r25ListLater.
+  ///
+  /// In zh, this message translates to:
+  /// **'之后'**
+  String get r25ListLater;
+
+  /// No description provided for @r25ListRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'{start} 至 {end}'**
+  String r25ListRange(String start, String end);
 
   /// No description provided for @r22ListDue.
   ///
@@ -374,6 +470,36 @@ abstract class AppLocalizations {
   /// **'未来 30 天预计续费 · {count} 笔'**
   String r22CostEvents(int count);
 
+  /// No description provided for @r25CalendarList.
+  ///
+  /// In zh, this message translates to:
+  /// **'列表'**
+  String get r25CalendarList;
+
+  /// No description provided for @r25CalendarMonth.
+  ///
+  /// In zh, this message translates to:
+  /// **'日历'**
+  String get r25CalendarMonth;
+
+  /// No description provided for @r25CalendarClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除选日'**
+  String get r25CalendarClear;
+
+  /// No description provided for @r25CalendarDay.
+  ///
+  /// In zh, this message translates to:
+  /// **'{date} · {count, plural, =0{暂无已知续费} other{{count} 笔续费}}'**
+  String r25CalendarDay(String date, int count);
+
+  /// No description provided for @r25CalendarSubtotal.
+  ///
+  /// In zh, this message translates to:
+  /// **'当日小计'**
+  String get r25CalendarSubtotal;
+
   /// No description provided for @r22CostProjected.
   ///
   /// In zh, this message translates to:
@@ -416,6 +542,30 @@ abstract class AppLocalizations {
   /// **'到期日为开始日后一个周期。开始日不限制估值范围。'**
   String get r22CostAuto;
 
+  /// No description provided for @r25PayDue.
+  ///
+  /// In zh, this message translates to:
+  /// **'到期日'**
+  String get r25PayDue;
+
+  /// No description provided for @r25PayOldDue.
+  ///
+  /// In zh, this message translates to:
+  /// **'原到期日'**
+  String get r25PayOldDue;
+
+  /// No description provided for @r25PaySaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} 已记账 · 续至 {date}'**
+  String r25PaySaved(String name, String date);
+
+  /// No description provided for @r25PayView.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看记录'**
+  String get r25PayView;
+
   /// No description provided for @r22PayTotal.
   ///
   /// In zh, this message translates to:
@@ -425,7 +575,7 @@ abstract class AppLocalizations {
   /// No description provided for @r22PayReference.
   ///
   /// In zh, this message translates to:
-  /// **'标价合计 {amount}'**
+  /// **'标价合计 {amount}（仅供参考）'**
   String r22PayReference(String amount);
 
   /// No description provided for @r22PaySummary.
@@ -6509,6 +6659,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'SFTP 文件'**
   String get r3SftpTitle;
+
+  /// No description provided for @r25FilesConnection.
+  ///
+  /// In zh, this message translates to:
+  /// **'SFTP 连接详情'**
+  String get r25FilesConnection;
+
+  /// No description provided for @r25FilesSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'原路径'**
+  String get r25FilesSource;
+
+  /// No description provided for @r25FilesDestination.
+  ///
+  /// In zh, this message translates to:
+  /// **'目标路径'**
+  String get r25FilesDestination;
 
   /// No description provided for @r3SftpUp.
   ///

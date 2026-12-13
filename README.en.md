@@ -38,6 +38,7 @@ As the number of VPS grows, the details scatter: which provider, when it expires
 - Names, logos and descriptions of 88 cloud and VPS providers, searchable when you add a server; you can still create your own
 - Archived servers can be restored; IPv4, IPv6 and hostname are independent and optional
 - Swipe right in All or Favorites to copy an address or duplicate a server, or in Due to open a payment draft. Swipe left for SSH or favorites. Long-press for more actions, including Archive with confirmation
+- Switch to collapsible groups in More. See matching fields in search, preview the server on long press, and compare time remaining in Due
 - Duplicate prefills the provider, group, hardware and price. Addresses, dates, payments and SSH settings are not copied. Nothing is saved until you tap Save
 - Simplified Chinese and English interface; light, dark or follow the system; on iOS 26 and later a restrained “Liquid Glass” look (tab bar, navigation buttons, search field and sheet buttons), while other systems keep the frosted look
 - The server list builds only the rows on screen, so thousands of servers open quickly
@@ -56,6 +57,9 @@ As the number of VPS grows, the details scatter: which provider, when it expires
 </table>
 
 ### Costs, renewals and reminders
+
+- Switch between a renewal list and calendar. Tap a day for its subtotal, swipe right on an actual renewal to record a payment, and compare the old and new due dates
+- The iPhone Home Screen widget shows overdue and next-seven-day counts. Medium adds up to three upcoming entries and the 30-day estimate. Tap counts for Due or the estimate for Costs. Open the app to refresh the local snapshot
 
 - Cost overview: subtotals in original currencies, known / unknown coverage, provider and group breakdowns, 30-day and six-month forecasts
 - Record a payment and renew 1–3 cycles, with duplicate-submit protection and safe undo; it only keeps records and never pays a provider

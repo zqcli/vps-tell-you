@@ -6,6 +6,58 @@ import '../servers/ledger_controller.dart';
 import 'finance_models.dart';
 import 'finance_widgets.dart';
 
+extension CostConversion on FinanceTotal {
+  bool usesRate(FxSettings fx) =>
+      covered > 0 &&
+      originals.entries.any(
+        (entry) =>
+            entry.key != currency && fx.convert(entry.value, entry.key) != null,
+      );
+}
+
+/// Keep the hero's scale-down behavior and the tile's coverage explanation.
+class _CostTotal extends StatelessWidget {
+  const _CostTotal(this.total, this.fx, this.layout);
+  final FinanceTotal total;
+  final FxSettings fx;
+  final FinanceTotalLayout layout;
+
+  @override
+  Widget build(BuildContext context) {
+    final hero = layout == FinanceTotalLayout.hero;
+    final view = FinanceTotalView(
+      total: total,
+      fx: fx,
+      layout: layout,
+      emptyIsUnknown: !hero,
+    );
+    if (!total.usesRate(fx)) return view;
+    final prefix = Text(
+      context.l10n.r25CostApprox,
+      style: TextStyle(
+        color: context.palette.text,
+        fontSize: hero ? 20 : 16,
+        height: 1.3,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    if (MediaQuery.textScalerOf(context).scale(16) > 22) {
+      return Wrap(spacing: 4, children: [prefix, view]);
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: hero
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        prefix,
+        const SizedBox(width: 4),
+        Flexible(child: view),
+      ],
+    );
+  }
+}
+
 /// Monthly reference and the actions needed to complete it.
 class FinanceSummary extends StatelessWidget {
   const FinanceSummary({
@@ -16,6 +68,8 @@ class FinanceSummary extends StatelessWidget {
     required this.fx,
     required this.incomplete,
     required this.scopeLabel,
+    required this.showRates,
+    required this.needsRates,
     required this.onMonthly,
     required this.onReview,
     required this.onFx,
@@ -26,6 +80,7 @@ class FinanceSummary extends StatelessWidget {
   final FxSettings fx;
   final int incomplete, review;
   final String? scopeLabel;
+  final bool showRates, needsRates;
   final VoidCallback onMonthly, onReview, onFx, onIncomplete;
 
   @override
@@ -39,9 +94,6 @@ class FinanceSummary extends StatelessWidget {
       fx.displayCurrency,
       ?scopeLabel,
     ].join(' · ');
-    final foreign = monthly.originals.keys.any(
-      (code) => code != monthly.currency,
-    );
     final coverage = [
       if (monthly.covered > 0 && !monthly.complete)
         l10n.r22CostIncluded(monthly.covered, monthly.total),
@@ -81,17 +133,22 @@ class FinanceSummary extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Flexible(child: Text(title, style: secondary)),
+                        Flexible(
+                          child: Wrap(
+                            spacing: 10,
+                            children: [
+                              Text(title, style: secondary),
+                              if (scopeLabel == null)
+                                Text(l10n.financeAllGroups, style: secondary),
+                            ],
+                          ),
+                        ),
                         const SizedBox(width: 4),
                         const AppChevron(size: 12),
                       ],
                     ),
                     const SizedBox(height: 6),
-                    FinanceTotalView(
-                      total: monthly,
-                      fx: fx,
-                      layout: FinanceTotalLayout.hero,
-                    ),
+                    _CostTotal(monthly, fx, FinanceTotalLayout.hero),
                     if (coverage.isNotEmpty) Text(coverage, style: secondary),
                     if (monthly.missingFx > 0)
                       Text(
@@ -107,7 +164,7 @@ class FinanceSummary extends StatelessWidget {
               ),
             ),
           ),
-          if (foreign && monthly.missingFx == 0)
+          if (showRates)
             InkWell(
               key: const ValueKey('finance-fx-status'),
               onTap: onFx,
@@ -130,7 +187,7 @@ class FinanceSummary extends StatelessWidget {
                 ),
               ),
             ),
-          if (incomplete + review + monthly.missingFx > 0)
+          if (incomplete + review > 0 || needsRates)
             AppSection(
               margin: EdgeInsets.zero,
               topSpacing: 10,
@@ -148,6 +205,13 @@ class FinanceSummary extends StatelessWidget {
                     l10n.r22CostFx,
                     monthly.missingFx,
                     onFx,
+                  )
+                else if (needsRates)
+                  AppRow(
+                    key: const ValueKey('finance-missing-fx'),
+                    title: l10n.r22CostFx,
+                    chevron: true,
+                    onTap: onFx,
                   ),
                 if (review > 0)
                   action(
@@ -164,6 +228,8 @@ class FinanceSummary extends StatelessWidget {
   }
 }
 
+enum CostMetric { renewals, paid, value }
+
 class FinanceMetricRow extends StatelessWidget {
   const FinanceMetricRow({
     super.key,
@@ -171,60 +237,107 @@ class FinanceMetricRow extends StatelessWidget {
     required this.total,
     required this.fx,
     required this.onTap,
+    required this.metric,
     this.eligibilityUnknown = false,
-    this.renewals = false,
     this.emptyScope = false,
   });
   final String label;
   final FinanceTotal total;
   final FxSettings fx;
   final VoidCallback onTap;
-  final bool eligibilityUnknown, renewals, emptyScope;
+  final CostMetric metric;
+  final bool eligibilityUnknown, emptyScope;
+
+  Widget _figure(BuildContext context) {
+    if (metric == CostMetric.value) {
+      return _CostTotal(total, fx, FinanceTotalLayout.tile);
+    }
+    final renewals = metric == CostMetric.renewals;
+    final amount = overviewAmount(
+      total,
+      emptyIsUnknown: emptyScope || eligibilityUnknown,
+    );
+    return Text(
+      total.usesRate(fx) ? '${context.l10n.r25CostApprox} $amount' : amount,
+      style: TextStyle(
+        color: context.palette.text,
+        fontSize: renewals ? 28 : 16,
+        fontWeight: renewals ? FontWeight.w700 : FontWeight.w600,
+        height: 1.2,
+        fontFeatures: kTabularFigures,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final l10n = context.l10n;
+    final renewals = metric == CostMetric.renewals;
+    final title = Text(
+      [
+        label,
+        if ((!total.complete || eligibilityUnknown) && total.covered > 0)
+          l10n.r21FinanceKnownPart,
+      ].join(' · '),
+      style: TextStyle(
+        color: p.text,
+        fontWeight: renewals ? FontWeight.w600 : FontWeight.w400,
+        fontSize: renewals ? 17 : 16,
+      ),
+    );
+    final secondary = TextStyle(color: p.text2, fontSize: 13, height: 1.35);
     return AppRow.custom(
-      chevron: true,
+      chevron: !renewals,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
-              children: [
+            if (renewals) ...[
+              Row(
+                children: [
+                  Expanded(child: title),
+                  const SizedBox(width: 8),
+                  const AppChevron(),
+                ],
+              ),
+              const SizedBox(height: 4),
+              _figure(context),
+            ] else
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  title,
+                  if (metric != CostMetric.paid || total.total > 0)
+                    _figure(context),
+                ],
+              ),
+            if (metric != CostMetric.value && !total.complete) ...[
+              Text(
+                l10n.financeCoverage(
+                  total.covered,
+                  total.total,
+                  total.missingFx,
+                ),
+                style: secondary,
+              ),
+              if (total.missingFx > 0 && total.covered > 0)
                 Text(
-                  [
-                    label,
-                    if ((!total.complete || eligibilityUnknown) &&
-                        total.covered > 0)
-                      l10n.r21FinanceKnownPart,
-                  ].join(' · '),
-                  style: TextStyle(
-                    color: p.text,
-                    fontWeight: renewals ? FontWeight.w600 : FontWeight.w400,
-                    fontSize: renewals ? 17 : 16,
-                  ),
+                  l10n.financeOriginalSubtotals(originalSubtotals(total)),
+                  style: secondary,
                 ),
-                FinanceTotalView(
-                  total: total,
-                  fx: fx,
-                  layout: FinanceTotalLayout.tile,
-                  emptyIsUnknown: emptyScope || eligibilityUnknown || !renewals,
-                ),
-              ],
-            ),
+            ],
             if (eligibilityUnknown)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   context.l10n.r21FinanceRenewalsUnknown,
-                  style: TextStyle(color: p.text2, fontSize: 11.5, height: 1.3),
+                  style: secondary,
                 ),
               ),
           ],
@@ -289,7 +402,14 @@ class FinanceRenewalRow extends StatelessWidget implements AppSectionItem {
                     : days == 0
                     ? l10n.serverDueToday
                     : l10n.serverDueInDays(days),
-                style: TextStyle(fontSize: 13, height: 1.35, color: dueColor),
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.35,
+                  color: dueColor,
+                  fontWeight: !projected && days >= 0 && days < 7
+                      ? FontWeight.w600
+                      : FontWeight.w400,
+                ),
               ),
             ],
           );

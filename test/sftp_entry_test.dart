@@ -170,15 +170,17 @@ void main() {
   late String credentialId;
   final now = DateTime(2026, 10, 7, 12);
 
-  ServerRecord record(String id, {bool demo = false}) => ServerRecord(
-    id: id,
-    name: 'Server $id',
-    vendor: 'fixture',
-    host: '192.0.2.${id.length}',
-    createdAt: now,
-    updatedAt: now,
-    isDemo: demo,
-  );
+  ServerRecord record(String id, {bool demo = false, String? groupId}) =>
+      ServerRecord(
+        id: id,
+        groupId: groupId,
+        name: 'Server $id',
+        vendor: 'fixture',
+        host: '192.0.2.${id.length}',
+        createdAt: now,
+        updatedAt: now,
+        isDemo: demo,
+      );
 
   setUp(() async {
     sqfliteFfiInit();
@@ -601,6 +603,31 @@ void main() {
       },
     );
 
+    testWidgets(
+      'standalone browser and delete use the reviewed group and login',
+      (tester) async {
+        ledger.records = [record('ready', groupId: 'g')];
+        ledger.groups = [const ServerGroup(id: 'g', name: 'Prod', position: 0)];
+        await mountDetail(tester, 'ready');
+        await tapSftp(tester);
+        await tester.pumpAndSettle();
+        expect(find.text('Server ready · Prod'), findsOneWidget);
+        expect(find.textContaining('deploy@'), findsNothing);
+        ledger.groups = [const ServerGroup(id: 'g', name: 'Test', position: 0)];
+        await tester.tap(find.byKey(const ValueKey('sftp-connection')));
+        await tester.pumpAndSettle();
+        const details = 'Server ready · Prod\ndeploy@192.0.2.5:2222';
+        expect(find.text(details), findsOneWidget);
+        await tester.tap(find.text('hello.txt'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('sftp-action-delete')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('$details\n/hello.txt'), findsOneWidget);
+        expect(find.textContaining('synthetic-password-only'), findsNothing);
+        expect(find.textContaining(credentialId), findsNothing);
+      },
+    );
+
     testWidgets('connects through the same host check, then browses', (
       tester,
     ) async {
@@ -902,6 +929,7 @@ void main() {
     Future<void> mountTerminal(
       WidgetTester tester, {
       String draft = '',
+      SshTarget connection = target,
       bool holdConnecting = false,
     }) async {
       tester.view.physicalSize = const Size(390, 844);
@@ -923,7 +951,7 @@ void main() {
                   MaterialPageRoute(
                     builder: (_) => TerminalPage(
                       ledger: ledger,
-                      target: target,
+                      target: connection,
                       serviceFactory: (_) => ssh,
                     ),
                   ),
@@ -945,6 +973,72 @@ void main() {
       await tester.tap(find.text('SFTP 文件'));
       await tester.pumpAndSettle();
     }
+
+    testWidgets(
+      'terminal SFTP uses the original SSH target after ledger changes',
+      (tester) async {
+        ledger.records = [record('ready', groupId: 'g')];
+        ledger.groups = [const ServerGroup(id: 'g', name: 'Prod', position: 0)];
+        await mountTerminal(
+          tester,
+          connection: SshTarget(
+            name: 'Original',
+            serverId: 'ready',
+            host: 'override.example',
+            username: 'admin',
+            credentialId: credentialId,
+          ),
+        );
+        ledger.groups = [
+          const ServerGroup(id: 'g', name: 'Other', position: 0),
+        ];
+        await openSftpFromMenu(tester);
+        final browser = find.byType(SftpBrowserPage);
+        expect(
+          find.descendant(of: browser, matching: find.text('Original · Prod')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: browser, matching: find.textContaining('admin@')),
+          findsNothing,
+        );
+        await tester.tap(find.byKey(const ValueKey('sftp-connection')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Original · Prod\nadmin@override.example:22'),
+          findsOneWidget,
+        );
+        expect(ssh.connections, 1);
+      },
+    );
+
+    testWidgets(
+      'temporary terminal identifies its IPv6 destination without a ledger row',
+      (tester) async {
+        await mountTerminal(
+          tester,
+          connection: SshTarget(
+            name: '',
+            isTemporary: true,
+            host: '2001:db8::1',
+            port: 2222,
+            username: 'ops',
+            credentialId: credentialId,
+          ),
+        );
+        await openSftpFromMenu(tester);
+        expect(
+          find.descendant(
+            of: find.byType(SftpBrowserPage),
+            matching: find.text('[2001:db8::1]:2222'),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const ValueKey('sftp-connection')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('\nops@[2001:db8::1]:2222'), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'menu opens the browser as a sheet without touching the shell',

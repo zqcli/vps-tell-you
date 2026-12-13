@@ -198,7 +198,8 @@ Future<void> main() async {
     expect(ledger.listState.filter, ServerFilter.pending);
     expect(ledger.listState.dueFilter, DueFilter.all);
     expect(ledger.visible, isNotEmpty);
-    expect(find.text(l10n.r22ListUpcoming), findsOneWidget);
+    expect(find.text(l10n.r25ListWeek), findsOneWidget);
+    expect(find.text(l10n.r25ListLater), findsOneWidget);
     await shot(tester, 'agenda');
   });
 

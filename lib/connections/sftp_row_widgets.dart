@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../core/ui/ui.dart';
 import '../l10n/locale_preference.dart';
+import 'sftp_identity.dart';
 import 'sftp_session.dart';
+import 'snippet.dart' show escapedCommandPreview;
 
 /// Tappable path segments; scrolls so the current folder stays visible.
 class SftpBreadcrumb extends StatefulWidget {
@@ -45,50 +47,38 @@ class _SftpBreadcrumbState extends State<SftpBreadcrumb> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final segments = widget.path.split('/').where((s) => s.isNotEmpty).toList();
-    Widget crumb(int index, String label, String target, {Widget? icon}) {
+    Widget crumb(int index, String label, String target) {
       final last = index == segments.length;
       return Semantics(
-        button: true,
+        button: !last,
+        selected: last,
         child: InkWell(
           key: ValueKey('sftp-crumb-$index'),
           borderRadius: BorderRadius.circular(8),
           onTap: last ? null : () => widget.onOpen(target),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-            child:
-                icon ??
-                Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: last ? FontWeight.w600 : FontWeight.w400,
-                    color: last ? palette.text : palette.primary,
-                  ),
-                ),
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: last ? FontWeight.w600 : FontWeight.w400,
+                color: last ? palette.text : palette.primary,
+              ),
+            ),
           ),
         ),
       );
     }
 
-    final children = <Widget>[
-      crumb(
-        0,
-        '/',
-        '/',
-        icon: Icon(
-          Icons.dns_outlined,
-          size: 20,
-          color: segments.isEmpty ? palette.text : palette.primary,
-        ),
-      ),
-    ];
+    final children = <Widget>[crumb(0, context.l10n.r3SftpRoot, '/')];
     var built = '';
     for (var i = 0; i < segments.length; i++) {
       built = '$built/${segments[i]}';
       children
         ..add(Icon(Icons.chevron_right_rounded, size: 18, color: palette.text3))
-        ..add(crumb(i + 1, segments[i], built));
+        ..add(crumb(i + 1, escapedCommandPreview(segments[i]), built));
     }
     // Grows with the text size so large type is never cut off.
     final height = (MediaQuery.textScalerOf(context).scale(15) * 1.4 + 18)
@@ -105,34 +95,47 @@ class _SftpBreadcrumbState extends State<SftpBreadcrumb> {
   }
 }
 
-/// Name (and optionally folder) prompt in a bottom sheet. Returns
-/// `(name, folder?)`, or `null` when cancelled.
-Future<(String, String?)?> promptSftpName(
+/// Return exactly the destination previewed in the form.
+Future<String?> promptSftpName(
   BuildContext context, {
   required String title,
   required String action,
-  String? name,
-  String? folder,
+  required SftpIdentity? identity,
+  required String directory,
+  SftpEntry? source,
   String? hint,
-}) => showAppSheet<(String, String?)>(
+}) => showAppSheet<String>(
   context,
   title: title,
-  builder: (_) =>
-      _NamePrompt(action: action, name: name, folder: folder, hint: hint),
+  builder: (_) => _NamePrompt(
+    action: action,
+    identity: identity,
+    directory: directory,
+    source: source,
+    hint: hint,
+  ),
 );
 
 class _NamePrompt extends StatefulWidget {
-  const _NamePrompt({required this.action, this.name, this.folder, this.hint});
-  final String action;
-  final String? name, folder, hint;
+  const _NamePrompt({
+    required this.action,
+    required this.identity,
+    required this.directory,
+    this.source,
+    this.hint,
+  });
+  final String action, directory;
+  final SftpIdentity? identity;
+  final SftpEntry? source;
+  final String? hint;
 
   @override
   State<_NamePrompt> createState() => _NamePromptState();
 }
 
 class _NamePromptState extends State<_NamePrompt> {
-  late final _name = TextEditingController(text: widget.name ?? '');
-  late final _folder = TextEditingController(text: widget.folder ?? '');
+  late final _name = TextEditingController(text: widget.source?.name ?? '');
+  late final _folder = TextEditingController(text: widget.directory);
   bool _touched = false;
 
   @override
@@ -145,19 +148,24 @@ class _NamePromptState extends State<_NamePrompt> {
   bool get _nameOk =>
       _name.text.trim().isNotEmpty && SftpPath.isValidName(_name.text);
   bool get _folderOk =>
-      widget.folder == null ||
+      widget.source == null ||
       (_folder.text.startsWith('/') && !_folder.text.contains('\u0000'));
   bool get _valid => _nameOk && _folderOk;
+
+  String get _destination {
+    final folder = _folder.text;
+    final trim =
+        widget.source != null && folder.length > 1 && folder.endsWith('/');
+    return SftpPath.join(
+      trim ? folder.substring(0, folder.length - 1) : folder,
+      _name.text,
+    );
+  }
 
   void _submit() {
     setState(() => _touched = true);
     if (!_valid) return;
-    final folder = widget.folder == null
-        ? null
-        : (_folder.text.length > 1 && _folder.text.endsWith('/')
-              ? _folder.text.substring(0, _folder.text.length - 1)
-              : _folder.text);
-    Navigator.pop(context, (_name.text, folder));
+    Navigator.pop(context, _destination);
   }
 
   @override
@@ -185,7 +193,7 @@ class _NamePromptState extends State<_NamePrompt> {
                 onChanged: (_) => setState(() {}),
               ),
             ),
-            if (widget.folder != null)
+            if (widget.source != null)
               AppFormRow(
                 label: l10n.r3SftpFolderLabel,
                 errorText: _touched && !_folderOk
@@ -202,6 +210,19 @@ class _NamePromptState extends State<_NamePrompt> {
                 ),
               ),
           ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          child: Text(
+            [
+              if (widget.identity case final identity?) identity.details,
+              if (widget.source case final source?)
+                '${l10n.r25FilesSource}: ${escapedCommandPreview(source.path)}',
+              if (_valid || widget.source == null)
+                '${l10n.r25FilesDestination}: ${escapedCommandPreview(_valid ? _destination : widget.directory)}',
+            ].join('\n'),
+            style: TextStyle(fontSize: 14, color: context.palette.text2),
+          ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),

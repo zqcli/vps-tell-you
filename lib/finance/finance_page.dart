@@ -256,9 +256,10 @@ class FinancePageState extends State<FinancePage> {
       final groupId = _groupId;
       final scope = FinanceScope.of(c, groupId);
       final monthly = scope.monthly;
+      final totals = [monthly, scope.renewals, scope.paid, scope.value];
       final incomplete = scope.incomplete.length;
       final scopeLabel = groupId == null
-          ? l10n.financeAllGroups
+          ? null
           : groupId == ''
           ? l10n.financeUngrouped
           : c.groupName(groupId, l10n: l10n);
@@ -295,7 +296,9 @@ class FinancePageState extends State<FinancePage> {
                   review: scope.dueForReview.length,
                   fx: c.fx,
                   incomplete: incomplete,
-                  scopeLabel: groupId == null ? null : scopeLabel,
+                  scopeLabel: scopeLabel,
+                  showRates: totals.any((total) => total.usesRate(c.fx)),
+                  needsRates: totals.any((total) => total.missingFx > 0),
                   onMonthly: () => detail(FinanceMetric.monthly),
                   onReview: () => detail(FinanceMetric.dueReview),
                   onFx: openFx,
@@ -338,7 +341,7 @@ class FinancePageState extends State<FinancePage> {
           label: events.isEmpty
               ? l10n.financeUpcomingRenewals
               : l10n.r22CostEvents(events.length),
-          renewals: true,
+          metric: CostMetric.renewals,
           total: scope.renewals,
           fx: c.fx,
           emptyScope: scope.records.isEmpty,
@@ -346,11 +349,17 @@ class FinancePageState extends State<FinancePage> {
           onTap: viewAll,
         ),
         for (final event in events.take(previewCount))
-          FinanceRenewalRow(
-            key: ValueKey('upcoming-${event.server.id}-${event.date}'),
-            event: event,
-            controller: c,
-            onTap: () => openRenewal(context, c, event),
+          renewalRow(
+            context,
+            c,
+            event,
+            scope.groupId,
+            (onTap) => FinanceRenewalRow(
+              key: ValueKey('upcoming-${event.server.id}-${event.date}'),
+              event: event,
+              controller: c,
+              onTap: onTap,
+            ),
           ),
         if (events.length > previewCount)
           AppRow(
@@ -606,32 +615,15 @@ class FinancePageState extends State<FinancePage> {
   Widget _tools(BuildContext context, LedgerController c, FinanceScope scope) {
     final l10n = context.l10n;
     final paymentCount = scope.payments.length;
-    final paid = scope.paid;
-    final paidPartial = paymentCount > 0 && paid.covered < paid.total;
     return AppSection(
       topSpacing: 14,
       children: [
-        AppRow(
+        FinanceMetricRow(
           key: const ValueKey('finance-recent-payments'),
-          title: l10n.financeRecentPayments,
-          subtitle: paymentCount == 0
-              ? l10n.financeUnrecordedNotZero
-              : [
-                  l10n.r3FinanceRecentSub(paymentCount),
-                  if (paidPartial)
-                    l10n.financeCoverage(
-                      paid.covered,
-                      paid.total,
-                      paid.missingFx,
-                    ),
-                ].join('\n'),
-          trailing: paymentCount == 0
-              ? null
-              : Text(
-                  overviewAmount(paid),
-                  style: TextStyle(color: context.palette.text),
-                ),
-          chevron: true,
+          metric: CostMetric.paid,
+          label: l10n.r25CostPaid(paymentCount),
+          total: scope.paid,
+          fx: c.fx,
           onTap: () => open(
             (_) => PaymentListPage(
               controller: c,
@@ -642,6 +634,7 @@ class FinancePageState extends State<FinancePage> {
         ),
         FinanceMetricRow(
           key: const ValueKey('metric-value'),
+          metric: CostMetric.value,
           label: l10n.uiFinanceTileRemaining,
           fx: c.fx,
           total: scope.value,

@@ -201,7 +201,7 @@ void main() {
       );
       expect(
         tester.getTopLeft(overdue).dy,
-        lessThan(tester.getTopLeft(find.text('未来 30 天')).dy),
+        lessThan(tester.getTopLeft(find.text('未来 7 天')).dy),
       );
       await tester.enterText(
         find.byKey(const ValueKey('server-search')),

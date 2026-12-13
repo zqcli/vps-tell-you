@@ -17,6 +17,7 @@ import 'package:vps_tell_you/finance/finance_detail_pages.dart';
 import 'package:vps_tell_you/finance/finance_models.dart';
 import 'package:vps_tell_you/finance/finance_widgets.dart';
 import 'package:vps_tell_you/finance/fx_page.dart';
+import 'package:vps_tell_you/finance/payment_pages.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
 import 'package:vps_tell_you/servers/server_detail.dart';
@@ -616,6 +617,204 @@ void main() {
       expect((await store.exportLedgerBackup()).encode(), before);
     },
   );
+
+  for (final language in ['zh', 'en']) {
+    testWidgets(
+      '$language renewal total sits below its count and opens all events',
+      (tester) async {
+        await store.saveFx(FxSettings(usdToCny: '7', rateDate: ledger.today));
+        for (final days in [6, 7, 12]) {
+          await addPrepaid(
+            id: 'due-$days',
+            currency: days == 6 ? 'USD' : 'CNY',
+            amount: 1200,
+            due: ledger.today.addDays(days),
+          );
+        }
+        await ledger.refresh();
+        await mount(tester, language: language, brightness: Brightness.light);
+        final l10n = AppLocalizations.of(tester.element(summary));
+        expect(
+          find.descendant(
+            of: summary,
+            matching: find.text(l10n.financeAllGroups),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.financeFxOverview(ledger.today.toString())),
+          findsOneWidget,
+        );
+        final header = find.byKey(const ValueKey('metric-renewals'));
+        final title = find.descendant(
+          of: header,
+          matching: find.text(l10n.r22CostEvents(3)),
+        );
+        final figure = find.descendant(
+          of: header,
+          matching: find.text('${l10n.r25CostApprox} ¥108.00'),
+        );
+        expect(
+          tester.getTopLeft(figure).dy,
+          greaterThan(tester.getBottomLeft(title).dy),
+        );
+        expect(tester.getTopLeft(figure).dx, tester.getTopLeft(title).dx);
+        final size = tester.widget<Text>(figure).style!.fontSize!;
+        expect(size, greaterThan(tester.widget<Text>(title).style!.fontSize!));
+        final hero = find.descendant(of: summary, matching: find.text('¥9.00'));
+        expect(size, lessThan(tester.widget<Text>(hero).style!.fontSize!));
+        for (final days in [6, 7]) {
+          final row = find.byKey(ValueKey('finance-renewal-due-$days'));
+          final due = find.descendant(
+            of: row,
+            matching: find.text(l10n.serverDueInDays(days)),
+          );
+          expect(
+            tester.widget<Text>(due).style!.fontWeight,
+            days == 6 ? FontWeight.w600 : FontWeight.w400,
+          );
+          if (days == 6) {
+            expect(
+              find.descendant(of: row, matching: find.text(r'$12.00')),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(
+                of: row,
+                matching: find.text(l10n.financeApproxAmount('¥84.00', 'CNY')),
+              ),
+              findsOneWidget,
+            );
+          }
+        }
+        await tester.tap(title);
+        await tester.pumpAndSettle();
+        expect(find.byType(RenewalsPage), findsOneWidget);
+        expect(
+          find.text(l10n.financeTotalAmount('yes', '¥108.00', 'CNY')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      '$language recorded payments keep the 30-day window and allow repairing payment-only rates',
+      (tester) async {
+        for (final (days, currency) in [(0, 'CNY'), (29, 'USD'), (30, 'CNY')]) {
+          await store.recordAccountPayment(
+            id: 'bill-$days',
+            accountLabel: 'Bill $days',
+            amount: Money(currency, 500),
+            paidDate: ledger.today.addDays(-days),
+          );
+        }
+        await ledger.refresh();
+        await mount(
+          tester,
+          language: language,
+          brightness: Brightness.dark,
+          width: 320,
+          scale: 2,
+        );
+        final l10n = AppLocalizations.of(tester.element(summary));
+        final entry = find.byKey(const ValueKey('finance-recent-payments'));
+        Finder within(Finder matcher) =>
+            find.descendant(of: entry, matching: matcher);
+        await reveal(tester, entry);
+        expect(
+          within(find.textContaining(l10n.r25CostPaid(2))),
+          findsOneWidget,
+        );
+        expect(
+          within(find.text(l10n.financeCoverage(1, 2, 1))),
+          findsOneWidget,
+        );
+        expect(within(find.text('¥5.00')), findsOneWidget);
+        expect(within(find.textContaining('USD 5.00')), findsOneWidget);
+        final fx = find.byKey(const ValueKey('finance-missing-fx'));
+        await reveal(tester, fx);
+        await tester.tap(fx);
+        await tester.pumpAndSettle();
+        expect(find.byType(FxPage), findsOneWidget);
+        await tester.enterText(
+          find.descendant(
+            of: find.byKey(const ValueKey('fx-usd')),
+            matching: find.byType(EditableText),
+          ),
+          '7',
+        );
+        await tester.tap(find.text(l10n.save));
+        await tester.pumpAndSettle();
+        expect(fx, findsNothing);
+        expect(find.byKey(const ValueKey('finance-fx-status')), findsOneWidget);
+        await reveal(tester, entry);
+        expect(within(find.text(l10n.r25CostPaid(2))), findsOneWidget);
+        expect(
+          within(find.text('${l10n.r25CostApprox} ¥40.00')),
+          findsOneWidget,
+        );
+        await tester.tap(entry);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<PaymentListPage>(find.byType(PaymentListPage)).period,
+          PaymentPeriod.month,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('a partial renewal total is exact until a rate is used', (
+    tester,
+  ) async {
+    for (final (index, currency) in ['CNY', 'USD', 'EUR'].indexed) {
+      await addPrepaid(
+        id: currency,
+        currency: currency,
+        amount: index * 1200,
+        due: ledger.today.addDays(index + 1),
+      );
+    }
+    await ledger.refresh();
+    await mount(
+      tester,
+      language: 'en',
+      brightness: Brightness.light,
+      width: 320,
+      scale: 2,
+    );
+    final l10n = AppLocalizations.of(tester.element(summary));
+    final header = find.byKey(const ValueKey('metric-renewals'));
+    Finder inHeader(Finder matcher) =>
+        find.descendant(of: header, matching: matcher);
+    await reveal(tester, header);
+    expect(inHeader(find.text('¥0.00')), findsOneWidget);
+    expect(inHeader(find.text(l10n.financeCoverage(1, 3, 2))), findsOneWidget);
+    expect(inHeader(find.textContaining(l10n.r25CostApprox)), findsNothing);
+    final missing = find.byKey(const ValueKey('finance-missing-fx'));
+    await reveal(tester, missing);
+    await tester.tap(missing);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey('fx-usd')),
+        matching: find.byType(EditableText),
+      ),
+      '7',
+    );
+    await tester.tap(find.text(l10n.save));
+    await tester.pumpAndSettle();
+    expect(missing, findsOneWidget);
+    expect(find.byKey(const ValueKey('finance-fx-status')), findsOneWidget);
+    await reveal(tester, header);
+    expect(inHeader(find.text('Approx. ¥84.00')), findsOneWidget);
+    expect(
+      inHeader(find.textContaining(l10n.r21FinanceKnownPart)),
+      findsOneWidget,
+    );
+    expect(inHeader(find.text(l10n.financeCoverage(2, 3, 1))), findsOneWidget);
+    expect(inHeader(find.textContaining('EUR 24.00')), findsOneWidget);
+  });
 
   testWidgets('renewal preview limits rows, not the total or the full list', (
     tester,

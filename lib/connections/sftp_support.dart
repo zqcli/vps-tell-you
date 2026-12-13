@@ -171,7 +171,7 @@ class SftpTransferItem {
 }
 
 /// Resolves an upload name clash: `true` overwrites, `false` skips.
-typedef SftpConflictResolver = Future<bool> Function(String name);
+typedef SftpConflictResolver = Future<bool> Function(String remotePath);
 
 /// Sequential transfer queue for one [SftpSession]. One item runs at a time;
 /// every item can be cancelled; partial files are cleaned up by the session.
@@ -311,7 +311,7 @@ class SftpTransferQueue extends ChangeNotifier {
         SftpException? probe;
         try {
           await session.stat(item.remotePath);
-          overwrite = await resolveConflict(item.name);
+          overwrite = await resolveConflict(item.remotePath);
           if (!overwrite) {
             item.state = SftpTransferState.skipped;
             return;

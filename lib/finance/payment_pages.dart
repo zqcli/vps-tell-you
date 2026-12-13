@@ -18,8 +18,19 @@ import 'finance_widgets.dart';
 import 'payment_detail_page.dart';
 
 class PaymentForm extends StatefulWidget {
-  const PaymentForm({super.key, required this.controller, this.server});
+  const PaymentForm({
+    super.key,
+    required this.controller,
+    this.server,
+    this._groupId,
+  });
   final LedgerController controller;
+
+  // Server detail also opens this form, without a list filter. Pin that
+  // route to the selected server's group, including '' for ungrouped.
+  final String? _groupId;
+  String? get groupId =>
+      _groupId ?? (server == null ? null : server!.groupId ?? '');
 
   /// null records an independent account bill, never copied to instances.
   final ServerRecord? server;
@@ -38,6 +49,21 @@ class _PaymentFormState extends State<PaymentForm>
   late final String initialCurrency;
   late final Map<String, String> initialFields;
   bool get account => widget.server == null;
+
+  bool get inScope {
+    final group = widget.groupId;
+    if (group == null) return true;
+    final server = widget.server;
+    if (server == null || (server.groupId ?? '') != group) return false;
+    final current = widget.controller.byId(server.id);
+    return current != null &&
+        !current.archived &&
+        (current.groupId ?? '') == group &&
+        (saving ||
+            (current.revision == server.revision &&
+                current.dueDate == server.dueDate));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -135,44 +161,52 @@ class _PaymentFormState extends State<PaymentForm>
       stacked: true,
       label: l10n.r22PayTotal,
       errorText: state.errorText,
-      child: Row(
-        children: [
-          Expanded(
-            child: AppTextField(
-              label: l10n.r22PayTotal,
-              controller: fields['amount'],
-              enabled: !saving,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              textAlign: TextAlign.start,
-              style: const TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.w700,
-                fontFeatures: kTabularFigures,
-              ),
-              onChanged: (text) {
-                state.didChange(text);
-                if (state.hasError) state.validate();
-              },
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final stack =
+              box.maxWidth < MediaQuery.textScalerOf(context).scale(30) * 8;
+          final input = AppTextField(
+            label: l10n.r22PayTotal,
+            controller: fields['amount'],
+            enabled: !saving,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textAlign: TextAlign.start,
+            style: const TextStyle(
+              fontSize: 30,
+              fontWeight: FontWeight.w700,
+              fontFeatures: kTabularFigures,
             ),
-          ),
-          Semantics(
-            label: l10n.financePaidCurrency,
-            child: TextButton(
-              key: const ValueKey('pay-currency'),
-              onPressed: saving ? null : chooseCurrency,
-              style: TextButton.styleFrom(
-                foregroundColor: context.palette.primary,
-                minimumSize: const Size(44, 48),
+            onChanged: (text) {
+              state.didChange(text);
+              if (state.hasError) state.validate();
+            },
+          );
+          return Flex(
+            direction: stack ? Axis.vertical : Axis.horizontal,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: stack
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.center,
+            children: [
+              if (stack) input else Expanded(child: input),
+              Semantics(
+                label: l10n.financePaidCurrency,
+                child: TextButton(
+                  key: const ValueKey('pay-currency'),
+                  onPressed: saving ? null : chooseCurrency,
+                  style: TextButton.styleFrom(
+                    foregroundColor: context.palette.primary,
+                    minimumSize: const Size(44, 48),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [Text(currency), const AppChevron()],
+                  ),
+                ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [Text(currency), const AppChevron()],
-              ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     ),
   );
@@ -203,7 +237,12 @@ class _PaymentFormState extends State<PaymentForm>
   }
 
   Future<void> save() async {
-    if (saving || !widget.controller.canMutate) return;
+    if (saving ||
+        !widget.controller.canMutate ||
+        !inScope ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
     validationAttempted = true;
     final invalid = formKey.currentState!.validateGranularly();
     if (invalid.isNotEmpty) {
@@ -222,12 +261,15 @@ class _PaymentFormState extends State<PaymentForm>
       return;
     }
     setState(() => saving = true);
+    final controller = widget.controller;
+    final groupId = widget.groupId;
+    final PaymentRecord payment;
     try {
       final amount = Money(currency, Money.parseMinor(fields['amount']!.text)!);
       final paidDate = LedgerDate.tryParse(fields['date']!.text.trim())!;
-      await widget.controller.mutate(
+      payment = await controller.mutate(
         () => account
-            ? widget.controller.store.recordAccountPayment(
+            ? controller.store.recordAccountPayment(
                 id: requestId,
                 accountLabel: fields['account']!.text.trim(),
                 amount: amount,
@@ -236,9 +278,10 @@ class _PaymentFormState extends State<PaymentForm>
                 until: until,
                 note: fields['note']!.text.trim(),
               )
-            : widget.controller.store.recordPayment(
+            : controller.store.recordPayment(
                 id: requestId,
                 server: widget.server!,
+                expectedGroupId: groupId,
                 amount: amount,
                 paidDate: paidDate,
                 cycleCount: count,
@@ -247,47 +290,77 @@ class _PaymentFormState extends State<PaymentForm>
                 note: fields['note']!.text.trim(),
               ),
       );
-      if (!mounted) return;
-      Navigator.pop(context, true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Builder(
-            builder: (context) => Text(
-              widget.controller.refreshFailed
-                  ? context.l10n.financePaymentSavedRefresh
-                  : account
-                  ? context.l10n.financeAccountPaymentSaved
-                  : context.l10n.financePaymentSaved,
-            ),
-          ),
-        ),
-      );
     } catch (error) {
       if (mounted) {
         setState(() => saving = false);
-        showFailure(context, error);
+        if (ModalRoute.isCurrentOf(context) == true) {
+          showFailure(context, error);
+        }
       }
+      return;
     }
+    // The write committed. A failed refresh must never enable another submit.
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    final navigator = Navigator.of(context);
+    if (!route.isCurrent) {
+      // A different route was pushed while reloading. Close only our sheet.
+      navigator.removeRoute(route, true);
+      return;
+    }
+    final l10n = context.l10n;
+    final failed = controller.refreshFailed;
+    final available = !failed && inScope;
+    showAppToast(
+      context,
+      failed
+          ? l10n.financePaymentSavedRefresh
+          : !available
+          ? l10n.financePaymentSaved
+          : payment.isAccount
+          ? '${payment.targetName} · ${l10n.financeAccountPaymentSaved}'
+          : l10n.r25PaySaved(payment.targetName, payment.until.toString()),
+      actionLabel: available ? l10n.r25PayView : null,
+      onAction: () {
+        if (!navigator.mounted) return;
+        navigator.push<void>(
+          MaterialPageRoute(
+            builder: (_) => PaymentDetailPage(
+              controller: controller,
+              id: payment.id,
+              groupId: groupId,
+            ),
+          ),
+        );
+      },
+    );
+    navigator.pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final server = widget.server;
-    if (server != null && !canRenew(server)) {
-      return FinanceModalFrame(
-        child: AppScaffold.modal(
-          title: l10n.financeRecordPayment,
-          actionLabel: l10n.gotIt,
-          onAction: () => Navigator.maybePop(context),
-          children: [FinanceNote(l10n.financeNoRenewalDate)],
-        ),
-      );
-    }
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
         final l10n = context.l10n;
+        if (!inScope || (server != null && !canRenew(server))) {
+          return FinanceModalFrame(
+            child: AppScaffold.modal(
+              title: l10n.financeRecordPayment,
+              actionLabel: l10n.gotIt,
+              onAction: () => Navigator.maybePop(context),
+              children: [
+                FinanceNote(
+                  !inScope
+                      ? l10n.financePaymentUnavailable
+                      : l10n.financeNoRenewalDate,
+                ),
+              ],
+            ),
+          );
+        }
         final canSave = !saving && widget.controller.canMutate;
         final minor = Money.parseMinor(fields['amount']!.text);
         final total = minor == null
@@ -362,17 +435,14 @@ class _PaymentFormState extends State<PaymentForm>
                           '${widget.controller.groupName(server.groupId, l10n: l10n)} · ${server.billingLabelFor(l10n)}',
                         ),
                         AppSection(
-                          footer: [
-                            l10n.financeExtendFromDue(
-                              server.dueDate.toString(),
-                            ),
-                            if (count > 1 &&
-                                price != null &&
-                                price.currency == currency)
-                              l10n.r22PayReference(
-                                '${Money(currency, price.minor * count).formatted} $currency',
-                              ),
-                          ].join(' · '),
+                          footer:
+                              count > 1 &&
+                                  price != null &&
+                                  price.currency == currency
+                              ? l10n.r22PayReference(
+                                  '${Money(currency, price.minor * count).formatted} $currency',
+                                )
+                              : null,
                           children: [
                             AppFormRow.pick(
                               key: const ValueKey('pay-count'),
@@ -383,10 +453,10 @@ class _PaymentFormState extends State<PaymentForm>
                               ),
                               onTap: saving ? null : chooseCount,
                             ),
-                            AppKeyValueRow(
+                            _DueChange(
                               key: const ValueKey('pay-until'),
-                              label: l10n.financeNewDue,
-                              value: fields['until']!.text,
+                              previous: server.dueDate.toString(),
+                              next: fields['until']!.text,
                             ),
                           ],
                         ),
@@ -457,28 +527,39 @@ class _PaymentFormState extends State<PaymentForm>
                                 )
                               : null,
                           children: [
-                            Semantics(
-                              toggled: confirmed,
-                              child: AppSwitchRow(
+                            MergeSemantics(
+                              child: Semantics(
                                 key: const ValueKey('pay-confirm'),
-                                title: account
-                                    ? l10n.financeConfirmAccountPaid
-                                    : l10n.financeConfirmServerPaid,
-                                subtitle: account
-                                    ? null
-                                    : l10n.r22PaySummary(
-                                        total,
-                                        count,
-                                        fields['until']!.text,
-                                        paid,
-                                      ),
-                                value: confirmed,
-                                onChanged: saving
-                                    ? null
-                                    : (v) => setState(() {
-                                        confirmed = v;
-                                        if (state.hasError) state.validate();
-                                      }),
+                                checked: confirmed,
+                                enabled: !saving,
+                                child: AppRow(
+                                  enabled: !saving,
+                                  leading: Icon(
+                                    confirmed
+                                        ? Icons.check_box_rounded
+                                        : Icons.check_box_outline_blank_rounded,
+                                    color: confirmed
+                                        ? context.palette.primary
+                                        : context.palette.text2,
+                                  ),
+                                  title: account
+                                      ? l10n.financeConfirmAccountPaid
+                                      : l10n.financeConfirmServerPaid,
+                                  subtitle: account
+                                      ? null
+                                      : l10n.r22PaySummary(
+                                          total,
+                                          count,
+                                          fields['until']!.text,
+                                          paid,
+                                        ),
+                                  onTap: saving
+                                      ? null
+                                      : () => setState(() {
+                                          confirmed = !confirmed;
+                                          if (state.hasError) state.validate();
+                                        }),
+                                ),
                               ),
                             ),
                           ],
@@ -504,6 +585,75 @@ class _PaymentFormState extends State<PaymentForm>
           ),
         );
       },
+    );
+  }
+}
+
+class _DueChange extends StatelessWidget {
+  const _DueChange({super.key, required this.previous, required this.next});
+
+  final String previous, next;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final p = context.palette;
+    final style = TextStyle(
+      fontSize: 14,
+      height: 1.35,
+      fontFeatures: kTabularFigures,
+      color: p.text2,
+    );
+    final oldDate = Text(previous, style: style);
+    final newDate = Text(
+      next,
+      style: style.copyWith(color: p.text, fontWeight: FontWeight.w600),
+    );
+    Widget line(String label, Widget value) => Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      children: [
+        Text(label, style: style.copyWith(color: p.text)),
+        value,
+      ],
+    );
+    return AppRow.custom(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final size = MediaQuery.textScalerOf(context).scale(14);
+            if (box.maxWidth < 308 || size > 16 || box.maxWidth < size * 22) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  line(l10n.r25PayOldDue, oldDate),
+                  const SizedBox(height: 6),
+                  line(l10n.financeNewDue, newDate),
+                ],
+              );
+            }
+            return Semantics(
+              label:
+                  '${l10n.r25PayOldDue} $previous, ${l10n.financeNewDue} $next',
+              excludeSemantics: true,
+              child: line(
+                l10n.r25PayDue,
+                Wrap(
+                  spacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    oldDate,
+                    Icon(Icons.arrow_forward, size: 16, color: p.text),
+                    newDate,
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

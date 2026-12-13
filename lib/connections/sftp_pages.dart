@@ -10,10 +10,12 @@ import '../core/background_grace.dart';
 import '../core/ui/ui.dart';
 import '../l10n/locale_preference.dart';
 import 'sftp_editor_page.dart';
+import 'sftp_identity.dart';
 import 'sftp_row_widgets.dart';
 import 'sftp_session.dart';
 import 'sftp_support.dart';
 import 'sftp_transfer_widgets.dart';
+import 'snippet.dart' show escapedCommandPreview;
 
 enum SftpSort { name, size, time }
 
@@ -32,7 +34,9 @@ class SftpBrowserPage extends StatefulWidget {
     this.localFiles = const SystemSftpLocalFiles(),
     this.onClosed,
     this.label,
+    this.identity,
   });
+  final SftpIdentity? identity;
   final SftpSession session;
   final bool sheet;
   final SftpLocalFiles localFiles;
@@ -150,6 +154,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
   void _markEnded() {
     if (mounted && !_ended) {
       setState(() => _ended = true);
+      _queue.cancelAll();
       BackgroundGrace.instance.refresh();
     }
   }
@@ -316,7 +321,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
         (entry.size == null || entry.size! <= sftpDefaultTextLimit);
     return showAppActionMenu<void>(
       context,
-      title: entry.name,
+      title: escapedCommandPreview(entry.name),
       actions: [
         if (entry.isDir)
           AppMenuAction(
@@ -373,6 +378,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
       MaterialPageRoute(
         builder: (_) => SftpTextEditorPage(
           session: _session,
+          identity: widget.identity,
           path: entry.path,
           name: entry.name,
           file: file!,
@@ -382,60 +388,117 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
     if (changed == true && mounted) unawaited(_open(_path));
   }
 
-  Future<bool> _confirmLarge(String name, int? size) async {
+  Future<bool> _confirmLarge(String remotePath, int? size) async {
     if (size == null || size < sftpLargeFileBytes) return true;
     final l10n = context.l10n;
     return showAppConfirm(
       context,
       title: l10n.r3SftpLargeTitle,
-      message: l10n.r3SftpLargeMessage(name, formatBytes(size)),
+      message: sftpOperation(
+        widget.identity,
+        remotePath,
+        l10n.r3SftpLargeMessage(
+          escapedCommandPreview(SftpPath.basename(remotePath)),
+          formatBytes(size),
+        ),
+      ),
       action: l10n.r3SftpContinue,
     );
   }
 
   Future<void> _download(SftpEntry entry) async {
-    if (!await _confirmLarge(entry.name, entry.size) || !mounted) return;
+    if (!await _confirmLarge(entry.path, entry.size) || !mounted) return;
     _queue.enqueueDownload(entry);
   }
 
-  Future<void> _upload() async {
+  // Completed uploads can refresh the same directory during a batch.
+  bool get _canAdd =>
+      isLive &&
+      identical(_session, _queue.session) &&
+      _loaded &&
+      (!_loading || _requested == _path) &&
+      _working == 0;
+
+  bool _checkConnection() {
+    if (!mounted || _closing || _ended) return false;
+    if (!_session.isAlive || !identical(_session, _queue.session)) {
+      _markEnded();
+      return false;
+    }
+    return true;
+  }
+
+  bool _checkTarget(String directory) {
+    if (!_checkConnection()) return false;
+    if (!_canAdd || directory != _path) {
+      _toast(context.l10n.r3SftpErrCancelled);
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _upload(String directory) async {
+    if (!_checkTarget(directory) || _externalUi) return;
+    final local = widget.localFiles;
     List<File> picked;
     _externalUi = true;
     try {
-      picked = await widget.localFiles.pickUploads();
+      picked = await local.pickUploads();
     } catch (_) {
       picked = const [];
     } finally {
       _externalUi = false;
     }
-    if (!mounted) return;
     var queued = 0;
-    for (final file in picked) {
-      int? size;
-      try {
-        size = await file.length();
-      } catch (_) {}
-      if (!mounted) return;
-      if (!await _confirmLarge(p.basename(file.path), size) || !mounted) {
-        unawaited(widget.localFiles.discardPicked(file));
-        continue;
+    var next = 0;
+    try {
+      if (!_checkTarget(directory)) return;
+      for (; next < picked.length; next++) {
+        final file = picked[next];
+        int? size;
+        try {
+          size = await file.length();
+        } catch (_) {}
+        if (!_checkTarget(directory)) return;
+        final remotePath = SftpPath.join(directory, p.basename(file.path));
+        final confirmed = await _confirmLarge(remotePath, size);
+        if (!_checkTarget(directory)) return;
+        if (!confirmed) {
+          unawaited(local.discardPicked(file));
+          continue;
+        }
+        _queue.enqueueUpload(file, directory);
+        queued++;
       }
-      _queue.enqueueUpload(file, _path);
-      queued++;
+    } finally {
+      // The queue owns accepted files; release the untouched remainder even
+      // when the page went away while the system picker was open.
+      for (final file in picked.skip(next)) {
+        unawaited(local.discardPicked(file));
+      }
     }
-    if (queued > 1) _toast(context.l10n.r3SftpUploadsQueued(queued));
+    if (mounted && queued > 1) {
+      _toast(context.l10n.r3SftpUploadsQueued(queued));
+    }
   }
 
-  Future<bool> _resolveConflict(String name) async {
-    if (!mounted) return false;
+  Future<bool> _resolveConflict(String remotePath) async {
+    if (!_checkConnection()) return false;
     final l10n = context.l10n;
-    return showAppConfirm(
+    final overwrite = await showAppConfirm(
       context,
-      title: l10n.r3SftpExistsTitle(name),
-      message: l10n.r3SftpExistsMessage,
+      title: l10n.r3SftpExistsTitle(
+        escapedCommandPreview(SftpPath.basename(remotePath)),
+      ),
+      message: sftpOperation(
+        widget.identity,
+        remotePath,
+        l10n.r3SftpExistsMessage,
+      ),
       action: l10n.r3SftpOverwrite,
       dangerous: true,
     );
+    return _checkConnection() && overwrite;
   }
 
   void _transferFinished(SftpTransferItem item) {
@@ -483,41 +546,34 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
     }
   }
 
-  Future<void> _createFolder() async {
+  Future<void> _create(String directory, {required bool folder}) async {
+    if (!_checkTarget(directory)) return;
     final l10n = context.l10n;
-    final name = await promptSftpName(
+    final path = await promptSftpName(
       context,
-      title: l10n.r3SftpNewFolder,
+      identity: widget.identity,
+      directory: directory,
+      title: folder ? l10n.r3SftpNewFolder : l10n.r3SftpNewFile,
       action: l10n.r3SftpCreate,
     );
-    if (name == null || !mounted) return;
-    await _work(() => _session.mkdir(SftpPath.join(_path, name.$1)));
-  }
-
-  Future<void> _createFile() async {
-    final l10n = context.l10n;
-    final name = await promptSftpName(
-      context,
-      title: l10n.r3SftpNewFile,
-      action: l10n.r3SftpCreate,
+    if (path == null || !_checkTarget(directory)) return;
+    await _work(
+      () => folder ? _session.mkdir(path) : _session.createEmptyFile(path),
     );
-    if (name == null || !mounted) return;
-    await _work(() => _session.createEmptyFile(SftpPath.join(_path, name.$1)));
   }
 
   Future<void> _rename(SftpEntry entry) async {
     final l10n = context.l10n;
-    final result = await promptSftpName(
+    final target = await promptSftpName(
       context,
+      identity: widget.identity,
+      directory: SftpPath.parent(entry.path),
+      source: entry,
       title: l10n.r3SftpRenameTitle,
       action: l10n.save,
-      name: entry.name,
-      folder: SftpPath.parent(entry.path),
       hint: l10n.r3SftpRenameHint,
     );
-    if (result == null || !mounted) return;
-    final target = SftpPath.join(result.$2 ?? _path, result.$1);
-    if (target == entry.path) return;
+    if (target == null || !mounted || target == entry.path) return;
     await _work(() => _session.rename(entry.path, target));
   }
 
@@ -527,10 +583,12 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
     final plain = !entry.isDir || entry.isLink;
     final first = await showAppConfirm(
       context,
-      title: l10n.r3SftpDeleteTitle(entry.name),
-      message: plain
-          ? l10n.r3SftpDeleteFileMessage
-          : l10n.r3SftpDeleteFolderMessage,
+      title: l10n.r3SftpDeleteTitle(escapedCommandPreview(entry.name)),
+      message: sftpOperation(
+        widget.identity,
+        entry.path,
+        plain ? l10n.r3SftpDeleteFileMessage : l10n.r3SftpDeleteFolderMessage,
+      ),
       action: l10n.r3SftpDelete,
       dangerous: true,
     );
@@ -559,9 +617,13 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
     final second = await showAppConfirm(
       context,
       title: l10n.r3SftpDeleteRecursiveTitle,
-      message: l10n.r3SftpDeleteRecursiveMessage(
-        entry.name,
-        sftpDefaultRecursiveLimit,
+      message: sftpOperation(
+        widget.identity,
+        entry.path,
+        l10n.r3SftpDeleteRecursiveMessage(
+          escapedCommandPreview(entry.name),
+          sftpDefaultRecursiveLimit,
+        ),
       ),
       action: l10n.r3SftpDeleteRecursiveAction,
       dangerous: true,
@@ -574,25 +636,27 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
     if (ok && mounted) _toast(l10n.r3SftpDeletedCount(removed));
   }
 
-  Future<void> _addMenu() {
+  Future<void> _addMenu() async {
+    final directory = _path;
+    if (!_checkTarget(directory)) return;
     final l10n = context.l10n;
-    return showAppActionMenu<void>(
+    await showAppActionMenu<void>(
       context,
       actions: [
         AppMenuAction(
           key: const ValueKey('sftp-new-folder'),
           label: l10n.r3SftpNewFolder,
-          onPressed: _createFolder,
+          onPressed: () => _create(directory, folder: true),
         ),
         AppMenuAction(
           key: const ValueKey('sftp-new-file'),
           label: l10n.r3SftpNewFile,
-          onPressed: _createFile,
+          onPressed: () => _create(directory, folder: false),
         ),
         AppMenuAction(
           key: const ValueKey('sftp-upload'),
           label: l10n.r3SftpUpload,
-          onPressed: _upload,
+          onPressed: () => _upload(directory),
         ),
       ],
     );
@@ -659,7 +723,12 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
       final confirmed = await showAppConfirm(
         context,
         title: l10n.r3SftpCloseBusyTitle,
-        message: l10n.r3SftpCloseBusyMessage,
+        message: [
+          if (widget.identity case final identity?) identity.details,
+          for (final item in _queue.items)
+            if (!item.finished) escapedCommandPreview(item.remotePath),
+          l10n.r3SftpCloseBusyMessage,
+        ].join('\n'),
         action: l10n.r3SftpCloseBusyAction,
         dangerous: true,
       );
@@ -730,7 +799,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                e.name,
+                escapedCommandPreview(e.name),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -805,7 +874,6 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
           key: const ValueKey('sftp-up'),
           icon: Icons.drive_folder_upload_outlined,
           title: l10n.r3SftpUp,
-          subtitle: SftpPath.parent(_path),
           onTap: () => _open(SftpPath.parent(_path)),
         ),
       for (final entry in shown) _row(entry),
@@ -848,11 +916,12 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final title = _isRoot ? l10n.r3SftpRoot : SftpPath.basename(_path);
+    final title = widget.identity?.title ?? l10n.r3SftpTitle;
     return PopScope(
       canPop: !_queue.busy && !_closing,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_closing) unawaited(_requestClose());
+        if (didPop) _closing = true;
+        if (!_closing) unawaited(_requestClose());
       },
       child: Stack(
         children: [
@@ -873,7 +942,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
                       Icons.add_rounded,
                       key: const ValueKey('sftp-add'),
                       tooltip: l10n.r3SftpAdd,
-                      onPressed: _loaded ? _addMenu : null,
+                      onPressed: _canAdd ? _addMenu : null,
                     ),
                     AppNavButton.icon(
                       Icons.more_horiz_rounded,
@@ -891,6 +960,8 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
                     onShare: _share,
                   ),
             children: [
+              if (widget.identity case final identity?)
+                SftpConnectionDetails(identity: identity),
               if (!_ended) ...[
                 SftpBreadcrumb(path: _path, onOpen: _open),
                 AppSearchField(

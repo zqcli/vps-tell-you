@@ -10,8 +10,10 @@ import 'package:flutter/services.dart';
 import '../core/ui/ui.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../l10n/locale_preference.dart';
+import 'sftp_identity.dart';
 import 'sftp_session.dart';
 import 'sftp_support.dart';
+import 'snippet.dart' show escapedCommandPreview;
 import 'syntax_highlight.dart';
 import 'syntax_highlight_controller.dart';
 import 'terminal_scheme.dart';
@@ -36,7 +38,9 @@ class SftpTextEditorPage extends StatefulWidget {
     required this.path,
     required this.name,
     required this.file,
+    this.identity,
   });
+  final SftpIdentity? identity;
   final SftpSession session;
   final String path, name;
   final SftpTextFile file;
@@ -86,7 +90,7 @@ class _SftpTextEditorPageState extends State<SftpTextEditorPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    AppRouteTitles.register(context, widget.name);
+    AppRouteTitles.register(context, escapedCommandPreview(widget.name));
   }
 
   void _edited() {
@@ -213,7 +217,7 @@ class _SftpTextEditorPageState extends State<SftpTextEditorPage> {
         final confirmed = await showAppActionMenu<bool>(
           context,
           title: l10n.r22FilesDeleted,
-          message: widget.path,
+          message: sftpOperation(widget.identity, widget.path),
           cancelLabel: l10n.r22FilesKeepEditing,
           actions: [AppMenuAction(label: l10n.r22FilesRecreate, value: true)],
         );
@@ -222,7 +226,11 @@ class _SftpTextEditorPageState extends State<SftpTextEditorPage> {
         final overwrite = await showAppConfirm(
           context,
           title: l10n.r3SftpConflictTitle,
-          message: l10n.r3SftpConflictMessage,
+          message: sftpOperation(
+            widget.identity,
+            widget.path,
+            l10n.r3SftpConflictMessage,
+          ),
           action: l10n.r3SftpOverwrite,
           dangerous: true,
         );
@@ -270,7 +278,11 @@ class _SftpTextEditorPageState extends State<SftpTextEditorPage> {
       final discard = await showAppConfirm(
         context,
         title: l10n.r3SftpUnsavedTitle,
-        message: l10n.r3SftpUnsavedMessage,
+        message: sftpOperation(
+          widget.identity,
+          widget.path,
+          l10n.r3SftpUnsavedMessage,
+        ),
         action: l10n.r3SftpDiscard,
         dangerous: true,
       );
@@ -338,7 +350,7 @@ class _SftpTextEditorPageState extends State<SftpTextEditorPage> {
             body: Column(
               children: [
                 _EditorBar(
-                  title: widget.name,
+                  title: escapedCommandPreview(widget.name),
                   subtitle:
                       '${_text.tooLarge ? l10n.r4HlTooLarge : language} · '
                       '${l10n.r3SftpEditorSize(formatBytes(_bytes))}',
@@ -383,18 +395,39 @@ class _SftpTextEditorPageState extends State<SftpTextEditorPage> {
                   ],
                 ),
                 Expanded(
-                  child: ColoredBox(
-                    color: background,
-                    child: SafeArea(
-                      top: false,
-                      child: _editorArea(
-                        context,
-                        metrics: metrics,
-                        textStyle: textStyle,
-                        foreground: foreground,
-                        background: background,
-                        cursor: styled ? code.cursor : palette.primary,
-                      ),
+                  child: LayoutBuilder(
+                    builder: (context, bounds) => Column(
+                      children: [
+                        if (widget.identity case final identity?)
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: bounds.maxHeight * .5,
+                            ),
+                            child: SingleChildScrollView(
+                              primary: false,
+                              child: SftpConnectionDetails(
+                                identity: identity,
+                                path: widget.path,
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: ColoredBox(
+                            color: background,
+                            child: SafeArea(
+                              top: false,
+                              child: _editorArea(
+                                context,
+                                metrics: metrics,
+                                textStyle: textStyle,
+                                foreground: foreground,
+                                background: background,
+                                cursor: styled ? code.cursor : palette.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

@@ -197,22 +197,26 @@ class LedgerController extends ChangeNotifier {
       : null;
   bool isPending(ServerRecord s) => (dueIn(s) ?? 30) < 30;
   String groupName(String? id, {AppLocalizations? l10n}) =>
-      groups.where((g) => g.id == id).firstOrNull?.name ??
-      (l10n ?? defaultLocalizations).ungrouped;
+      _index.groupNames[id] ?? (l10n ?? defaultLocalizations).ungrouped;
 
   _LedgerIndex? _indexCache;
 
-  /// Lookup tables over [records] and [providers], rebuilt only when either
-  /// list is replaced (every refresh), never per access.
+  /// Lookup tables rebuilt when a snapshot list is replaced, never per row.
   _LedgerIndex get _index {
     final cached = _indexCache;
     if (cached != null &&
         identical(cached.records, records) &&
+        identical(cached.groups, groups) &&
         identical(cached.providers, providers)) {
       return cached;
     }
-    return _indexCache = _LedgerIndex(records, providers);
+    return _indexCache = _LedgerIndex(records, providers, groups);
   }
+
+  Set<ServerRowField>? nameDifferences(ServerRecord s) =>
+      _index.differences[s.name.trim().toLowerCase()];
+
+  String? rowIdentifier(ServerRecord s) => _index.identifiers[s.id];
 
   /// Servers (active and archived) per local provider id.
   /// Providers without servers are absent. Rebuilt only when [records] change,
@@ -253,7 +257,9 @@ class LedgerController extends ChangeNotifier {
 
   ServerListProjection get projection {
     final key = (
-      _index,
+      // Group names and positions only affect the grouped presentation.
+      // Membership is on each record; search also depends on provider names.
+      (records, providers),
       listState.search,
       listState.filter,
       listState.dueFilter,
@@ -289,7 +295,9 @@ class LedgerController extends ChangeNotifier {
     final query = listState.search.trim().toLowerCase();
     // A pasted IPv6 in any spelling also finds its canonical stored form.
     final address = NetAddress.tryParse(query);
-    final canonicalQuery = address?.isIpv6 == true ? address!.host : null;
+    final canonicalQuery = address?.isIpv6 == true
+        ? address!.host.toLowerCase()
+        : null;
     final index = _index;
     final daysById = index.dueDays(today);
     final result = ServerListProjection();
@@ -298,11 +306,21 @@ class LedgerController extends ChangeNotifier {
     for (var i = 0; i < index.active.length; i++) {
       final s = index.active[i];
       if (groupFilter != null && (s.groupId ?? '') != groupFilter) continue;
-      if (query.isNotEmpty &&
-          !index.searchText[i].contains(query) &&
-          (canonicalQuery == null ||
-              !index.searchText[i].contains(canonicalQuery))) {
-        continue;
+      if (query.isNotEmpty) {
+        final hit = index.searchFields[i]
+            .where(
+              (entry) =>
+                  entry.lower.contains(query) ||
+                  (canonicalQuery != null &&
+                      entry.field == ServerRowField.address &&
+                      (entry.lower.contains(canonicalQuery) ||
+                          entry.canonical == canonicalQuery)),
+            )
+            .firstOrNull;
+        if (hit == null) continue;
+        if (!preview) {
+          result.matches[s.id] = (field: hit.field, value: hit.value);
+        }
       }
       final days = daysById[s.id];
       final status = switch (days) {
@@ -486,16 +504,28 @@ class LedgerController extends ChangeNotifier {
 /// replaces status. Agenda rows are split at [overdue] even after reordering.
 class ServerListProjection {
   final rows = <ServerRecord>[];
+  final matches = <String, ({ServerRowField field, String value})>{};
   int total = 0, favorites = 0, overdue = 0, upcoming = 0, unknown = 0;
   LedgerDate? nextDate;
 }
 
-/// Lookup tables over one snapshot of the records and providers.
+enum ServerRowField {
+  name,
+  group,
+  purpose,
+  provider,
+  region,
+  address,
+  historicalVendor,
+}
+
+/// Lookup tables over one snapshot of the records, groups and providers.
 class _LedgerIndex {
-  _LedgerIndex(this.records, this.providers)
+  _LedgerIndex(this.records, this.providers, this.groups)
     : active = List.unmodifiable(records.where((s) => !s.archived)),
       archived = List.unmodifiable(records.where((s) => s.archived)),
       byId = {for (final s in records) s.id: s},
+      groupNames = {for (final g in groups) g.id: g.name},
       providerById = {for (final p in providers) p.id: p} {
     for (final s in records) {
       if (s.providerId != null) (usage[s.providerId!] ??= []).add(s);
@@ -503,6 +533,8 @@ class _LedgerIndex {
   }
   final List<ServerRecord> records;
   final List<ProviderRecord> providers;
+  final List<ServerGroup> groups;
+  final Map<String, String> groupNames;
   final List<ServerRecord> active;
   final List<ServerRecord> archived;
   final Map<String, ServerRecord> byId;
@@ -521,15 +553,100 @@ class _LedgerIndex {
     return _days;
   }
 
-  /// Lower-cased search haystack per active server, parallel to [active].
-  late final List<String> searchText = [
-    for (final s in active)
-      '${s.name} ${s.host} ${s.resources?.ip ?? ''} '
-              '${s.resources?.ipv6 ?? ''} ${s.resources?.hostname ?? ''} '
-              '${s.vendor} ${_providerName(providerById[s.providerId], s, null)} '
-              '${s.purpose} ${s.region}'
-          .toLowerCase(),
-  ];
+  // A third sibling with a different group must not hide a collision between
+  // the other two. Only reveal an address within an otherwise identical set.
+  late final identifiers = _rowIdentifiers();
+  Map<String, String> _rowIdentifiers() {
+    final siblings =
+        <(String, String?, String, String, String?), List<ServerRecord>>{};
+    for (final s in active) {
+      final name = s.name.trim().toLowerCase();
+      if (!differences.containsKey(name)) continue;
+      final key = (
+        name,
+        groupNames[s.groupId],
+        s.purpose.trim(),
+        s.region.trim(),
+        providerById[s.providerId]?.name,
+      );
+      (siblings[key] ??= []).add(s);
+    }
+    final result = <String, String>{};
+    for (final records in siblings.values) {
+      if (records.length < 2) continue;
+      final addresses = <String, int>{};
+      final suffixes = <String, int>{};
+      String suffix(String id) =>
+          id.length > 8 ? id.substring(id.length - 8) : id;
+      for (final s in records) {
+        final address = s.primaryAddress.toLowerCase();
+        addresses[address] = (addresses[address] ?? 0) + 1;
+        final id = suffix(s.id);
+        suffixes[id] = (suffixes[id] ?? 0) + 1;
+      }
+      for (final s in records) {
+        final address = s.primaryAddress;
+        final id = suffix(s.id);
+        result[s.id] =
+            address.isNotEmpty && addresses[address.toLowerCase()] == 1
+            ? address
+            : '#${suffixes[id] == 1 ? id : s.id}';
+      }
+    }
+    return result;
+  }
+
+  late final differences = _nameDifferences();
+  Map<String, Set<ServerRowField>> _nameDifferences() {
+    final first = <String, ServerRecord>{};
+    final result = <String, Set<ServerRowField>>{};
+    for (final s in active) {
+      final key = s.name.trim().toLowerCase();
+      final other = first.putIfAbsent(key, () => s);
+      if (identical(s, other)) continue;
+      final fields = result[key] ??= {};
+      if (s.groupId != other.groupId) fields.add(ServerRowField.group);
+      if (s.purpose != other.purpose) fields.add(ServerRowField.purpose);
+      if (s.region != other.region) fields.add(ServerRowField.region);
+      if (providerById[s.providerId]?.name !=
+          providerById[other.providerId]?.name) {
+        fields.add(ServerRowField.provider);
+      }
+    }
+    return result;
+  }
+
+  // Preserve the original display value. A query must fit within one field;
+  // joining fields with spaces can invent a phrase that no field contains.
+  late final searchFields = [for (final s in active) _fields(s)];
+  List<({ServerRowField field, String value, String lower, String? canonical})>
+  _fields(ServerRecord s) {
+    final provider = providerById[s.providerId]?.name;
+    final vendor = s.vendor.trim();
+    return [
+      for (final (field, value) in [
+        (ServerRowField.provider, provider),
+        (ServerRowField.region, s.region),
+        (ServerRowField.purpose, s.purpose),
+        (ServerRowField.name, s.name),
+        (ServerRowField.address, s.resources?.ip),
+        (ServerRowField.address, s.resources?.ipv6),
+        (ServerRowField.address, s.resources?.hostname),
+        (ServerRowField.address, s.host),
+        if (vendor != legacyUnknownVendor && vendor != provider)
+          (ServerRowField.historicalVendor, vendor),
+      ])
+        if (value != null && value.isNotEmpty)
+          (
+            field: field,
+            value: value,
+            lower: value.toLowerCase(),
+            canonical: field == ServerRowField.address && value.contains(':')
+                ? NetAddress.tryParse(value)?.host.toLowerCase()
+                : null,
+          ),
+    ];
+  }
 }
 
 String _providerName(

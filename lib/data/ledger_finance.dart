@@ -74,6 +74,7 @@ extension LedgerFinance on LedgerStore {
     required int cycleCount,
     required LedgerDate until,
     required bool confirmed,
+    String? expectedGroupId,
     String note = '',
   }) async {
     if (!confirmed) {
@@ -90,14 +91,6 @@ extension LedgerFinance on LedgerStore {
       note,
     ]);
     return _db.transaction((txn) async {
-      final existing = await _existingPayment(txn, id, fingerprint);
-      if (existing != null) {
-        return existing;
-      }
-      _validatePayment(id, amount, paidDate, note);
-      if (!const [1, 2, 3].contains(cycleCount) || !until.isValid) {
-        throw LocalizedArgumentError((l10n) => l10n.invalidRenewalCycleCount);
-      }
       final rows = await txn.query(
         'servers',
         where: 'id = ?',
@@ -107,7 +100,23 @@ extension LedgerFinance on LedgerStore {
         throw const LedgerConflict();
       }
       final current = ServerRecord.fromMap(rows.single);
-      if (current.archived || current.revision != server.revision) {
+      // A retry may predate the revision advanced by its own payment, but
+      // must still belong to the requested group at the time of replay.
+      if (expectedGroupId != null &&
+          (current.archived ||
+              (server.groupId ?? '') != expectedGroupId ||
+              (current.groupId ?? '') != expectedGroupId)) {
+        throw const LedgerConflict();
+      }
+      final existing = await _existingPayment(txn, id, fingerprint);
+      if (existing != null) return existing;
+      _validatePayment(id, amount, paidDate, note);
+      if (!const [1, 2, 3].contains(cycleCount) || !until.isValid) {
+        throw LocalizedArgumentError((l10n) => l10n.invalidRenewalCycleCount);
+      }
+      if (current.archived ||
+          current.revision != server.revision ||
+          current.dueDate != server.dueDate) {
         throw const LedgerConflict();
       }
       if (current.billing != BillingKind.prepaid || current.dueDate == null) {

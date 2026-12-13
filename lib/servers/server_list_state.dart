@@ -15,6 +15,33 @@ class ServerListState extends ChangeNotifier {
   ServerSort _agendaSort = ServerSort.due;
   String? _groupFilter;
   (ServerFilter, DueFilter)? _beforeSearch;
+  bool _grouped = false;
+  final _collapsed = <String>{};
+  int _collapseRevision = 0;
+  int _agendaRequest = 0;
+
+  bool get grouped => _grouped;
+  int get collapseRevision => _collapseRevision;
+  bool isCollapsed(String id) => _collapsed.contains(id);
+
+  void toggleGrouping() {
+    _grouped = !_grouped;
+    notifyListeners();
+  }
+
+  void toggleGroup(String id) {
+    if (!_collapsed.remove(id)) _collapsed.add(id);
+    _collapseRevision++;
+    notifyListeners();
+  }
+
+  /// Repeated external opens should scroll to the top even on an unfiltered agenda.
+  int get agendaRequest => _agendaRequest;
+
+  void openAgenda() {
+    _agendaRequest++;
+    _reset(ServerFilter.pending);
+  }
 
   String get search => _search;
   ServerFilter get filter => _filter;
@@ -90,9 +117,13 @@ class ServerListState extends ChangeNotifier {
         _groupFilter == null) {
       return;
     }
+    _reset(ServerFilter.all);
+  }
+
+  void _reset(ServerFilter category) {
     _beforeSearch = null;
     _search = '';
-    _filter = ServerFilter.all;
+    _filter = category;
     _dueFilter = DueFilter.all;
     _groupFilter = null;
     notifyListeners();

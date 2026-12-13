@@ -10,6 +10,36 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get r25RowMonthly => '/月';
+
+  @override
+  String get r25RowToday => '今天';
+
+  @override
+  String get r25RowTomorrow => '明天';
+
+  @override
+  String r25RowInDays(int days) {
+    return '$days 天后';
+  }
+
+  @override
+  String get r25RowNoAddress => '未记录地址';
+
+  @override
+  String r25RowHistoricalVendor(String vendor) {
+    return '历史提供商：$vendor';
+  }
+
+  @override
+  String r25CostPaid(int count) {
+    return '近 30 天已记录实付 · $count 笔';
+  }
+
+  @override
+  String get r25CostApprox => '约';
+
+  @override
   String r23DetailDaysLeft(int days) {
     return '还有 $days 天';
   }
@@ -21,6 +51,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get r23FormFree => '0 表示免费。';
+
+  @override
+  String get r25ListGroup => '按分组显示目录';
+
+  @override
+  String get r25ListFlat => '平铺显示目录';
+
+  @override
+  String get r25ListFields => '可搜索名称、地址（IPv4、IPv6、主机名）、服务商、地区和用途';
+
+  @override
+  String r25ListMatches(int count) {
+    return '找到 $count 台';
+  }
+
+  @override
+  String r25ListCount(int count) {
+    return '$count 台';
+  }
+
+  @override
+  String get r25ListWeek => '未来 7 天';
+
+  @override
+  String get r25ListLater => '之后';
+
+  @override
+  String r25ListRange(String start, String end) {
+    return '$start 至 $end';
+  }
 
   @override
   String get r22ListDue => '到期';
@@ -166,6 +226,29 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get r25CalendarList => '列表';
+
+  @override
+  String get r25CalendarMonth => '日历';
+
+  @override
+  String get r25CalendarClear => '清除选日';
+
+  @override
+  String r25CalendarDay(String date, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 笔续费',
+      zero: '暂无已知续费',
+    );
+    return '$date · $_temp0';
+  }
+
+  @override
+  String get r25CalendarSubtotal => '当日小计';
+
+  @override
   String get r22CostProjected => '假设上期已续费';
 
   @override
@@ -193,11 +276,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r22CostAuto => '到期日为开始日后一个周期。开始日不限制估值范围。';
 
   @override
+  String get r25PayDue => '到期日';
+
+  @override
+  String get r25PayOldDue => '原到期日';
+
+  @override
+  String r25PaySaved(String name, String date) {
+    return '$name 已记账 · 续至 $date';
+  }
+
+  @override
+  String get r25PayView => '查看记录';
+
+  @override
   String get r22PayTotal => '实付总额';
 
   @override
   String r22PayReference(String amount) {
-    return '标价合计 $amount';
+    return '标价合计 $amount（仅供参考）';
   }
 
   @override
@@ -3540,6 +3637,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get r3SftpTitle => 'SFTP 文件';
+
+  @override
+  String get r25FilesConnection => 'SFTP 连接详情';
+
+  @override
+  String get r25FilesSource => '原路径';
+
+  @override
+  String get r25FilesDestination => '目标路径';
 
   @override
   String get r3SftpUp => '上级目录';

@@ -53,6 +53,22 @@ CalculationShareData shareFixture({String amount = r'$9999999999.99'}) =>
       periodBasis: '引用时复制的已知服务期；部分起点为推算，未回写台账。',
     );
 
+class _PaymentLedger extends LedgerController {
+  _PaymentLedger(
+    super.store, {
+    required super.clock,
+    required super.reminderPlatform,
+  });
+
+  Completer<void>? reload;
+
+  @override
+  Future<void> refresh() async {
+    if (reload != null) await reload!.future;
+    await super.refresh();
+  }
+}
+
 void main() {
   late Directory directory;
   late LedgerStore store;
@@ -214,6 +230,9 @@ void main() {
 
   Finder pay(String key) => find.byKey(ValueKey('pay-$key'));
 
+  bool checked(WidgetTester tester) =>
+      tester.widget<Semantics>(pay('confirm')).properties.checked!;
+
   Future<void> tapRow(WidgetTester tester, Finder row) async {
     await tester.ensureVisible(row);
     await tester.pumpAndSettle();
@@ -225,6 +244,240 @@ void main() {
     await tapRow(tester, pay('count'));
     await tapRow(tester, pay('count-$n'));
   }
+
+  group('payment sheet', () {
+    final save = find.byKey(const ValueKey('save-payment'));
+    late _PaymentLedger ledger;
+    bool? result;
+    setUp(() async {
+      result = null;
+      ledger = _PaymentLedger(
+        store,
+        clock: controller.clock,
+        reminderPlatform: FakeReminderPlatform()..supported = false,
+      );
+      addTearDown(ledger.dispose);
+      await ledger.refresh();
+    });
+
+    Future<void> open(WidgetTester tester, {bool account = false}) async {
+      await mount(
+        tester,
+        Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                result = await showAppModal<bool>(
+                  context,
+                  builder: (_) => PaymentForm(
+                    controller: ledger,
+                    server: account ? null : server,
+                    groupId: account ? null : server.groupId,
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+      await tapRow(tester, find.text('Open'));
+    }
+
+    testWidgets(
+      'dates share a line and stack with labels on narrow screens and at large type',
+      (tester) async {
+        await open(tester);
+        await cycles(tester, 2);
+        Finder date(String value) =>
+            find.descendant(of: pay('until'), matching: find.text(value));
+        final oldDate = date('2027-01-01');
+        final newDate = date('2029-01-01');
+        expect(tester.getCenter(oldDate).dy, tester.getCenter(newDate).dy);
+        expect(
+          tester.getCenter(oldDate).dx,
+          lessThan(tester.getCenter(newDate).dx),
+        );
+        tester.view.physicalSize = const Size(320, 700);
+        await tester.pumpAndSettle();
+        expect(find.text('原到期日'), findsOneWidget);
+        expect(find.text('新到期日'), findsOneWidget);
+        expect(
+          tester.getBottomLeft(oldDate).dy,
+          lessThan(tester.getTopLeft(newDate).dy),
+        );
+        await tester.pumpWidget(const SizedBox());
+        await mount(
+          tester,
+          PaymentForm(controller: ledger, server: server),
+          scale: 1.6,
+        );
+        expect(find.text('原到期日'), findsOneWidget);
+        expect(find.text('新到期日'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'title and summary toggle once; saved action opens that payment within the group',
+      (tester) async {
+        await open(tester);
+        await tapRow(tester, find.text('已向厂商付款并核对以下信息'));
+        expect(checked(tester), isTrue);
+        await tapRow(tester, find.textContaining('1 期 · 续至'));
+        expect(checked(tester), isFalse);
+        await tapRow(
+          tester,
+          find.byIcon(Icons.check_box_outline_blank_rounded),
+        );
+        await tapRow(tester, save);
+        expect(result, isTrue);
+        expect(find.byType(PaymentForm), findsNothing);
+        expect(find.text('${server.name} 已记账 · 续至 2028-01-01'), findsOneWidget);
+        await tester.tap(find.text('查看记录'));
+        await tester.pumpAndSettle();
+        final detail = tester.widget<PaymentDetailPage>(
+          find.byType(PaymentDetailPage),
+        );
+        expect(detail.id, ledger.payments.single.id);
+        expect(detail.groupId, server.groupId);
+        expect(find.byKey(const ValueKey('payment-delete')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'account payment opens its own detail without renewing a server',
+      (tester) async {
+        await open(tester, account: true);
+        await fill(tester, 'pay-account', 'Vendor One');
+        await fill(tester, 'pay-amount', '0');
+        await tapRow(tester, pay('confirm'));
+        await tapRow(tester, save);
+        expect(result, isTrue);
+        expect(ledger.records.single.dueDate, server.dueDate);
+        expect(find.textContaining('Vendor One · 账户账单'), findsOneWidget);
+        await tester.tap(find.text('查看记录'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<PaymentDetailPage>(find.byType(PaymentDetailPage)).id,
+          ledger.payments.single.id,
+        );
+      },
+    );
+
+    testWidgets(
+      'group rejects accounts, another group and a moved server before refresh',
+      (tester) async {
+        for (final target in [null, server]) {
+          await mount(
+            tester,
+            PaymentForm(
+              key: ValueKey(target),
+              controller: ledger,
+              server: target,
+              groupId: '',
+            ),
+          );
+          expect(find.text(server.name), findsNothing);
+          expect(save, findsNothing);
+        }
+        await open(tester);
+        await tapRow(tester, pay('confirm'));
+        await store.deleteGroup(server.groupId!);
+        await tapRow(tester, save);
+        expect(await store.payments(), isEmpty);
+        expect(result, isNull);
+        await ledger.refresh();
+        await tester.pumpAndSettle();
+        expect(save, findsNothing);
+        expect(find.text(server.name), findsNothing);
+      },
+    );
+
+    testWidgets('the saved action cannot reveal a payment moved out of scope', (
+      tester,
+    ) async {
+      await open(tester);
+      await tapRow(tester, pay('confirm'));
+      await tapRow(tester, save);
+      await ledger.deleteGroup(server.groupId!);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('查看记录'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(AppLocalizationsZh().financePaymentUnavailable),
+        findsOneWidget,
+      );
+      expect(find.text(server.name), findsNothing);
+      expect(find.byKey(const ValueKey('payment-edit')), findsNothing);
+      expect(find.byKey(const ValueKey('payment-delete')), findsNothing);
+    });
+
+    testWidgets(
+      'a route covering a committed sheet is never popped by the save',
+      (tester) async {
+        await open(tester);
+        ledger.reload = Completer<void>();
+        await tapRow(tester, pay('confirm'));
+        await tester.ensureVisible(save);
+        await tester.pumpAndSettle();
+        await tester.tap(save);
+        await tester.pump();
+        final navigator = Navigator.of(tester.element(save));
+        navigator.push<void>(
+          MaterialPageRoute(
+            builder: (_) => const Scaffold(body: Text('Cover')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        ledger.reload!.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Cover'), findsOneWidget);
+        expect(result, isTrue);
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(find.text('Open'), findsOneWidget);
+        expect(find.byType(PaymentForm), findsNothing);
+      },
+    );
+
+    for (final dismiss in [false, true]) {
+      testWidgets(
+        'save pending: ${dismiss ? 'external dismissal leaves the parent intact' : 'failed refresh reports committed payment without an action'}',
+        (tester) async {
+          await open(tester);
+          ledger.reload = Completer<void>();
+          await tapRow(tester, pay('confirm'));
+          await tester.ensureVisible(save);
+          await tester.pumpAndSettle();
+          await tester.tap(save);
+          await tester.pump();
+          expect(tester.widget<AppButton>(save).onPressed, isNull);
+          expect((await store.payments()).length, 1);
+          if (dismiss) {
+            Navigator.of(tester.element(save)).pop();
+            await tester.pumpAndSettle();
+            ledger.reload!.complete();
+          } else {
+            ledger.reload!.completeError(StateError('reload failed'));
+          }
+          await tester.pumpAndSettle();
+          expect(find.text('Open'), findsOneWidget);
+          expect(find.byType(PaymentForm), findsNothing);
+          expect(find.text('查看记录'), findsNothing);
+          expect(result, dismiss ? isNull : isTrue);
+          expect(ledger.refreshFailed, !dismiss);
+          if (!dismiss) {
+            expect(
+              find.text(AppLocalizationsZh().financePaymentSavedRefresh),
+              findsOneWidget,
+            );
+          }
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  });
 
   testWidgets('changing currency clears the suggested list price', (
     tester,
@@ -238,7 +491,7 @@ void main() {
       matching: find.byType(EditableText),
     );
     expect(tester.widget<EditableText>(field).controller.text, isEmpty);
-    expect(tester.widget<AppSwitchRow>(pay('confirm')).value, isFalse);
+    expect(checked(tester), isFalse);
     expect(controller.payments, isEmpty);
   });
 
@@ -287,7 +540,11 @@ void main() {
     await cycles(tester, 2);
     expect(amount(), '88.15');
     expect(find.textContaining('99.98'), findsNothing);
-    final summary = tester.widget<AppSwitchRow>(pay('confirm')).subtitle!;
+    final summary = tester
+        .widget<AppRow>(
+          find.descendant(of: pay('confirm'), matching: find.byType(AppRow)),
+        )
+        .subtitle!;
     for (final text in ['88.15 EUR', '2 期', '2029-01-01', '2026-09-23']) {
       expect(summary, contains(text));
     }
@@ -304,7 +561,6 @@ void main() {
     'payment confirmation follows changed values, not rebuild or selection',
     (tester) async {
       await mount(tester, PaymentForm(controller: controller, server: server));
-      bool checked() => tester.widget<AppSwitchRow>(pay('confirm')).value;
       await tapRow(tester, pay('confirm'));
       await controller.refresh();
       final amount = tester
@@ -317,22 +573,22 @@ void main() {
           .controller;
       amount.selection = const TextSelection.collapsed(offset: 1);
       await tester.pumpAndSettle();
-      expect(checked(), isTrue);
+      expect(checked(tester), isTrue);
       await fill(tester, 'pay-amount', '88.15');
-      expect(checked(), isFalse);
+      expect(checked(tester), isFalse);
       await tapRow(tester, pay('confirm'));
       await tapRow(tester, pay('currency'));
       await tapRow(tester, find.text('EUR'));
-      expect(checked(), isFalse);
+      expect(checked(tester), isFalse);
       await tapRow(tester, pay('confirm'));
       await pickDate(tester, pay('date'), DateTime(2026, 9, 21));
-      expect(checked(), isFalse);
+      expect(checked(tester), isFalse);
       await tapRow(tester, pay('confirm'));
       await fill(tester, 'pay-note', 'discount');
-      expect(checked(), isFalse);
+      expect(checked(tester), isFalse);
       await tapRow(tester, pay('confirm'));
       await cycles(tester, 2);
-      expect(checked(), isFalse);
+      expect(checked(tester), isFalse);
       await tapRow(tester, find.byKey(const ValueKey('save-payment')));
       expect(controller.payments, isEmpty);
     },
@@ -1111,35 +1367,31 @@ void main() {
       expect(tester.getSize(find.byType(FinanceStackBar)).width, 280);
     });
 
-    testWidgets('payments entry is named 付款记录 and opens the 30-day window', (
-      tester,
-    ) async {
-      await store.recordAccountPayment(
-        id: 'recent',
-        accountLabel: 'Bill',
-        amount: const Money('CNY', 500),
-        paidDate: today.addDays(-2),
-      );
-      await controller.refresh();
-      await mount(tester, FinancePage(controller: controller));
-      final entry = find.byKey(const ValueKey('finance-recent-payments'));
-      await reveal(tester, entry);
-      expect(
-        find.descendant(of: entry, matching: find.text('付款记录')),
-        findsOneWidget,
-      );
-      expect(find.text('近 30 天已记录实付'), findsNothing);
-      expect(
-        find.descendant(of: entry, matching: find.text('近 30 天 · 1 笔')),
-        findsOneWidget,
-      );
-      await tester.tap(entry);
-      await tester.pumpAndSettle();
-      final selected = tester.widget<AppChoiceMenu<PaymentPeriod>>(
-        find.byKey(const ValueKey('payment-period')),
-      );
-      expect(selected.value, PaymentPeriod.month);
-    });
+    testWidgets(
+      'payments entry states paid scope and opens the 30-day window',
+      (tester) async {
+        await store.recordAccountPayment(
+          id: 'recent',
+          accountLabel: 'Bill',
+          amount: const Money('CNY', 500),
+          paidDate: today.addDays(-2),
+        );
+        await controller.refresh();
+        await mount(tester, FinancePage(controller: controller));
+        final entry = find.byKey(const ValueKey('finance-recent-payments'));
+        await reveal(tester, entry);
+        expect(
+          find.descendant(of: entry, matching: find.text('近 30 天已记录实付 · 1 笔')),
+          findsOneWidget,
+        );
+        await tester.tap(entry);
+        await tester.pumpAndSettle();
+        final selected = tester.widget<AppChoiceMenu<PaymentPeriod>>(
+          find.byKey(const ValueKey('payment-period')),
+        );
+        expect(selected.value, PaymentPeriod.month);
+      },
+    );
 
     testWidgets(
       'missing FX leaves monthly costs partial and forecast months selectable without fake bars',

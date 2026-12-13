@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'core/ui/ui.dart';
 import 'finance/finance_page.dart';
+import 'finance/renewal_widget.dart';
 import 'l10n/locale_preference.dart';
+import 'security/security_route_observer.dart';
 import 'servers/ledger_controller.dart';
 import 'servers/server_list.dart';
 import 'settings/settings_page.dart';
@@ -21,10 +24,68 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with RouteAware {
   int tab = 0;
   final _pagesKey = GlobalKey<AppTabPagesState>();
   final _costsKey = GlobalKey<FinancePageState>();
+  RenewalWidgetBridge? _widgetBridge;
+  String? _pendingWidget;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      securityRouteObserver.subscribe(this, ModalRoute.of(context)!);
+      _widgetBridge ??= RenewalWidgetBridge(widget.controller, _openWidget);
+    }
+  }
+
+  @override
+  void didUpdateWidget(HomeShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_widgetBridge != null && oldWidget.controller != widget.controller) {
+      _widgetBridge!.dispose();
+      _pendingWidget = null;
+      _widgetBridge = RenewalWidgetBridge(widget.controller, _openWidget);
+    }
+  }
+
+  void _openWidget(String target) {
+    // Do not pop an editor, authentication prompt or payment draft to service
+    // a URL. Apply the latest request once the user returns to the shell.
+    if (ModalRoute.isCurrentOf(context) != true) {
+      _pendingWidget = target;
+      return;
+    }
+    _pendingWidget = null;
+    if (target == 'due') {
+      widget.controller.listState.openAgenda();
+      _select(0);
+    } else {
+      _allCosts();
+    }
+  }
+
+  @override
+  void didPopNext() {
+    if (_pendingWidget == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _pendingWidget != null) _openWidget(_pendingWidget!);
+    });
+  }
+
+  @override
+  void dispose() {
+    securityRouteObserver.unsubscribe(this);
+    _widgetBridge?.dispose();
+    super.dispose();
+  }
+
+  void _allCosts() {
+    _costsKey.currentState?.showAllGroups();
+    _select(1);
+    _pagesKey.currentState?.scrollToTop(1);
+  }
 
   void _select(int index) {
     if (index == tab) {
@@ -35,16 +96,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _page(int index) => switch (index) {
-    0 => ServerList(
-      controller: widget.controller,
-      onOpenCosts: () {
-        // The home metric always covers the entire ledger. Ordinary tab
-        // switches, in contrast, should keep the last group and position.
-        _costsKey.currentState?.showAllGroups();
-        _select(1);
-        _pagesKey.currentState?.scrollToTop(1);
-      },
-    ),
+    0 => ServerList(controller: widget.controller, onOpenCosts: _allCosts),
     1 => FinancePage(key: _costsKey, controller: widget.controller),
     2 => ToolsPage(controller: widget.controller),
     _ => SettingsPage(controller: widget.controller),

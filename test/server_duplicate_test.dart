@@ -283,13 +283,64 @@ void main() {
     );
   });
 
-  testWidgets('long press menu has Duplicate and Archive', (tester) async {
+  testWidgets(
+    'long press previews the address and current term above the actions',
+    (tester) async {
+      await mount(tester);
+      await tester.longPress(row());
+      await tester.pumpAndSettle();
+      expect(find.text('Tokyo-1 · 203.0.113.10'), findsOneWidget);
+      expect(
+        find.textContaining('Prod · Local vendor · Tokyo · Proxy'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('到期日期 2026-07-01'), findsOneWidget);
+      expect(find.textContaining('€12.50/3个月 · 到期日期'), findsOneWidget);
+      expect(find.textContaining('private notes'), findsNothing);
+      expect(find.text('复制地址'), findsOneWidget);
+      expect(find.text('连接 SSH'), findsOneWidget);
+      expect(find.text('记录已付款'), findsOneWidget);
+      expect(find.text('取消常用'), findsOneWidget);
+      expect(find.text('建副本'), findsOneWidget);
+      expect(find.text('归档'), findsOneWidget);
+    },
+  );
+
+  testWidgets('refresh invalidates a preview without retargeting its actions', (
+    tester,
+  ) async {
     await mount(tester);
     await tester.longPress(row());
     await tester.pumpAndSettle();
-    expect(find.text('建副本'), findsOneWidget);
-    expect(find.text('归档'), findsOneWidget);
+    await store.setFavorite(ledger.byId('src')!, false);
+    await ledger.refresh();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消常用'));
+    await tester.pumpAndSettle();
+    expect(ledger.byId('src')!.favorite, isFalse);
+    expect(find.text('记录已发生变化，请返回后重试'), findsOneWidget);
   });
+
+  testWidgets(
+    'read-only transition blocks an open menu and hides writes on reopen',
+    (tester) async {
+      await mount(tester);
+      await tester.longPress(row());
+      await tester.pumpAndSettle();
+      ledger.refreshFailed = true;
+      await tester.tap(find.text('建副本'));
+      await tester.pumpAndSettle();
+      expect(find.text('添加服务器'), findsNothing);
+      expect(find.text('请先重新读取已保存的台账'), findsOneWidget);
+      await tester.longPress(row());
+      await tester.pumpAndSettle();
+      expect(find.text('复制地址'), findsOneWidget);
+      expect(find.text('连接 SSH'), findsOneWidget);
+      for (final action in ['记录已付款', '取消常用', '建副本', '归档']) {
+        expect(find.text(action), findsNothing);
+      }
+    },
+  );
 
   testWidgets('detail menu provides a real duplicate path without saving', (
     tester,

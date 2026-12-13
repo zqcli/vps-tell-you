@@ -10,6 +10,42 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get r25RowMonthly => '/mo';
+
+  @override
+  String get r25RowToday => 'Today';
+
+  @override
+  String get r25RowTomorrow => 'Tomorrow';
+
+  @override
+  String r25RowInDays(int days) {
+    return 'In $days days';
+  }
+
+  @override
+  String get r25RowNoAddress => 'No address on file';
+
+  @override
+  String r25RowHistoricalVendor(String vendor) {
+    return 'Former provider: $vendor';
+  }
+
+  @override
+  String r25CostPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recorded payments',
+      one: '1 recorded payment',
+    );
+    return 'Last 30 days · $_temp0';
+  }
+
+  @override
+  String get r25CostApprox => 'Approx.';
+
+  @override
   String r23DetailDaysLeft(int days) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
@@ -27,6 +63,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get r23FormFree => 'Enter 0 for free.';
+
+  @override
+  String get r25ListGroup => 'Group directory by server group';
+
+  @override
+  String get r25ListFlat => 'Show flat directory';
+
+  @override
+  String get r25ListFields =>
+      'Search by name, address (IPv4, IPv6, hostname), provider, region or purpose';
+
+  @override
+  String r25ListMatches(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count matches',
+      one: '1 match',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String r25ListCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count servers',
+      one: '1 server',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get r25ListWeek => 'Next 7 days';
+
+  @override
+  String get r25ListLater => 'Later';
+
+  @override
+  String r25ListRange(String start, String end) {
+    return '$start through $end';
+  }
 
   @override
   String get r22ListDue => 'Due';
@@ -186,6 +265,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get r25CalendarList => 'List';
+
+  @override
+  String get r25CalendarMonth => 'Calendar';
+
+  @override
+  String get r25CalendarClear => 'Clear date';
+
+  @override
+  String r25CalendarDay(String date, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count renewals',
+      one: '1 renewal',
+      zero: 'No known renewals',
+    );
+    return '$date · $_temp0';
+  }
+
+  @override
+  String get r25CalendarSubtotal => 'Daily subtotal';
+
+  @override
   String get r22CostProjected => 'Assumes prior renewal';
 
   @override
@@ -215,11 +318,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'Due date = start date + one cycle. The start date doesn’t limit valuation.';
 
   @override
+  String get r25PayDue => 'Due date';
+
+  @override
+  String get r25PayOldDue => 'Previous due date';
+
+  @override
+  String r25PaySaved(String name, String date) {
+    return 'Payment recorded for $name · Renewed to $date';
+  }
+
+  @override
+  String get r25PayView => 'View record';
+
+  @override
   String get r22PayTotal => 'Total paid';
 
   @override
   String r22PayReference(String amount) {
-    return 'List price total: $amount';
+    return 'List price total: $amount (for reference only)';
   }
 
   @override
@@ -4022,6 +4139,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get r3SftpTitle => 'SFTP Files';
+
+  @override
+  String get r25FilesConnection => 'SFTP connection details';
+
+  @override
+  String get r25FilesSource => 'From';
+
+  @override
+  String get r25FilesDestination => 'To';
 
   @override
   String get r3SftpUp => 'Parent folder';

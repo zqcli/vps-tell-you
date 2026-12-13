@@ -16,6 +16,7 @@ import 'error_details.dart';
 import 'error_details_ui.dart';
 import 'power_action.dart';
 import 'snippet.dart';
+import 'sftp_identity.dart';
 import 'sftp_pages.dart';
 import 'sftp_session.dart';
 import 'sftp_support.dart';
@@ -56,6 +57,7 @@ class _TerminalPageState extends State<TerminalPage>
     with WidgetsBindingObserver
     implements BackgroundSession {
   late final SshService _service;
+  late final SftpIdentity _sftpIdentity;
   late final Terminal _terminal;
   late final TerminalHighlighter _highlighter;
   final _draft = TextEditingController();
@@ -699,7 +701,11 @@ class _TerminalPageState extends State<TerminalPage>
     }
     await showAppModal<void>(
       _dialogContext,
-      builder: (_) => SftpBrowserPage(session: session!, sheet: true),
+      builder: (_) => SftpBrowserPage(
+        session: session!,
+        sheet: true,
+        identity: _sftpIdentity,
+      ),
     );
     await session.close();
   }
@@ -849,6 +855,7 @@ class _TerminalPageState extends State<TerminalPage>
           ? LocalizedText((l10n) => l10n.terminalPowerMenuHelp)
           : null;
     });
+    _sftpIdentity = SftpIdentity.capture(widget.target, widget.ledger);
     await _service.connect(
       widget.target,
       verifyHost: _verifyHost,

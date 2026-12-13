@@ -13,6 +13,9 @@ import 'finance_models.dart';
 import 'finance_page.dart' show showFinanceRules;
 import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
+import 'payment_pages.dart';
+
+part 'renewal_calendar.dart';
 
 enum FinanceMetric { monthly, value, incomplete, dueReview }
 
@@ -30,27 +33,134 @@ String financeProviderName(
       : l10n.r22CostHistory(name);
 }
 
-void openRenewal(
+bool _currentServer(LedgerController c, ServerRecord server, String? groupId) {
+  final latest = c.byId(server.id);
+  return latest != null &&
+      !latest.archived &&
+      latest.revision == server.revision &&
+      latest.dueDate == server.dueDate &&
+      latest.groupId == server.groupId &&
+      (groupId == null || (latest.groupId ?? '') == groupId);
+}
+
+void _openServer(
+  BuildContext context,
+  LedgerController c,
+  ServerRecord server,
+  String? groupId,
+) {
+  bool available() {
+    final current = c.byId(server.id);
+    return current != null &&
+        !current.archived &&
+        (groupId == null || (current.groupId ?? '') == groupId);
+  }
+
+  if (!_currentServer(c, server, groupId) ||
+      ModalRoute.isCurrentOf(context) != true) {
+    return;
+  }
+  Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => ListenableBuilder(
+        listenable: c,
+        builder: (context, _) => available()
+            ? ServerDetail(controller: c, id: server.id)
+            : AppScaffold(
+                title: context.l10n.serverDetails,
+                largeTitle: false,
+                children: [FinanceNote(context.l10n.serverRecordUnavailable)],
+              ),
+      ),
+    ),
+  );
+}
+
+Widget renewalRow(
   BuildContext context,
   LedgerController c,
   RenewalEvent event,
+  String? groupId,
+  Widget Function(VoidCallback onTap) builder,
+) {
+  final server = event.server;
+  final child = builder(() {
+    if (context.mounted &&
+        _currentServer(c, server, groupId) &&
+        ModalRoute.isCurrentOf(context) == true) {
+      _openRenewal(context, c, event, groupId);
+    }
+  });
+  bool canRecord() =>
+      c.canMutate &&
+      event.date == server.dueDate &&
+      event.date.compareTo(c.today) >= 0 &&
+      _currentServer(c, server, groupId) &&
+      canRenew(server);
+  if (!canRecord()) return child;
+  return AppSwipeRow(
+    key: ValueKey((
+      c,
+      groupId,
+      server.groupId,
+      server.id,
+      server.revision,
+      event.date,
+    )),
+    separatorInset: child is AppSectionItem
+        ? (child as AppSectionItem).separatorInset
+        : 16,
+    leading: [
+      AppSwipeAction(
+        key: ValueKey('renewal-payment-${server.id}-${event.date}'),
+        color: context.palette.primary,
+        icon: Icons.receipt_long_outlined,
+        label: context.l10n.r24RecordPaid,
+        semanticLabel: context.l10n.serverRecordPayment,
+        onTap: () {
+          if (!context.mounted ||
+              !canRecord() ||
+              ModalRoute.isCurrentOf(context) != true) {
+            return;
+          }
+          showAppModal<bool>(
+            context,
+            builder: (_) =>
+                PaymentForm(controller: c, server: server, groupId: groupId),
+          );
+        },
+      ),
+    ],
+    child: child,
+  );
+}
+
+void _openRenewal(
+  BuildContext context,
+  LedgerController c,
+  RenewalEvent event,
+  String? groupId,
 ) async {
   final server = event.server;
   if (event.date != server.dueDate) {
     final l10n = context.l10n;
     final viewServer = await showAppSheet<bool>(
       context,
-      title: server.name,
-      builder: (context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppSection(
+      title: l10n.r22CostProjected,
+      builder: (context) => ListenableBuilder(
+        listenable: c,
+        builder: (context, _) {
+          if (!_currentServer(c, server, groupId)) {
+            return FinanceNote(context.l10n.serverRecordUnavailable);
+          }
+          return AppSection(
             topSpacing: 0,
             children: [
               AppRow(
                 title: l10n.r22CostSelected(event.date.toString()),
                 subtitle:
-                    '${event.amount.formatted} ${event.amount.currency} · ${l10n.r22CostProjected}',
+                    '${server.name} · ${event.amount.formatted} ${event.amount.currency}',
               ),
               AppRow(
                 title: l10n.r22CostActual(
@@ -62,18 +172,13 @@ void openRenewal(
                 onTap: () => Navigator.pop(context, true),
               ),
             ],
-          ),
-        ],
+          );
+        },
       ),
     );
     if (viewServer != true || !context.mounted) return;
   }
-  Navigator.push<void>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => ServerDetail(controller: c, id: server.id),
-    ),
-  );
+  _openServer(context, c, server, groupId);
 }
 
 class FinanceDetailPage extends StatelessWidget {
@@ -216,12 +321,7 @@ class FinanceDetailPage extends StatelessWidget {
           : metric == FinanceMetric.dueReview && s.dueDate == c.today
           ? '${l10n.serverDueToday} · ${s.dueDate}'
           : l10n.financeDueDateValue(s.dueDate.toString()),
-      onTap: () => Navigator.push<void>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ServerDetail(controller: c, id: s.id),
-        ),
-      ),
+      onTap: () => _openServer(context, c, s, groupId),
     );
   }
 }
@@ -276,7 +376,7 @@ Widget _financeRow(
   );
 }
 
-class RenewalsPage extends StatelessWidget {
+class RenewalsPage extends StatefulWidget {
   const RenewalsPage({
     super.key,
     required this.controller,
@@ -286,34 +386,81 @@ class RenewalsPage extends StatelessWidget {
   final LedgerController controller;
   final String? groupId;
   final LedgerDate? month;
+
+  @override
+  State<RenewalsPage> createState() => _RenewalsPageState();
+}
+
+class _RenewalsPageState extends State<RenewalsPage> {
+  bool calendar = false;
+  LedgerDate? selected;
+
+  @override
+  void didUpdateWidget(RenewalsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.month != widget.month ||
+        oldWidget.groupId != widget.groupId ||
+        oldWidget.controller != widget.controller) {
+      selected = null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
+    listenable: widget.controller,
     builder: (context, _) {
-      final c = controller;
+      final c = widget.controller;
+      final month = widget.month;
+      final groupId = widget.groupId;
       final l10n = context.l10n;
       final scope = FinanceScope.of(c, groupId);
       final forecast = month == null
           ? null
           : scope.forecast.where((f) => f.month == month).firstOrNull;
-      final events = month == null
+      final rangeEvents = month == null
           ? scope.events
           : forecast?.events ?? const <RenewalEvent>[];
+      final today = c.today;
+      final start = month != null && month.compareTo(today) > 0 ? month : today;
+      final end = month?.addMonths(1) ?? today.addDays(30);
+      final selection = selected;
+      final day =
+          selection != null &&
+              selection.compareTo(start) >= 0 &&
+              selection.compareTo(end) < 0
+          ? selection
+          : null;
+      final byDay = <LedgerDate, List<RenewalEvent>>{};
+      if (calendar) {
+        for (final event in rangeEvents) {
+          (byDay[event.date] ??= []).add(event);
+        }
+      }
+      final events = day == null
+          ? rangeEvents
+          : byDay[day] ?? const <RenewalEvent>[];
       final total = month == null
           ? scope.renewals
           : forecast?.total ?? aggregateAmounts(const <FinanceAmount>[], c.fx);
       final expired = month == null ? scope.expired : const <ServerRecord>[];
-      void openServer(String id) => Navigator.push<void>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ServerDetail(controller: c, id: id),
+      List<Widget> amountViews(FinanceTotal amount, {bool compact = false}) => [
+        if ((!amount.complete || scope.renewalEligibilityUnknown) &&
+            amount.covered > 0)
+          Text(l10n.r21FinanceKnownPart, style: context.footnoteStyle),
+        FinanceTotalView(
+          total: amount,
+          fx: c.fx,
+          compact: compact,
+          emptyIsUnknown:
+              scope.records.isEmpty || scope.renewalEligibilityUnknown,
         ),
-      );
+      ];
+
       return AppScaffold(
         largeTitle: false,
         title: month == null
             ? l10n.financeRenewals30Title
-            : l10n.financeRenewalsMonthTitle(month!.year, month!.month),
+            : l10n.financeRenewalsMonthTitle(month.year, month.month),
         slivers: [
           SliverToBoxAdapter(
             child: Column(
@@ -329,20 +476,7 @@ class RenewalsPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if ((!total.complete ||
-                              scope.renewalEligibilityUnknown) &&
-                          total.covered > 0)
-                        Text(
-                          l10n.r21FinanceKnownPart,
-                          style: context.footnoteStyle,
-                        ),
-                      FinanceTotalView(
-                        total: total,
-                        fx: c.fx,
-                        emptyIsUnknown:
-                            scope.records.isEmpty ||
-                            scope.renewalEligibilityUnknown,
-                      ),
+                      ...amountViews(total),
                       if (scope.renewalEligibilityUnknown)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
@@ -356,12 +490,72 @@ class RenewalsPage extends StatelessWidget {
                 ),
                 FinanceNote(
                   l10n.financeRenewalsScopeNote(
-                    events.length,
+                    rangeEvents.length,
                     groupId == null
                         ? l10n.financeAllGroups
                         : c.groupName(groupId, l10n: l10n),
                   ),
                 ),
+                const SizedBox(height: 12),
+                AppSegmented<bool>(
+                  options: {
+                    false: l10n.r25CalendarList,
+                    true: l10n.r25CalendarMonth,
+                  },
+                  value: calendar,
+                  maxLines: MediaQuery.textScalerOf(context).scale(14) > 24
+                      ? 2
+                      : 1,
+                  onChanged: (value) => setState(() {
+                    calendar = value;
+                    selected = null;
+                  }),
+                ),
+                if (calendar) ...[
+                  const SizedBox(height: 12),
+                  _RenewalCalendar(
+                    key: ValueKey((month, groupId, c)),
+                    firstMonth: month ?? LedgerDate(today.year, today.month, 1),
+                    start: start,
+                    end: end,
+                    byDay: byDay,
+                    selected: day,
+                    onChanged: (value) => setState(() => selected = value),
+                  ),
+                  if (day != null) ...[
+                    const SizedBox(height: 12),
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              l10n.r25CalendarDay(
+                                day.toString(),
+                                events.length,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            l10n.r25CalendarSubtotal,
+                            style: context.footnoteStyle,
+                          ),
+                          ...amountViews(
+                            aggregateAmounts(events.map((e) => e.amount), c.fx),
+                            compact: true,
+                          ),
+                          AppButton(
+                            kind: AppButtonKind.plain,
+                            compact: true,
+                            onPressed: () => setState(() => selected = null),
+                            label: l10n.r25CalendarClear,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
               ],
             ),
           ),
@@ -386,23 +580,29 @@ class RenewalsPage extends StatelessWidget {
                     );
                   }
                   final e = events[i];
-                  return _financeRow(
+                  return renewalRow(
                     context,
-                    name: e.server.name,
-                    captions: [
-                      if (e.date != e.server.dueDate) l10n.r22CostProjected,
-                      l10n.financeRenewalEventDate(
-                        e.date.toString(),
-                        e.server.cycleMonths,
+                    c,
+                    e,
+                    groupId,
+                    (onTap) => _financeRow(
+                      context,
+                      name: e.server.name,
+                      captions: [
+                        if (e.date != e.server.dueDate) l10n.r22CostProjected,
+                        l10n.financeRenewalEventDate(
+                          e.date.toString(),
+                          e.server.cycleMonths,
+                        ),
+                      ],
+                      figure: '${e.amount.formatted} ${e.amount.currency}',
+                      converted: convertedAmountOrNull(
+                        e.amount,
+                        c.fx,
+                        l10n: l10n,
                       ),
-                    ],
-                    figure: '${e.amount.formatted} ${e.amount.currency}',
-                    converted: convertedAmountOrNull(
-                      e.amount,
-                      c.fx,
-                      l10n: l10n,
+                      onTap: onTap,
                     ),
-                    onTap: () => openRenewal(context, c, e),
                   );
                 },
               ),
@@ -417,7 +617,7 @@ class RenewalsPage extends StatelessWidget {
                     title: s.name,
                     subtitle: l10n.financeExpiredDate(s.dueDate.toString()),
                     chevron: true,
-                    onTap: () => openServer(s.id),
+                    onTap: () => _openServer(context, c, s, groupId),
                   );
                 },
               ),

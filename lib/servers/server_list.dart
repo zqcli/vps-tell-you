@@ -34,6 +34,9 @@ class ServerList extends StatefulWidget {
 
 class _ServerListState extends State<ServerList> {
   late final TextEditingController search;
+  final _searchFocus = FocusNode();
+  late int _agendaRequest;
+  _GroupedIndex? _groupedIndex;
   LedgerController get c => widget.controller;
   double _beforeSearch = 0;
   bool openingCloud = false;
@@ -68,6 +71,13 @@ class _ServerListState extends State<ServerList> {
       context,
       actions: [
         AppMenuAction(
+          key: const ValueKey('server-toggle-grouping'),
+          label: c.listState.grouped
+              ? context.l10n.r25ListFlat
+              : context.l10n.r25ListGroup,
+          onPressed: c.listState.toggleGrouping,
+        ),
+        AppMenuAction(
           key: const ValueKey('manage-providers'),
           label: context.l10n.providerUiTitle,
           onPressed: openProviders,
@@ -88,10 +98,40 @@ class _ServerListState extends State<ServerList> {
   void initState() {
     super.initState();
     search = TextEditingController(text: c.listState.search);
+    _agendaRequest = c.listState.agendaRequest;
+    c.listState.addListener(_syncSearch);
+  }
+
+  @override
+  void didUpdateWidget(ServerList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != c) {
+      _groupedIndex = null;
+      oldWidget.controller.listState.removeListener(_syncSearch);
+      c.listState.addListener(_syncSearch);
+      _agendaRequest = c.listState.agendaRequest;
+      _syncSearch();
+    }
+  }
+
+  void _syncSearch() {
+    final state = c.listState;
+    if (search.text != state.search) search.text = state.search;
+    if (_agendaRequest == state.agendaRequest) return;
+    _agendaRequest = state.agendaRequest;
+    _searchFocus.unfocus();
+    _beforeSearch = 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final scroll = PrimaryScrollController.maybeOf(context);
+      if (scroll != null && scroll.hasClients) scroll.jumpTo(0);
+    });
   }
 
   @override
   void dispose() {
+    c.listState.removeListener(_syncSearch);
+    _searchFocus.dispose();
     search.dispose();
     super.dispose();
   }
@@ -153,7 +193,6 @@ class _ServerListState extends State<ServerList> {
   }
 
   void clearFilters() {
-    search.clear();
     c.listState.resetFilters();
   }
 
@@ -165,6 +204,7 @@ class _ServerListState extends State<ServerList> {
       final all = c.active;
       final empty = all.isEmpty && c.records.isEmpty;
       return AppScaffold(
+        controller: PrimaryScrollController.maybeOf(context),
         title: l10n.servers,
         actions: [
           AppNavButton.icon(
@@ -228,6 +268,7 @@ class _ServerListState extends State<ServerList> {
     final summary = c.projection;
     final visible = summary.rows;
     final agenda = c.listState.filter == ServerFilter.pending;
+    final searching = c.listState.search.trim().isNotEmpty;
     final today = c.today;
     final filterCount =
         (c.listState.groupFilter != null ? 1 : 0) +
@@ -235,7 +276,7 @@ class _ServerListState extends State<ServerList> {
     final showStats =
         c.listState.filter != ServerFilter.favorites &&
         c.listState.groupFilter == null &&
-        c.listState.search.trim().isEmpty &&
+        !searching &&
         c.listState.dueFilter == DueFilter.all;
     final monthly = showStats && all.isNotEmpty
         ? FinanceScope.of(c, null).monthly
@@ -246,10 +287,14 @@ class _ServerListState extends State<ServerList> {
         monthly != null && showMonthlyAmount && !monthly.complete;
     final big = MediaQuery.textScalerOf(context).scale(14) > 20;
     final activeFilters = <String>[
-      if (c.listState.search.trim().isNotEmpty &&
-          c.listState.filter == ServerFilter.all &&
-          c.listState.groupFilter == null)
-        l10n.serverAllServers,
+      if (searching &&
+          (c.listState.filter != ServerFilter.all ||
+              c.listState.groupFilter == null))
+        switch (c.listState.filter) {
+          ServerFilter.all => l10n.serverAllServers,
+          ServerFilter.favorites => l10n.serverFavorites,
+          ServerFilter.pending => l10n.r22ListDue,
+        },
       if (c.listState.groupFilter != null)
         c.groupName(c.listState.groupFilter, l10n: l10n),
       if (c.listState.dueFilter != DueFilter.all)
@@ -303,6 +348,7 @@ class _ServerListState extends State<ServerList> {
               key: const ValueKey('server-search'),
               margin: EdgeInsets.zero,
               controller: search,
+              focusNode: _searchFocus,
               placeholder: big
                   ? MaterialLocalizations.of(context).searchFieldLabel
                   : l10n.r22ListSearch,
@@ -380,6 +426,16 @@ class _ServerListState extends State<ServerList> {
           ),
         ),
       searchBar,
+      if (!searching)
+        ListenableBuilder(
+          listenable: _searchFocus,
+          builder: (context, _) => _searchFocus.hasFocus
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                  child: Text(l10n.r25ListFields, style: context.footnoteStyle),
+                )
+              : const SizedBox.shrink(),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
         child: LayoutBuilder(
@@ -443,9 +499,23 @@ class _ServerListState extends State<ServerList> {
               Icon(Icons.filter_alt_outlined, size: 16, color: p.primary),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(
-                  activeFilters.join(' · '),
-                  style: TextStyle(fontSize: 13, color: p.text2),
+                child: Semantics(
+                  liveRegion: searching,
+                  child: DefaultTextStyle(
+                    style: DefaultTextStyle.of(context).style
+                        .copyWith(fontSize: 13, color: p.text2),
+                    child: Wrap(
+                      spacing: 8,
+                      children: [
+                        Text(activeFilters.join(' · ')),
+                        if (searching)
+                          Text(
+                            l10n.r25ListMatches(visible.length),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               if (visible.isNotEmpty)
@@ -492,25 +562,26 @@ class _ServerListState extends State<ServerList> {
           ],
         ),
     ];
-    Widget rows(int offset, int count) => SliverList.builder(
-      itemCount: count,
-      itemBuilder: (context, i) => AppGroupedRow(
-        first: i == 0,
-        last: i == count - 1,
-        inset: big
-            ? 16
-            : agenda
-            ? 74
-            : 70,
-        child: ServerRow(
-          key: ValueKey('server-row:${visible[offset + i].id}'),
-          record: visible[offset + i],
-          agenda: agenda,
-          controller: c,
-        ),
+    Widget row(ServerRecord record, int i, int count) => AppGroupedRow(
+      first: i == 0,
+      last: i == count - 1,
+      inset: big
+          ? 16
+          : agenda
+          ? 74
+          : 70,
+      child: ServerRow(
+        key: ValueKey('server-row:${record.id}'),
+        record: record,
+        agenda: agenda,
+        controller: c,
       ),
     );
-    Widget heading(String title, String note) => SliverToBoxAdapter(
+    Widget rows(int offset, int count) => SliverList.builder(
+      itemCount: count,
+      itemBuilder: (context, i) => row(visible[offset + i], i, count),
+    );
+    Widget heading(String title, int count, String note) => SliverToBoxAdapter(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
         child: Wrap(
@@ -521,13 +592,20 @@ class _ServerListState extends State<ServerList> {
           children: [
             Semantics(
               header: true,
-              child: Text(
-                title,
-                style: TextStyle(
-                  color: p.text,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
+              child: Wrap(
+                spacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: p.text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(l10n.r25ListCount(count), style: context.footnoteStyle),
+                ],
               ),
             ),
             Text(note, style: context.footnoteStyle),
@@ -535,6 +613,15 @@ class _ServerListState extends State<ServerList> {
         ),
       ),
     );
+    // The projection already places overdue rows first and excludes day 30.
+    final laterStart = today.addDays(7);
+    final split =
+        agenda && c.listState.sort == ServerSort.due && summary.upcoming > 1
+        ? visible.indexWhere(
+            (s) => s.dueDate!.compareTo(laterStart) >= 0,
+            summary.overdue,
+          )
+        : -1;
     return [
       SliverToBoxAdapter(
         child: Column(
@@ -542,14 +629,32 @@ class _ServerListState extends State<ServerList> {
           children: top,
         ),
       ),
-      if (!agenda && visible.isNotEmpty) rows(0, visible.length),
+      if (!agenda && visible.isNotEmpty)
+        if (c.listState.grouped)
+          _groupedDirectory(context, summary, searching, row)
+        else
+          rows(0, visible.length),
       if (agenda && summary.overdue > 0) ...[
-        heading(l10n.serverExpired, l10n.r22ListVerify),
+        heading(l10n.serverExpired, summary.overdue, l10n.r22ListVerify),
         rows(0, summary.overdue),
       ],
-      if (agenda && summary.upcoming > 0) ...[
+      if (split > summary.overdue) ...[
+        heading(
+          l10n.r25ListWeek,
+          split - summary.overdue,
+          l10n.r22ListUntil('${today.addDays(6)}'),
+        ),
+        rows(summary.overdue, split - summary.overdue),
+        heading(
+          l10n.r25ListLater,
+          visible.length - split,
+          l10n.r25ListRange('$laterStart', '${today.addDays(29)}'),
+        ),
+        rows(split, visible.length - split),
+      ] else if (agenda && summary.upcoming > 0) ...[
         heading(
           l10n.r22ListUpcoming,
+          summary.upcoming,
           l10n.r22ListUntil('${today.addDays(29)}'),
         ),
         rows(summary.overdue, summary.upcoming),
@@ -582,6 +687,104 @@ class _ServerListState extends State<ServerList> {
           ),
         ),
     ];
+  }
+
+  Widget _groupedDirectory(
+    BuildContext context,
+    ServerListProjection projection,
+    bool searching,
+    Widget Function(ServerRecord, int, int) row,
+  ) {
+    final l10n = context.l10n;
+    final state = c.listState;
+    // The projection tracks rows, filters, sort and date. Group edits replace
+    // the group list independently. Search always expands every match.
+    final key = (
+      projection,
+      c.groups,
+      searching ? null : state.collapseRevision,
+    );
+    if (_groupedIndex?.key != key) {
+      _groupedIndex = _GroupedIndex(key, state);
+    }
+    final directory = _groupedIndex!;
+    return SliverList.builder(
+      itemCount: directory.items.length,
+      itemBuilder: (context, index) {
+        final (id, i) = directory.items[index];
+        final records = directory.buckets[id]!;
+        if (i != null) return row(records[i], i, records.length);
+        final expanded = !state.isCollapsed(id);
+        final p = context.palette;
+        return Semantics(
+          key: ValueKey('server-group:$id'),
+          header: true,
+          button: !searching,
+          expanded: searching ? null : expanded,
+          child: InkWell(
+            onTap: searching ? null : () => state.toggleGroup(id),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      directory.names[id] ?? l10n.ungrouped,
+                      style: TextStyle(
+                        color: p.text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      l10n.r25ListCount(records.length),
+                      style: context.footnoteStyle,
+                    ),
+                  ),
+                  if (!searching) ...[
+                    const SizedBox(width: 6),
+                    AppDisclosureIcon(expanded: expanded),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// Flatten only indices. A sliver per group would eagerly build every first row.
+class _GroupedIndex {
+  final (ServerListProjection, List<ServerGroup>, int?) key;
+  final names = <String, String?>{};
+  final buckets = <String, List<ServerRecord>>{};
+  final items = <(String, int?)>[];
+
+  _GroupedIndex(this.key, ServerListState state) {
+    final (projection, groups, collapseRevision) = key;
+    for (final group in groups) {
+      names[group.id] = group.name;
+    }
+    names[''] = null; // Resolve the ungrouped label in the current locale.
+    for (final record in projection.rows) {
+      final id = names.containsKey(record.groupId) ? record.groupId! : '';
+      (buckets[id] ??= []).add(record);
+    }
+    for (final id in names.keys) {
+      final records = buckets[id];
+      if (records == null) continue;
+      items.add((id, null));
+      if (collapseRevision != null && state.isCollapsed(id)) continue;
+      for (var i = 0; i < records.length; i++) {
+        items.add((id, i));
+      }
+    }
   }
 }
 

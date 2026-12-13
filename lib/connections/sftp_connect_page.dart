@@ -14,6 +14,7 @@ import '../security/security_models.dart';
 import '../servers/ledger_controller.dart';
 import 'error_details.dart';
 import 'error_details_ui.dart';
+import 'sftp_identity.dart';
 import 'sftp_pages.dart';
 import 'sftp_session.dart';
 import 'sftp_support.dart';
@@ -87,7 +88,7 @@ class SftpConnectPage extends StatefulWidget {
 
 class _SftpConnectPageState extends State<SftpConnectPage> {
   SshService? _service;
-  SshTarget? _target;
+  SftpIdentity? _identity;
   LocalizedMessage? _error;
   ErrorDetails? _errorDetails;
   bool _handedOver = false, _cancelled = false, _connecting = false;
@@ -165,6 +166,7 @@ class _SftpConnectPageState extends State<SftpConnectPage> {
     setState(() {
       _error = null;
       _errorDetails = null;
+      _identity = null;
     });
     final config = widget.snapshot.config;
     // Refresh once per attempt, including retries. Never substitute a freshly
@@ -193,13 +195,14 @@ class _SftpConnectPageState extends State<SftpConnectPage> {
       serverId: config.serverId,
       proxyId: config.proxyId,
     );
+    final identity = SftpIdentity.capture(target, ledger);
     _service?.removeListener(_changed);
     _service?.dispose();
     final service =
         widget.serviceFactory?.call(security) ??
         NativeSshService(security: security);
     _service = service;
-    _target = target;
+    _identity = identity;
     service.addListener(_changed);
     final prompts = SshPrompts(
       service: service,
@@ -245,6 +248,7 @@ class _SftpConnectPageState extends State<SftpConnectPage> {
               MaterialPageRoute<String>(
                 builder: (_) => SftpBrowserPage(
                   session: session,
+                  identity: identity,
                   localFiles: widget.localFiles,
                   label: target.label,
                   onClosed: service.dispose,
@@ -319,7 +323,7 @@ class _SftpConnectPageState extends State<SftpConnectPage> {
         if (!didPop) _cancel();
       },
       child: AppScaffold(
-        title: l10n.r3SftpTitle,
+        title: _identity?.title ?? l10n.r3SftpTitle,
         largeTitle: false,
         leading: error == null
             ? AppNavButton.text(
@@ -342,18 +346,8 @@ class _SftpConnectPageState extends State<SftpConnectPage> {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 16, color: palette.text),
                   ),
-                  if (_target != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      _target!.label,
-                      textAlign: TextAlign.center,
-                      textDirection: TextDirection.ltr,
-                      style: kMonoTextStyle.copyWith(
-                        fontSize: 13,
-                        color: palette.text2,
-                      ),
-                    ),
-                  ],
+                  if (_identity case final identity?)
+                    SftpConnectionDetails(identity: identity),
                 ],
               ),
             )

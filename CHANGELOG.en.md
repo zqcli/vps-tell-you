@@ -16,7 +16,12 @@ This comment is not shown.
 
 ### Changed
 
-- See overdue servers and renewals in the next 30 days by date in Due, alongside All and Favorites
+- All remains the default. Collapse groups, see what matched a search, or press and hold to check the address and billing details
+- Due highlights time remaining and separates overdue servers, the next seven days and later dates when sorted by date
+- Add an iPhone Home Screen widget for due counts, dates and estimates without server names or addresses
+- Switch the renewal list to a calendar and tap a day for its subtotal. Swipe right on an actual renewal to log a payment, then open the saved record
+- Compare the old and new due dates before checking the payment confirmation box
+- Check the connection and remote path while working in SFTP. New file actions pause while changing directories
 - Check the actual SSH and SFTP destination beside the connection buttons. Enter addresses and billing first, with a prompt before discarding changes
 - Home statistics now open the exact overdue or next-30-days filter, or the Costs tab
 - Costs shows the monthly estimate and the next three renewals first. Tap the heading for the full list. Payment records, remaining value and the calculator are grouped below

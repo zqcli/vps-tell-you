@@ -1,6 +1,7 @@
 import '../l10n/localized_message.dart';
 import '../l10n/locale_preference.dart';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -16,6 +17,8 @@ import 'server_duplicate.dart';
 import 'server_record.dart';
 import 'server_add.dart';
 import 'server_archive.dart';
+
+enum _RowAction { copy, ssh, payment, favorite, duplicate, archive }
 
 /// A ledger row with swipe-to-reveal actions and a long-press action menu.
 /// The leading side offers address copy and duplication in the directory,
@@ -43,19 +46,15 @@ class _ServerRowState extends State<ServerRow> {
   /// A demo row must not seed real data, and nothing is written read-only.
   bool get canDuplicate => c.canMutate && !s.isDemo && !s.archived;
 
-  void openDetail() => Navigator.push<void>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => ServerDetail(controller: c, id: s.id),
-    ),
-  );
+  void openDetail() {
+    final page = ServerDetail(controller: c, id: s.id);
+    Navigator.push<void>(context, MaterialPageRoute(builder: (_) => page));
+  }
 
-  void openSsh() => Navigator.push<void>(
-    context,
-    MaterialPageRoute(
-      builder: (_) => SshConnectPage(ledger: c, initialServerId: s.id),
-    ),
-  );
+  void openSsh() {
+    final page = SshConnectPage(ledger: c, initialServerId: s.id);
+    Navigator.push<void>(context, MaterialPageRoute(builder: (_) => page));
+  }
 
   /// [haptic] is false for the swipe button, which already gave feedback.
   Future<void> toggleFavorite({bool haptic = true}) async {
@@ -85,52 +84,130 @@ class _ServerRowState extends State<ServerRow> {
   void duplicate() =>
       addServer(context, c, template: duplicateServerTemplate(s, context.l10n));
 
-  void recordPayment() => showAppModal<bool>(
-    context,
-    builder: (_) => PaymentForm(controller: c, server: s),
-  );
+  void recordPayment() {
+    final form = PaymentForm(controller: c, server: s);
+    showAppModal<bool>(context, builder: (_) => form);
+  }
 
-  Future<void> openMenu() {
+  Future<void> openMenu() async {
     final l10n = context.l10n;
-    return showAppActionMenu<void>(
+    final record = s;
+    final ledger = c;
+    final group = c.groupName(s.groupId, l10n: l10n);
+    final provider = serverProviderLabel(context, c, s);
+    final identifier = c.rowIdentifier(s);
+    final action = await showAppActionMenu<_RowAction>(
       context,
       title: s.primaryAddress.isEmpty
           ? s.name
           : '${s.name} · ${s.primaryAddress}',
+      message: [
+        if (identifier != null && identifier != s.primaryAddress) identifier,
+        if (s.primaryAddress.isEmpty) l10n.r25RowNoAddress,
+        [
+          group,
+          provider,
+          s.region,
+          s.purpose,
+        ].where((v) => v.isNotEmpty).join(' · '),
+        [
+          _billingLabel(context),
+          if (s.billing == BillingKind.prepaid)
+            s.dueDate == null
+                ? l10n.serverDueUnknown
+                : '${l10n.serverDueDate} ${s.dueDate}',
+        ].join(' · '),
+      ].join('\n'),
       actions: [
         if (s.primaryAddress.isNotEmpty)
-          AppMenuAction(label: l10n.serverCopyHost, onPressed: copyHost),
+          AppMenuAction(label: l10n.serverCopyHost, value: _RowAction.copy),
         if (canSsh)
-          AppMenuAction(label: l10n.serverConnectSsh, onPressed: openSsh),
+          AppMenuAction(label: l10n.serverConnectSsh, value: _RowAction.ssh),
         if (canRecordPayment)
           AppMenuAction(
             label: l10n.serverRecordPayment,
-            onPressed: recordPayment,
+            value: _RowAction.payment,
           ),
         if (c.canMutate)
           AppMenuAction(
             label: s.favorite
                 ? l10n.serverRemoveFavorite
                 : l10n.serverSetFavorite,
-            onPressed: toggleFavorite,
+            value: _RowAction.favorite,
           ),
         if (canDuplicate)
-          AppMenuAction(label: l10n.r14ServerDuplicate, onPressed: duplicate),
+          AppMenuAction(
+            label: l10n.r14ServerDuplicate,
+            value: _RowAction.duplicate,
+          ),
         if (c.canMutate)
           AppMenuAction(
             label: l10n.uiServersArchive,
             destructive: true,
-            onPressed: () => confirmAndArchiveServer(context, c, s),
+            value: _RowAction.archive,
           ),
       ],
     );
+    if (!mounted || action == null) return;
+    // The list may have refreshed, moved or recycled this row underneath
+    // the sheet. Never redirect a choice to a different object or value.
+    final current = ledger.byId(record.id);
+    if (ledger != c ||
+        current == null ||
+        !identical(current, s) ||
+        (!identical(current, record) &&
+            !mapEquals(current.toMap(), record.toMap())) ||
+        group != c.groupName(s.groupId, l10n: l10n) ||
+        provider != serverProviderLabel(context, c, s) ||
+        identifier != c.rowIdentifier(s)) {
+      showAppToast(context, context.l10n.recordChanged);
+      return;
+    }
+    if (action != _RowAction.copy && action != _RowAction.ssh && !c.canMutate) {
+      showAppToast(
+        context,
+        c.busy ? l10n.serverWaitForOperation : l10n.serverReloadSavedFirst,
+      );
+      return;
+    }
+    switch (action) {
+      case _RowAction.copy:
+        await copyHost();
+      case _RowAction.ssh:
+        openSsh();
+      case _RowAction.payment:
+        recordPayment();
+      case _RowAction.favorite:
+        await toggleFavorite();
+      case _RowAction.duplicate:
+        duplicate();
+      case _RowAction.archive:
+        await confirmAndArchiveServer(context, ledger, record);
+    }
+  }
+
+  String _billingLabel(BuildContext context) {
+    final label = s.billingLabelFor(context.l10n);
+    if (s.billing != BillingKind.prepaid || s.cycleMonths != 1) return label;
+    return '${label.split('/').first}${context.l10n.r25RowMonthly}';
   }
 
   Widget _price(BuildContext context) {
     final p = context.palette;
     final text = s.billing == BillingKind.unknown
         ? '—'
-        : s.billingLabelFor(context.l10n);
+        : _billingLabel(context);
+    if (widget.agenda) {
+      return Text(
+        text,
+        textAlign: TextAlign.end,
+        style: TextStyle(
+          fontSize: 13,
+          color: p.text2,
+          fontFeatures: kTabularFigures,
+        ),
+      );
+    }
     final slash = text.indexOf('/');
     final main = TextStyle(
       fontSize: 15,
@@ -162,73 +239,144 @@ class _ServerRowState extends State<ServerRow> {
     final l10n = context.l10n;
     final p = context.palette;
     final days = c.dueIn(s);
-    final due = switch (s.billing) {
-      BillingKind.unknown => l10n.serverCostsMissing,
-      BillingKind.metered => l10n.serverMeteredBilling,
-      BillingKind.prepaid =>
-        days == null
-            ? l10n.serverDueUnknown
-            : days < 0
-            ? l10n.r20ServerExpiredShort(-days)
-            : days == 0
-            ? l10n.serverDueToday
-            : l10n.serverDueInDays(days),
+    final due = switch (days) {
+      null => switch (s.billing) {
+        BillingKind.unknown => l10n.serverCostsMissing,
+        BillingKind.metered => l10n.serverMeteredBilling,
+        BillingKind.prepaid => l10n.serverDueUnknown,
+      },
+      < 0 => l10n.r20ServerExpiredShort(-days),
+      0 => widget.agenda ? l10n.r25RowToday : l10n.serverDueToday,
+      1 when widget.agenda => l10n.r25RowTomorrow,
+      _ => widget.agenda ? l10n.r25RowInDays(days) : l10n.serverDueInDays(days),
     };
     final dueColor = p.tone(expiryTone(days)).$1;
     final dueLabel = Text(
       due,
       textAlign: TextAlign.end,
       style: TextStyle(
-        fontSize: 13,
+        fontSize: widget.agenda ? 15 : 13,
+        fontWeight: widget.agenda
+            ? (days != null && days >= 0 && days < 7
+                  ? FontWeight.w600
+                  : FontWeight.w500)
+            : FontWeight.w400,
         color: dueColor,
         fontFeatures: kTabularFigures,
       ),
     );
     final big = MediaQuery.textScalerOf(context).scale(14) > 20;
     final provider = c.providerFor(s);
-    final titleLine = Text.rich(
-      TextSpan(
-        children: [
-          if ((big || widget.agenda) && s.favorite)
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: 4),
-                child: Icon(Icons.star_rounded, size: 16, color: p.amberSolid),
-              ),
-            ),
-          TextSpan(
-            text: s.name,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: p.text,
+    final price = _price(context);
+    final primary = widget.agenda ? dueLabel : price;
+    final secondary = widget.agenda ? price : dueLabel;
+    final differences = c.nameDifferences(s);
+    final hit = c.listState.search.trim().isEmpty
+        ? null
+        : c.projection.matches[s.id];
+    final showHit = hit != null && hit.field != ServerRowField.name;
+    final subtitleStyle = TextStyle(fontSize: 13, color: p.text2);
+    final name = TextSpan(
+      children: [
+        if ((big || widget.agenda) && s.favorite)
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 4),
+              child: Icon(Icons.star_rounded, size: 16, color: p.amberSolid),
             ),
           ),
-          if (!widget.agenda && s.purpose.isNotEmpty)
-            TextSpan(
-              text: '  ${s.purpose}',
-              style: TextStyle(fontSize: 13, color: p.text2),
-            ),
-        ],
-      ),
-      maxLines: big ? 2 : 1,
-      overflow: TextOverflow.ellipsis,
+        TextSpan(
+          text: s.name,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: hit?.field == ServerRowField.name ? p.primary : p.text,
+          ),
+        ),
+      ],
     );
+    final titleLine = LayoutBuilder(
+      builder: (context, constraints) {
+        var title = name;
+        if (!widget.agenda &&
+            !big &&
+            differences == null &&
+            s.purpose.isNotEmpty &&
+            hit?.field != ServerRowField.purpose) {
+          final candidate = TextSpan(
+            children: [
+              name,
+              TextSpan(text: '  ${s.purpose}', style: subtitleStyle),
+            ],
+          );
+          final painter = TextPainter(
+            text: TextSpan(
+              style: DefaultTextStyle.of(context).style,
+              children: [candidate],
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout(maxWidth: constraints.maxWidth);
+          if (!painter.didExceedMaxLines) title = candidate;
+          painter.dispose();
+        }
+        return Text.rich(
+          title,
+          maxLines: big ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
+        );
+      },
+    );
+    final providerLabel = serverProviderLabel(context, c, s);
+    final identifier = differences == null ? null : c.rowIdentifier(s);
+    final historical = hit?.field == ServerRowField.historicalVendor;
+    final labels = <String>{
+      ?identifier,
+      if (historical) providerLabel,
+      if (differences?.contains(ServerRowField.group) == true)
+        c.groupName(s.groupId, l10n: l10n),
+      if (differences?.contains(ServerRowField.purpose) == true) s.purpose,
+      if (differences?.contains(ServerRowField.region) == true) s.region,
+      if (differences?.contains(ServerRowField.provider) == true) providerLabel,
+      if (!widget.agenda || (s.region.isEmpty && s.purpose.isEmpty))
+        providerLabel,
+      s.region,
+      if (widget.agenda || big) s.purpose,
+    }..remove('');
+    if (showHit && !historical) labels.remove(hit.value);
     final subLine = Row(
       children: [
         Flexible(
-          child: Text(
-            [
-              if (!widget.agenda || (s.region.isEmpty && s.purpose.isEmpty))
-                serverProviderLabel(context, c, s),
-              s.region,
-              if (widget.agenda) s.purpose,
-            ].where((e) => e.isNotEmpty).join(' · '),
-            maxLines: big ? 2 : 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13, color: p.text2),
-          ),
+          child: showHit
+              ? Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: historical
+                            ? l10n.r25RowHistoricalVendor(hit.value)
+                            : hit.value,
+                        style: TextStyle(
+                          color: p.primary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if ((historical || differences != null) &&
+                          labels.isNotEmpty)
+                        TextSpan(text: ' · ${labels.join(' · ')}'),
+                    ],
+                  ),
+                  style: subtitleStyle,
+                )
+              : Text(
+                  labels.join(' · '),
+                  maxLines: differences != null ? null : (big ? 3 : 2),
+                  overflow: differences != null
+                      ? TextOverflow.clip
+                      : TextOverflow.ellipsis,
+                  style: subtitleStyle,
+                ),
         ),
         if (s.isDemo) ...[
           const SizedBox(width: 6),
@@ -262,7 +410,7 @@ class _ServerRowState extends State<ServerRow> {
             spacing: 10,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
-            children: [_price(context), dueLabel],
+            children: [primary, secondary],
           ),
         ],
       ],
@@ -294,9 +442,9 @@ class _ServerRowState extends State<ServerRow> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            _price(context),
+                            primary,
                             const SizedBox(height: 5),
-                            dueLabel,
+                            secondary,
                           ],
                         ),
                       ),
