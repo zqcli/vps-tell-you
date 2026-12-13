@@ -192,9 +192,7 @@ class _SnippetListPageState extends State<SnippetListPage> {
       context,
       title: LocalizedText((l10n) => l10n.snippetDeleteQuestion),
       message: LocalizedText(
-        (l10n) => l10n.snippetDeleteHelp(
-          (escapedCommandPreview(snippet.name)).toString(),
-        ),
+        (l10n) => l10n.snippetDeleteHelp(escapedCommandPreview(snippet.name)),
       ),
       action: LocalizedText((l10n) => l10n.snippetDelete),
       dangerous: true,

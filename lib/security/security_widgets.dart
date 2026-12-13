@@ -9,6 +9,7 @@ import '../l10n/localized_message.dart';
 import '../servers/ledger_controller.dart';
 import 'security_controller.dart';
 import 'security_models.dart';
+import 'security_route_observer.dart';
 
 String credentialKind(CredentialMetadata credential, {AppLocalizations? l10n}) {
   final strings = l10n ?? defaultLocalizations;
@@ -178,6 +179,75 @@ bool leftForeground(AppLifecycleState state) =>
     state == AppLifecycleState.paused ||
     state == AppLifecycleState.hidden ||
     state == AppLifecycleState.detached;
+
+/// A route can outlive its reveal (e.g. during a reverse transition).
+abstract class SecretRevealState<T extends StatefulWidget> extends State<T>
+    with WidgetsBindingObserver, RouteAware {
+  SecurityController get security;
+  ModalRoute<dynamic>? _route;
+  int? _epoch;
+  bool get _ownsReveal => _epoch == security.revealEpoch;
+  bool get _foreground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  bool get canShowSecret =>
+      _ownsReveal && _foreground && (_route?.isCurrent ?? true);
+
+  void requestReveal(VoidCallback start) {
+    if (!_foreground || security.busy || _route?.isCurrent == false) return;
+    start();
+    _epoch = security.revealEpoch;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route == _route) return;
+    securityRouteObserver.unsubscribe(this);
+    _route = route;
+    if (route != null) securityRouteObserver.subscribe(this, route);
+  }
+
+  @override
+  void didPushNext() => leaveRevealRoute();
+  @override
+  void didPop() => leaveRevealRoute();
+
+  void leaveRevealRoute() {
+    if (_ownsReveal) security.hideSensitiveOnRouteExit();
+  }
+
+  void hideReveal() {
+    if (_ownsReveal) security.hideSensitive();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_ownsReveal) return;
+    if (state == AppLifecycleState.resumed) {
+      setState(() {});
+    } else {
+      security.hideSensitive(cancelAuthentication: leftForeground(state));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    securityRouteObserver.unsubscribe(this);
+    leaveRevealRoute();
+    super.dispose();
+  }
+}
 
 /// The "Protected password" group: the secret while revealed, dots otherwise.
 class SecretRevealSection extends StatelessWidget {

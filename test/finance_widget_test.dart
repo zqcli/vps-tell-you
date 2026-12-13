@@ -63,6 +63,12 @@ class _PaymentLedger extends LedgerController {
   Completer<void>? reload;
 
   @override
+  Future<void> saveFx(FxSettings settings) async {
+    await super.saveFx(settings);
+    if (reload != null) await reload!.future;
+  }
+
+  @override
   Future<void> refresh() async {
     if (reload != null) await reload!.future;
     await super.refresh();
@@ -633,6 +639,95 @@ void main() {
       );
       await controller.refresh();
       return payment;
+    }
+
+    testWidgets(
+      'deleting a payment closes its detail, never a covering route',
+      (tester) async {
+        final payment = await record();
+        final ledger = _PaymentLedger(
+          store,
+          clock: controller.clock,
+          reminderPlatform: FakeReminderPlatform()..supported = false,
+        );
+        addTearDown(ledger.dispose);
+        await ledger.refresh();
+        await mount(tester, const Scaffold(body: Text('Parent')));
+        final navigator = Navigator.of(tester.element(find.text('Parent')));
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                PaymentDetailPage(controller: ledger, id: payment.id),
+          ),
+        );
+        await tester.pumpAndSettle();
+        ledger.reload = Completer<void>();
+        await tapRow(tester, find.byKey(const ValueKey('payment-delete')));
+        await tapRow(tester, find.byKey(const ValueKey('payment-delete-keep')));
+        expect(ledger.busy, isTrue);
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Cover')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        ledger.reload!.complete();
+        await tester.pumpAndSettle();
+        expect(ledger.payments.single.voided, isTrue);
+        expect(find.text('Cover'), findsOneWidget);
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expect(find.text('Parent'), findsOneWidget);
+      },
+    );
+
+    for (final edit in [true, false]) {
+      testWidgets(
+        '${edit ? 'payment edit' : 'FX'} saves under a covering route',
+        (tester) async {
+          final ledger = _PaymentLedger(
+            store,
+            clock: controller.clock,
+            reminderPlatform: FakeReminderPlatform()..supported = false,
+          );
+          addTearDown(ledger.dispose);
+          final page = edit
+              ? PaymentEditForm(controller: ledger, payment: await record())
+              : FxPage(controller: ledger);
+          await ledger.refresh();
+          ledger.reload = Completer<void>();
+          await mount(tester, const Scaffold(body: Text('Parent')));
+          final context = tester.element(find.text('Parent'));
+          final navigator = Navigator.of(context);
+          final results = <bool?>[];
+          showAppModal<bool>(context, builder: (_) => page).then(results.add);
+          await tester.pumpAndSettle();
+          await fill(tester, edit ? 'edit-amount' : 'fx-usd', '7.35');
+          await tester.tap(find.text('保存'));
+          await tester.pump();
+          final cover = MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Cover')),
+          );
+          navigator.push(cover);
+          await tester.pumpAndSettle();
+          expect(results, isEmpty);
+          ledger.reload!.complete();
+          await tester.pump();
+          expect(cover.isCurrent, isTrue);
+          await tester.pumpAndSettle();
+          expect(find.text('Cover'), findsOneWidget);
+          expect(results, [edit ? true : null]);
+          if (edit) {
+            expect(ledger.payments.single.amount.minor, 735);
+          } else {
+            expect(ledger.fx.usdToCny, '7.35');
+          }
+          navigator.pop();
+          await tester.pumpAndSettle();
+          expect(find.text('Parent'), findsOneWidget);
+          expect(find.byType(FinanceDraftFrame), findsNothing);
+        },
+      );
     }
 
     for (final key in ['pay-amount', 'edit-amount', 'fx-usd']) {

@@ -48,6 +48,7 @@ class SecurityController extends ChangeNotifier {
   String? revealedSecret, revealedCredentialId;
   String? revealedProxyPassword, revealedProxyId;
   int _sensitiveEpoch = 0;
+  int get revealEpoch => _sensitiveEpoch;
   Timer? _revealTimer;
   Future<void> _cancelAuthentication = Future<void>.value();
 
@@ -75,8 +76,7 @@ class SecurityController extends ChangeNotifier {
       _error = LocalizedText((l10n) => l10n.securityReadFailed);
       return false;
     } finally {
-      _working = false;
-      _notify();
+      _finish();
     }
   }
 
@@ -149,6 +149,25 @@ class SecurityController extends ChangeNotifier {
   void _finish() {
     _working = false;
     _notify();
+  }
+
+  /// Metadata changes that never reserve or write a new native secret.
+  Future<bool> _mutateMetadata(
+    Future<void> Function() commit, {
+    String? cleanupRef,
+  }) async {
+    if (!_startMutation()) return false;
+    try {
+      await commit();
+      if (cleanupRef != null) await _cleanup([cleanupRef]);
+      await _afterCommit();
+      return true;
+    } catch (problem) {
+      _failed(problem);
+      return false;
+    } finally {
+      _finish();
+    }
   }
 
   /// Durably reserves [ref], writes [encoded] to the native store and reads it
@@ -286,45 +305,24 @@ class SecurityController extends ChangeNotifier {
   Future<bool> deleteCredential(
     CredentialMetadata record, {
     String? replacementId,
-  }) async {
-    if (!_startMutation()) return false;
-    try {
-      await store.deleteCredential(record, replacementId: replacementId);
-      await _cleanup([record.secretRef]);
-      await _afterCommit();
-      return true;
-    } catch (problem) {
-      _failed(problem);
-      return false;
-    } finally {
-      _finish();
-    }
-  }
+  }) => _mutateMetadata(
+    () => store.deleteCredential(record, replacementId: replacementId),
+    cleanupRef: record.secretRef,
+  );
 
-  Future<bool> saveSshConfiguration(SshConfiguration config) async {
-    if (!_startMutation()) return false;
-    try {
-      final host = normalizedHost(config.host);
-      await store.saveSshConfiguration(
-        SshConfiguration(
-          serverId: config.serverId,
-          host: host,
-          port: config.port,
-          username: config.username.trim(),
-          credentialId: config.credentialId,
-          proxyId: config.proxyId,
-          revision: config.revision,
-        ),
-      );
-      await _afterCommit();
-      return true;
-    } catch (problem) {
-      _failed(problem);
-      return false;
-    } finally {
-      _finish();
-    }
-  }
+  Future<bool> saveSshConfiguration(SshConfiguration config) => _mutateMetadata(
+    () => store.saveSshConfiguration(
+      SshConfiguration(
+        serverId: config.serverId,
+        host: normalizedHost(config.host),
+        port: config.port,
+        username: config.username.trim(),
+        credentialId: config.credentialId,
+        proxyId: config.proxyId,
+        revision: config.revision,
+      ),
+    ),
+  );
 
   /// Creates or edits a saved proxy; returns its id, or null on failure.
   ///
@@ -407,19 +405,14 @@ class SecurityController extends ChangeNotifier {
   }
 
   /// Refused while a connection setting uses the proxy (see the store).
-  Future<bool> deleteProxy(ProxyRecord record) async {
-    if (!_startMutation()) return false;
-    try {
-      await store.deleteProxy(record);
-      final ref = record.secretRef;
-      if (ref != null) await _cleanup([ref]);
-      await _afterCommit();
-      return true;
-    } catch (problem) {
-      _failed(problem);
-      return false;
-    } finally {
-      _finish();
+  Future<bool> deleteProxy(ProxyRecord record) => _mutateMetadata(
+    () => store.deleteProxy(record),
+    cleanupRef: record.secretRef,
+  );
+
+  void _guardConnectionRead(bool Function() isCancelled) {
+    if (_disposed || needsReload || isCancelled()) {
+      throw SecurityFailure(LocalizedText((l10n) => l10n.securitySshCancelled));
     }
   }
 
@@ -429,32 +422,24 @@ class SecurityController extends ChangeNotifier {
     String id, {
     required bool Function() isCancelled,
   }) async {
-    void guard() {
-      if (_disposed || needsReload || isCancelled()) {
-        throw SecurityFailure(
-          LocalizedText((l10n) => l10n.securitySshCancelled),
-        );
-      }
-    }
-
     try {
-      guard();
+      _guardConnectionRead(isCancelled);
       final record = await store.proxyById(id);
-      guard();
+      _guardConnectionRead(isCancelled);
       if (record == null) {
         throw SecurityFailure(LocalizedText((l10n) => l10n.r13ProxyMissing));
       }
       String? password;
       if (record.hasCredentials) {
         password = await _readProxyPassword(record);
-        guard();
+        _guardConnectionRead(isCancelled);
         if (password == null) {
           throw SecurityFailure(
             LocalizedText((l10n) => l10n.r13ProxyPasswordMissing),
           );
         }
         final current = await store.isProxyCurrent(record);
-        guard();
+        _guardConnectionRead(isCancelled);
         if (!current) {
           throw SecurityFailure(LocalizedText((l10n) => l10n.r13ProxyChanged));
         }
@@ -559,25 +544,17 @@ class SecurityController extends ChangeNotifier {
     String id, {
     required bool Function() isCancelled,
   }) async {
-    void guard() {
-      if (_disposed || needsReload || isCancelled()) {
-        throw SecurityFailure(
-          LocalizedText((l10n) => l10n.securitySshCancelled),
-        );
-      }
-    }
-
     try {
-      guard();
+      _guardConnectionRead(isCancelled);
       final record = await store.credentialById(id);
-      guard();
+      _guardConnectionRead(isCancelled);
       if (record == null) {
         throw SecurityFailure(
           LocalizedText((l10n) => l10n.securityChooseAvailableCredential),
         );
       }
       final encoded = await secrets.read(record.secretRef);
-      guard();
+      _guardConnectionRead(isCancelled);
       if (encoded == null || encoded.length > 1024 * 1024) {
         throw SecurityFailure(
           LocalizedText((l10n) => l10n.securityCredentialSecretMissing),
@@ -602,7 +579,7 @@ class SecurityController extends ChangeNotifier {
           LocalizedText((l10n) => l10n.securityCredentialChanged),
         );
       }
-      guard();
+      _guardConnectionRead(isCancelled);
       return SshCredential(
         metadata: record,
         secret: envelope['secret'] as String,
@@ -714,6 +691,17 @@ class SecurityController extends ChangeNotifier {
   }
 
   void hideSensitive({bool cancelAuthentication = true}) {
+    _clearSensitive(cancelAuthentication: cancelAuthentication);
+    _notify();
+  }
+
+  /// Invalidate immediately, even when the route is removed during a build.
+  void hideSensitiveOnRouteExit() {
+    _clearSensitive(cancelAuthentication: true);
+    scheduleMicrotask(_notify);
+  }
+
+  void _clearSensitive({required bool cancelAuthentication}) {
     _revealTimer?.cancel();
     _revealTimer = null;
     revealedSecret = null;
@@ -729,7 +717,6 @@ class SecurityController extends ChangeNotifier {
         );
       }
     }
-    _notify();
   }
 
   Future<HostTrustStatus> checkHost(HostKeyIdentity identity) async {
@@ -750,50 +737,29 @@ class SecurityController extends ChangeNotifier {
     HostKeyIdentity identity, {
     HostTrustRecord? expected,
     bool Function()? isCancelled,
-  }) async {
-    if (!_startMutation()) return false;
-    try {
-      if (expected != null &&
-          (expected.host != identity.host || expected.port != identity.port)) {
-        throw SecurityFailure(
-          LocalizedText((l10n) => l10n.securityHostTargetMismatch),
-        );
-      }
-      await store.saveHostTrust(
-        HostTrustRecord(
-          host: identity.host,
-          port: identity.port,
-          algorithm: identity.algorithm,
-          publicKey: identity.publicKey,
-          fingerprint: identity.fingerprint,
-          verifiedAt: store.clock().toUtc(),
-        ),
-        expected: expected,
-        isCancelled: isCancelled,
+  }) => _mutateMetadata(() {
+    if (expected != null &&
+        (expected.host != identity.host || expected.port != identity.port)) {
+      throw SecurityFailure(
+        LocalizedText((l10n) => l10n.securityHostTargetMismatch),
       );
-      await _afterCommit();
-      return true;
-    } catch (problem) {
-      _failed(problem);
-      return false;
-    } finally {
-      _finish();
     }
-  }
+    return store.saveHostTrust(
+      HostTrustRecord(
+        host: identity.host,
+        port: identity.port,
+        algorithm: identity.algorithm,
+        publicKey: identity.publicKey,
+        fingerprint: identity.fingerprint,
+        verifiedAt: store.clock().toUtc(),
+      ),
+      expected: expected,
+      isCancelled: isCancelled,
+    );
+  });
 
-  Future<bool> removeHostTrust(HostTrustRecord record) async {
-    if (!_startMutation()) return false;
-    try {
-      await store.deleteHostTrust(record);
-      await _afterCommit();
-      return true;
-    } catch (problem) {
-      _failed(problem);
-      return false;
-    } finally {
-      _finish();
-    }
-  }
+  Future<bool> removeHostTrust(HostTrustRecord record) =>
+      _mutateMetadata(() => store.deleteHostTrust(record));
 
   HostVerificationAttempt beginHostVerification(HostKeyIdentity identity) =>
       HostVerificationAttempt._(this, identity, _sensitiveEpoch);

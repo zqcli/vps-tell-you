@@ -132,15 +132,10 @@
   "commandSnippets": "命令片段",
   "powerControl": "电源控制",
   "powerControlWarning": "SSH 无法开机，请用厂商面板。重启或关机后仍会计费。",
-  "uiTabsCalculatorTile": "独立试算或引用服务器，可导出不含隐私的图片",
-  "uiTabsSshTile": "选择已配置的服务器",
   "uiTabsTcpTile": "单目标端口探测",
-  "uiTabsSnippetsTile": "常用命令，插入草稿后发送",
-  "uiTabsPowerTile": "经 SSH 重启或关机",
   "uiTabsLedgerSection": "台账",
   "uiTabsSecuritySection": "安全",
   "uiTabsPreferencesSection": "偏好",
-  "uiTabsDataSection": "数据",
   "uiTabsNotifyAllowed": "已允许",
   "uiTabsNotifyDenied": "未允许",
   "uiTabsNotifyUnsupported": "不支持",
@@ -249,7 +244,6 @@
   "reminderPrivacyHelp": "提醒内容只包含到期日期和核对提示，不包含服务器名称、地址、账户或金额。不自动付款、不修改厂商续费设置。",
   "reminderRulesSaved": "提醒规则已保存。请在“设置 / 通知权限”查看系统提醒状态。",
   "localExpiryReminders": "本机到期提醒",
-  "back": "返回",
   "recordMissingReload": "记录不存在，请返回重新读取。",
   "dueDateNotEntered": "未填写到期日",
   "uiTabsReminderDue": "{name} 将于 {date} 到期。",
@@ -294,9 +288,6 @@
   },
   "reminderTime": "提醒时间",
   "cancel": "取消",
-  "confirm": "确定",
-  "hour": "时",
-  "minute": "分",
   "reminderDstHelp": "按设备当前时区；夏令时缺失的时间顺延，重复的只提醒一次。",
   "myUsagePlan": "我的使用计划",
   "usagePlanWarning": "使用计划仅为本地记录，不会停止厂商扣费；请另行向厂商取消续费。",
@@ -449,11 +440,8 @@
   "r11AppSlogan": "每台 VPS，心里有数",
   "manageGroups": "分组管理",
   "archivedRecords": "已归档记录",
-  "keysSecurity": "密钥与安全",
-  "keysSecurityDescription": "凭据、SSH 配置与主机信任",
   "currenciesReferenceRates": "币种与参考汇率",
   "notSet": "未设置",
-  "notificationAccess": "通知权限",
   "backupExclusionsSummary": "不含凭据与主机信任 · 未加密 JSON",
   "about": "关于",
   "developmentVersion": "版本 {version}",
@@ -621,7 +609,6 @@
   "financePaidDate": "付款日期",
   "financeRenewalCount": "本次续期",
   "financeNewDue": "新到期日",
-  "financeNewDueHint": "须与所选周期推算的日期一致",
   "financePaymentRenewalNote": "实付金额不影响续费价。",
   "financeBillStart": "账期开始日（选填）",
   "financeBillEnd": "账期结束日（选填）",
@@ -634,7 +621,6 @@
   "financeAllPayments": "全部付款记录",
   "financeShowVoided": "显示已删除",
   "financeRecordedPaidTotal": "已记录实付合计",
-  "financePaymentDetails": "付款明细",
   "financeNoPaymentsInRange": "此范围暂无付款记录。可从服务器详情记录已完成的续费付款。",
   "financePaymentDetail": "付款详情",
   "financePaymentUnavailable": "记录暂不可用，请返回重新读取",
@@ -721,8 +707,6 @@
   "financeUpcomingRenewals": "未来 30 天预计续费",
   "r23AllRenewals": "查看全部 {count} 笔续费",
   "@r23AllRenewals": {"placeholders":{"count":{"type":"int"}}},
-  "financeRecentPayments": "付款记录",
-  "financeUnrecordedNotZero": "近 30 天暂无记录",
   "financeMonthlyDistribution": "月费分布",
   "financeByVendor": "按厂商",
   "financeByGroup": "按分组",
@@ -731,7 +715,6 @@
   "financeSixMonthTitle": "六个月续费预测",
   "financeMonthlyDetail": "月费用明细",
   "financeValueDetail": "剩余价值明细",
-  "financeIncompleteDetail": "费用与到期核对",
   "financeMeteredValueNa": "按量计费 · 剩余价值不适用",
   "financeExpiredMonthlyExcluded": "已到期，未计入月费估算",
   "financeUnknownAmount": "日期或费用资料不足，金额未知",
@@ -930,14 +913,6 @@
   "r3FinancePeriodHalfYear": "近 180 天",
   "r3FinancePeriodYear": "近 365 天",
   "r3FinancePeriodAll": "全部时间",
-  "r3FinanceRecentSub": "近 30 天 · {count} 笔",
-  "@r3FinanceRecentSub": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "r3FinanceTimelineStart": "周期开始",
   "r3FinanceTimelineAsOf": "估值日",
   "r3FinanceTimelineDue": "到期日",
@@ -973,14 +948,6 @@
       }
     }
   },
-  "financeCycleEndError": "所选周期应至 {date}",
-  "@financeCycleEndError": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "financeCycleCountOption": "{count} 期 × {months} 个月",
   "@financeCycleCountOption": {
     "placeholders": {
@@ -989,25 +956,6 @@
       },
       "months": {
         "type": "int"
-      }
-    }
-  },
-  "financeExtendFromDue": "从原到期日 {date} 起按整周期续费",
-  "@financeExtendFromDue": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "financeNextRenewalPrice": "下次续费价：{billing} {currency}",
-  "@financeNextRenewalPrice": {
-    "placeholders": {
-      "billing": {
-        "type": "String"
-      },
-      "currency": {
-        "type": "String"
       }
     }
   },
@@ -1079,22 +1027,6 @@
       }
     }
   },
-  "financeRenewalEventNote": "{count} 笔预付续费 · 今天及后 29 天",
-  "@financeRenewalEventNote": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "financeIncompleteCount": "{count} 台费用资料待完善 / 已到期",
-  "@financeIncompleteCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "financeSliceLabel": "{label} · {count} 台",
   "@financeSliceLabel": {
     "placeholders": {
@@ -1108,15 +1040,6 @@
   },
   "uiFinanceCurrencyNote": "只换算显示，不改变原币记录。",
   "uiFinanceTileRemaining": "剩余价值",
-  "uiFinanceTileRenewals": "30 天内续费",
-  "uiFinanceBannerMissingFx": "{count} 项金额缺少汇率，未计入合计",
-  "@uiFinanceBannerMissingFx": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "uiFinanceGapMissingFx": "缺汇率 {count} 项",
   "@uiFinanceGapMissingFx": {
     "placeholders": {
@@ -1142,8 +1065,6 @@
     }
   },
   "uiFinanceForecastBasis": "按当前续费价",
-  "uiFinanceToolsHeader": "记录与工具",
-  "uiFinanceFootnote": "按续费价和手动汇率折算，仅供参考，非实际账单。",
   "uiFinanceVoidedPill": "已删除",
   "uiFinanceArchivedPill": "已归档",
   "uiFinanceAccountPill": "账户账单",
@@ -1512,14 +1433,6 @@
   "serverExpired": "已过期",
   "serverDueNext30": "未来 30 天到期",
   "serverCostDateUnknown": "费用 / 到期日未知",
-  "serverLedgerCount": "{p0} 台服务器 · 本地台账",
-  "@serverLedgerCount": {
-    "placeholders": {
-      "p0": {
-        "type": "String"
-      }
-    }
-  },
   "serverAdd": "添加服务器",
   "serverFirstTitle": "你的第一台 VPS，\n从这里开始",
   "serverFirstDescription": "手动添加服务器，记录到期日、费用和连接信息。",
@@ -1528,7 +1441,6 @@
   "serverLoadDemoHelp": "将写入 4 条“演示”记录，使用保留地址，不会连接服务器；可随时归档。",
   "serverLoadDemo": "载入演示",
   "serverViewDemo": "先看看演示数据",
-  "serverSearchHint": "搜索服务器",
   "serverAll": "全部",
   "serverFavorites": "常用",
   "serverFilterLabel": "筛选{p0}",
@@ -1540,8 +1452,6 @@
     }
   },
   "serverFilterSelectedSuffix": " · 已选",
-  "serverExpiryNeedsCheck": "到期待核对",
-  "serverFavoriteServers": "常用服务器",
   "serverAllServers": "所有服务器",
   "serverSort": "排序",
   "serverSortFavorites": "按常用排序",
@@ -1644,18 +1554,9 @@
   "serverOperatingSystem": "操作系统",
   "serverSpecifications": "规格",
   "serverEditHardware": "编辑硬件",
-  "serverCostExpiry": "费用与到期",
   "serverMonthlyEstimate": "月费用估算",
   "serverRenewalAmount": "续费金额",
   "serverRenewalCycle": "续费周期",
-  "serverMonths": "{p0} 个月",
-  "@serverMonths": {
-    "placeholders": {
-      "p0": {
-        "type": "int"
-      }
-    }
-  },
   "serverUnknown": "未知",
   "serverUnknownCostHelp": "未填写的金额不会按 0 计算。",
   "serverMeteredValueHelp": "按量计费不计算剩余价值。",
@@ -1664,15 +1565,11 @@
   "serverRemindersOff": "提醒已关闭",
   "serverUnknownValueHelp": "缺少日期或费用，剩余价值未知，不按 0 计算。",
   "serverRecordPayment": "记录已付款",
-  "serverConnectionsControl": "连接与控制",
-  "serverSshSettings": "SSH 连接配置",
-  "serverSshSettingsDescription": "连接地址、端口、用户名和登录凭据",
   "serverConnectSsh": "连接 SSH",
   "serverTcpTest": "TCP 测试",
   "serverConnectionSafety": "首次连接需核对主机指纹；关机或重启不会停止计费。",
   "serverNotes": "备注",
   "serverSavedMetadata": "本地保存于 {p0}\n服务器 ID：{p1}",
-  "uiDetailCopy": "复制",
   "uiDetailMenuValuation": "用于剩余价值试算",
   "uiDetailPurpose": "用途",
   "uiDetailRegion": "地区",
@@ -1690,23 +1587,9 @@
   "uiDetailHostKey": "主机公钥",
   "uiDetailHostKeyTrusted": "已核验",
   "uiDetailHostKeyFirstUse": "首次连接时核验",
-  "uiDetailNotConfigured": "未配置",
-  "uiDetailNeedSshTitle": "尚未配置 SSH",
-  "uiDetailNeedSshMessage": "为 {name} 设置地址、端口、用户名和登录凭据后，才能连接或执行电源操作。",
-  "@uiDetailNeedSshMessage": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "uiDetailGoConfigure": "去配置",
   "uiDetailArchivedUnavailable": "已归档的服务器不能进行此操作。",
-  "uiDetailNotPrepaid": "只有预付服务器可以记录续费付款。",
   "uiDetailCannotRenew": "到期日或续费周期资料不完整，暂时无法记录续费付款。请先补充费用资料。",
   "uiDetailReadOnly": "本地数据读取未完成或正在处理，暂时不能记录付款。请先重新读取。",
-  "uiDetailQuickSsh": "SSH 连接",
-  "uiDetailQuickPayment": "记录付款",
   "uiDetailQuickPower": "电源",
   "r2DetailMetricValue": "剩余价值",
   "r2DetailMetricDays": "剩余天数",
@@ -1785,8 +1668,6 @@
   "uiFormUnknownCostFootnote": "费用未知时不计入合计。",
   "uiFormVcpuDecrease": "减少 vCPU",
   "uiFormVcpuIncrease": "增加 vCPU",
-  "uiFormCollapse": "收起硬件信息",
-  "uiFormExpand": "展开硬件信息",
   "uiFormMemory": "内存",
   "uiFormDisk": "磁盘",
   "uiFormTraffic": "流量",
@@ -1887,7 +1768,6 @@
   "connectionManageCredentials": "管理凭据",
   "connectionEditSavedSettings": "编辑并保存此服务器的 SSH 配置",
   "connectionTemporaryChangesHelp": "改动仅本次有效。密码或私钥取自已存凭据，无需输入或另存。后台会话时长受系统限制（通常约 30 秒），长任务请在远端用 tmux 或 screen。",
-  "connectionSnippetDraftOnly": "片段将放入独立待发送区。连接、核验、认证都不会发送片段。",
   "connectionPowerAfterConnect": "连接后选择重启 / 关机，需完成两次确认；不支持开机。",
   "connectionReviewConnect": "核对并连接",
   "uiConnTarget": "目标",
@@ -2324,8 +2204,6 @@
   "r3SftpConnecting": "正在连接 SFTP…",
   "r3SftpConnectFailed": "无法打开 SFTP",
   "r3SftpRetry": "重试",
-  "r3SftpChooseCredential": "请先在 SSH 设置中选择凭据。",
-  "r3SftpSshSettings": "SSH 设置",
   "r3SftpLoadFailed": "无法加载此文件夹",
   "r3SftpClose": "关闭",
   "r3SftpUploadsQueued": "已加入上传队列：{count} 个",
@@ -3528,7 +3406,6 @@
   "r13ProxyChanged": "代理在连接前被修改，请重试",
   "r13ProxyReadFailed": "无法读取代理设置",
   "r13ProxiesTitle": "代理",
-  "r13ProxiesSubtitle": "SOCKS5、HTTP、HTTPS",
   "r13ProxyCount": "已保存的代理 · {count}",
   "@r13ProxyCount": {
     "placeholders": {
@@ -3659,7 +3536,6 @@
   "r18PrivacyPublicFooter": "同样的内容也公开发布在上面的地址。",
   "r20ServersMonthlyCost": "月费估算",
   "r20FxRatesSection": "参考汇率",
-  "r20ToolsTcpTile": "TCP 连接测试",
   "r20PeriodShortMonth": "月",
   "r20PeriodShortQuarter": "季",
   "r20PeriodShortYear": "年",

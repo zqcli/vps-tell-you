@@ -33,7 +33,10 @@ enum SshStatus {
   authenticating,
   connected,
   disconnected,
-  failed,
+  failed;
+
+  bool get isConnecting =>
+      this == connecting || this == verifying || this == authenticating;
 }
 
 enum SshPowerAction { reboot, shutdown }
@@ -300,7 +303,7 @@ class NativeSshService extends SshService {
             onClose: () {
               _sftpSessions.remove(opened);
               // User-initiated close of a standalone SFTP connection.
-              if (!_disposed && connected) {
+              if (_active(epoch) && connected) {
                 disconnect();
               }
             },
@@ -383,7 +386,6 @@ class NativeSshService extends SshService {
     _targetLabel = requested.label;
     _proxyLabel = null;
     _hostKeyNote = null;
-    _closeCause = null;
     _secrets = const [];
     _setStatus(SshStatus.connecting);
     try {
@@ -689,18 +691,16 @@ class NativeSshService extends SshService {
     unawaited(
       done.then(
         (_) => _finishRemoteClose(epoch),
-        onError: (Object problem) {
-          _closeCause ??= problem;
-          return _finishRemoteClose(epoch);
-        },
+        onError: (Object problem) => _finishRemoteClose(epoch, cause: problem),
       ),
     );
   }
 
-  Future<void> _finishRemoteClose(int epoch) async {
+  Future<void> _finishRemoteClose(int epoch, {Object? cause}) async {
     if (!_active(epoch) || !connected) {
       return;
     }
+    _closeCause ??= cause;
     _draining = true;
     await _sessionOutput?.done;
     if (_active(epoch)) {
@@ -718,12 +718,7 @@ class NativeSshService extends SshService {
     if (exitCode != null && signal == null) {
       // The shell exited by itself. A transport close that follows is just
       // the server hanging up after it; neither is an error.
-      _release();
-      generation++;
-      localizedError = null;
-      errorDetails = null;
-      exitStatus = exitCode;
-      _setStatus(SshStatus.disconnected);
+      _finishDisconnect(exitCode: exitCode);
       return;
     }
     // Killed by a signal, dropped by the server without an exit status, or
@@ -741,13 +736,10 @@ class NativeSshService extends SshService {
       else
         'No exit status was reported by the server.',
     ].join('\n');
-    final details = _detail(reason, ErrorStage.session);
-    _release();
-    generation++;
-    localizedError = LocalizedText((l10n) => l10n.sshSessionEnded);
-    errorDetails = details;
-    exitStatus = null;
-    _setStatus(SshStatus.disconnected);
+    _finishDisconnect(
+      message: LocalizedText((l10n) => l10n.sshSessionEnded),
+      details: _detail(reason, ErrorStage.session),
+    );
   }
 
   /// Fails an established session because [problem] hit while using it.
@@ -841,6 +833,7 @@ class NativeSshService extends SshService {
   }
 
   void _release() {
+    _closeCause = null;
     _secrets = const [];
     _phaseTimer?.cancel();
     _phaseTimer = null;
@@ -870,11 +863,19 @@ class NativeSshService extends SshService {
     if (_disposed) {
       return;
     }
+    _finishDisconnect();
+  }
+
+  void _finishDisconnect({
+    int? exitCode,
+    LocalizedMessage? message,
+    ErrorDetails? details,
+  }) {
     _release();
     generation++;
-    localizedError = null;
-    errorDetails = null;
-    exitStatus = null;
+    localizedError = message;
+    errorDetails = details;
+    exitStatus = exitCode;
     _setStatus(SshStatus.disconnected);
   }
 

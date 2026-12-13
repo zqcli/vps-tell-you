@@ -300,6 +300,15 @@ class FinanceTotal {
       ? '—'
       : formatMinor(convertedMinor.round(), currency: currency);
   bool get complete => covered == total;
+
+  /// A foreign subtotal with a missing rate was not included in the result.
+  bool usesRate(FxSettings fx) =>
+      covered > 0 &&
+      originals.entries.any(
+        (entry) =>
+            entry.key != currency &&
+            fx.convert(entry.value, entry.key, to: currency) != null,
+      );
 }
 
 class Valuation {

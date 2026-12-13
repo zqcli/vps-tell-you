@@ -5,7 +5,6 @@ import 'core/ui/ui.dart';
 import 'finance/finance_page.dart';
 import 'finance/renewal_widget.dart';
 import 'l10n/locale_preference.dart';
-import 'security/security_route_observer.dart';
 import 'servers/ledger_controller.dart';
 import 'servers/server_list.dart';
 import 'settings/settings_page.dart';
@@ -18,13 +17,18 @@ import 'tools_page.dart';
 /// ([AppTabPages]). Tapping the selected tab scrolls its page to the top.
 /// Pushed pages are full-screen routes above the shell.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.controller});
+  const HomeShell({
+    super.key,
+    required this.controller,
+    this.enableRenewalWidget = true,
+  });
   final LedgerController controller;
+  final bool enableRenewalWidget;
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> with RouteAware {
+class _HomeShellState extends State<HomeShell> {
   int tab = 0;
   final _pagesKey = GlobalKey<AppTabPagesState>();
   final _costsKey = GlobalKey<FinancePageState>();
@@ -32,21 +36,28 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
   String? _pendingWidget;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-      securityRouteObserver.subscribe(this, ModalRoute.of(context)!);
-      _widgetBridge ??= RenewalWidgetBridge(widget.controller, _openWidget);
+  void initState() {
+    super.initState();
+    _bindWidget();
+  }
+
+  void _bindWidget() {
+    if (widget.enableRenewalWidget &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.iOS) {
+      _widgetBridge = RenewalWidgetBridge(widget.controller, _openWidget);
     }
   }
 
   @override
   void didUpdateWidget(HomeShell oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_widgetBridge != null && oldWidget.controller != widget.controller) {
-      _widgetBridge!.dispose();
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.enableRenewalWidget != widget.enableRenewalWidget) {
+      _widgetBridge?.dispose();
+      _widgetBridge = null;
       _pendingWidget = null;
-      _widgetBridge = RenewalWidgetBridge(widget.controller, _openWidget);
+      _bindWidget();
     }
   }
 
@@ -67,8 +78,11 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
   }
 
   @override
-  void didPopNext() {
-    if (_pendingWidget == null) return;
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_pendingWidget == null || ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _pendingWidget != null) _openWidget(_pendingWidget!);
     });
@@ -76,14 +90,13 @@ class _HomeShellState extends State<HomeShell> with RouteAware {
 
   @override
   void dispose() {
-    securityRouteObserver.unsubscribe(this);
     _widgetBridge?.dispose();
     super.dispose();
   }
 
   void _allCosts() {
     _costsKey.currentState?.showAllGroups();
-    _select(1);
+    if (tab != 1) _select(1);
     _pagesKey.currentState?.scrollToTop(1);
   }
 

@@ -32,16 +32,16 @@ class ChangelogRelease {
   final String title;
   final List<ChangelogSection> sections = [];
 
-  static final _heading = RegExp(r'^(\d+)\.(\d+)\.(\d+)\s*[—-]\s*(.*)$');
+  static final _heading = RegExp(r'^(\d+\.\d+\.\d+)\s*[—-]\s*(.*)$');
   static final _date = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+  late final _match = _heading.firstMatch(title);
+  late final _parts = _match?[1]?.split('.').map(int.parse).toList();
 
   /// `0.5.0`, or the whole title when it is not `version — label`.
-  String get version => _heading.firstMatch(title) == null
-      ? title
-      : title.substring(0, title.indexOf(RegExp(r'\s*[—-]'))).trim();
+  String get version => _match?[1] ?? title;
 
   /// What follows the version: a release date, or "Unreleased".
-  String get label => _heading.firstMatch(title)?[4]?.trim() ?? '';
+  String get label => _match?[2]?.trim() ?? '';
 
   /// Released versions carry a date and have a `v<version>` tag on GitHub.
   bool get released => _date.hasMatch(label);
@@ -53,12 +53,7 @@ class ChangelogRelease {
   /// Newest first by semantic version; unparsable titles keep file order
   /// after the parsable ones.
   static int compare(ChangelogRelease a, ChangelogRelease b) {
-    List<int>? parts(ChangelogRelease r) {
-      final m = _heading.firstMatch(r.title);
-      return m == null ? null : [for (var i = 1; i <= 3; i++) int.parse(m[i]!)];
-    }
-
-    final x = parts(a), y = parts(b);
+    final x = a._parts, y = b._parts;
     if (x == null || y == null) {
       return (x == null ? 1 : 0) - (y == null ? 1 : 0);
     }

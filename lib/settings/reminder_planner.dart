@@ -45,10 +45,10 @@ class PlannedReminder {
   String get body {
     // Absolute dates remain accurate if the OS delays delivery or a gap crosses
     // midnight. Relative "today / in N days" wording would then be misleading.
-    final when = l10n.notificationDueDate((dueDate).toString());
+    final when = l10n.notificationDueDate(dueDate.toString());
     return usagePlan == UsagePlan.stopAtExpiry
-        ? l10n.notificationStopBody((when).toString())
-        : l10n.notificationContinueBody((when).toString());
+        ? l10n.notificationStopBody(when)
+        : l10n.notificationContinueBody(when);
   }
 }
 

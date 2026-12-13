@@ -90,13 +90,6 @@ class ChangelogReleasePage extends StatelessWidget {
 
   String get releaseUrl => '$kRepoUrl/releases/tag/${release.tag}';
 
-  Future<void> _copyLink(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: releaseUrl));
-    if (context.mounted) {
-      showAppToast(context, context.l10n.r17ReleaseLinkCopied);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -118,7 +111,11 @@ class ChangelogReleasePage extends StatelessWidget {
                 icon: Icons.sell_outlined,
                 title: l10n.r17GithubRelease,
                 subtitle: release.tag,
-                onTap: () => _copyLink(context),
+                onTap: () => copyAboutLink(
+                  context,
+                  releaseUrl,
+                  (l10n) => l10n.r17ReleaseLinkCopied,
+                ),
               ),
             ],
           ),
@@ -133,41 +130,39 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bullets = [
-      for (final i in section.items)
-        if (i.bullet) i,
-    ];
-    final notes = [
-      for (final i in section.items)
-        if (!i.bullet) i,
-    ];
-    final noteWidgets = [
-      for (final note in notes)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Text.rich(boldSpans(note.text), style: context.footnoteStyle),
-        ),
-    ];
+    final bullets = <Widget>[];
+    final notes = <Widget>[];
+    for (final item in section.items) {
+      if (item.bullet) {
+        bullets.add(AboutBullet(item.text));
+      } else {
+        notes.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text.rich(
+              boldSpans(item.text),
+              style: context.footnoteStyle,
+            ),
+          ),
+        );
+      }
+    }
+    final paragraphs = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: notes,
+    );
     // Paragraphs without bullets (or a lone intro) are plain text, not an
     // empty card.
     if (bullets.isEmpty) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(32, 12, 32, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: noteWidgets,
-        ),
+        child: paragraphs,
       );
     }
     return AppSection(
       header: section.title,
-      footerWidget: notes.isEmpty
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: noteWidgets,
-            ),
-      children: [for (final item in bullets) AboutBullet(item.text)],
+      footerWidget: notes.isEmpty ? null : paragraphs,
+      children: bullets,
     );
   }
 }

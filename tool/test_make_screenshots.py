@@ -14,6 +14,58 @@ from unittest import mock
 from tool import make_screenshots
 
 
+class CaptureTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.raw = Path(temp.name) / "raw"
+        self.raw.mkdir()
+        self.capture = make_screenshots.Capture("unused", self.raw)
+
+    @mock.patch.object(make_screenshots.time, "sleep")
+    @mock.patch.object(make_screenshots, "subprocess")
+    def test_output_names(self, processes, sleep):
+        self.capture.shot("servers-metric-next30")
+        self.capture.rec_start("add-server")
+        self.assertEqual(processes.run.call_args.args[0][-1],
+                         str(self.raw / "servers-metric-next30.png"))
+        self.assertEqual(processes.Popen.call_args.args[0][-1],
+                         str(self.raw / "add-server.mp4"))
+
+    @mock.patch.object(make_screenshots, "subprocess")
+    def test_rejects_paths_and_links_before_capture(self, processes):
+        outside = self.raw.parent / "outside"
+        for capture, suffix in ((self.capture.shot, ".png"),
+                                (self.capture.rec_start, ".mp4")):
+            sentinel = outside.with_suffix(suffix)
+            sentinel.write_text("keep")
+            link = self.raw / f"linked{suffix}"
+            link.symlink_to(sentinel)
+            (self.raw / f"dangling{suffix}").symlink_to(self.raw.parent / "missing")
+            for name in ("", "..", "a" * 252, "./shot", "a/b", r"a\b", "../outside", str(outside),
+                         "shot.png", "bad\n", "-option", "linked", "dangling"):
+                with self.subTest(name=name, suffix=suffix), self.assertRaisesRegex(
+                        ValueError, "capture"):
+                    capture(name)
+            self.assertTrue(link.is_symlink())
+            self.assertEqual(sentinel.read_text(), "keep")
+            self.assertFalse((self.raw.parent / "missing").exists())
+        processes.run.assert_not_called()
+        processes.Popen.assert_not_called()
+
+    @mock.patch.object(make_screenshots, "subprocess")
+    def test_linked_output_directory(self, processes):
+        with mock.patch.object(make_screenshots, "ROOT", self.raw):
+            (self.raw / "build").symlink_to(self.raw.parent, target_is_directory=True)
+            capture = make_screenshots.Capture("unused", self.raw / "build/shots/raw")
+            with self.assertRaisesRegex(ValueError, "capture directory"):
+                capture.prepare_directory()
+            with self.assertRaisesRegex(ValueError, "capture directory"):
+                capture.shot("servers")
+            self.assertFalse((self.raw.parent / "shots").exists())
+            processes.run.assert_not_called()
+
+
 class ScreenshotHarnessTest(unittest.TestCase):
     def test_demo_ssh_uses_and_cleans_only_its_own_directory(self):
         with tempfile.TemporaryDirectory(prefix="screenshot-test-") as parent:
@@ -42,32 +94,27 @@ class ScreenshotHarnessTest(unittest.TestCase):
                         self.assertEqual(sentinel.read_text(), "do not change")
             self.assertNotEqual(roots[0], roots[1])
 
-    def test_conditional_tour_requires_its_fixture_mode(self):
-        pubspec = make_screenshots.ROOT / "pubspec.yaml"
-        lock = make_screenshots.ROOT / "pubspec.lock"
-        before = pubspec.read_bytes(), lock.read_bytes()
-        for name, flag in (("servers-partial", "--partial"),
-                           ("costs-incomplete", "--incomplete")):
-            with self.subTest(tour=name):
-                result = subprocess.run(
-                    [sys.executable, str(make_screenshots.ROOT / "tool/make_screenshots.py"),
-                     "--udid", "unused", "--only", f"servers,{name}"],
-                    text=True, capture_output=True, check=False)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn(f"requires {flag}", result.stderr)
-        self.assertEqual((pubspec.read_bytes(), lock.read_bytes()), before)
-
-    def test_mixed_unknown_tour_fails_before_mutation(self):
+    def _assert_tour_rejected(self, tours, expected_error, *flags):
         pubspec = make_screenshots.ROOT / "pubspec.yaml"
         lock = make_screenshots.ROOT / "pubspec.lock"
         before = pubspec.read_bytes(), lock.read_bytes()
         result = subprocess.run(
             [sys.executable, str(make_screenshots.ROOT / "tool/make_screenshots.py"),
-             "--udid", "unused", "--only", "servers, costs-incomplet", "--incomplete"],
+             "--udid", "unused", "--only", tours, *flags],
             text=True, capture_output=True, check=False)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("unknown screenshot tours: costs-incomplet", result.stderr)
         self.assertEqual((pubspec.read_bytes(), lock.read_bytes()), before)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(expected_error, result.stderr)
+
+    def test_conditional_tour_requires_its_fixture_mode(self):
+        for name, flag in (("servers-partial", "--partial"),
+                           ("costs-incomplete", "--incomplete")):
+            with self.subTest(tour=name):
+                self._assert_tour_rejected(f"servers,{name}", f"requires {flag}")
+
+    def test_mixed_unknown_tour_fails_before_mutation(self):
+        self._assert_tour_rejected(
+            "servers, costs-incomplet", "unknown screenshot tours: costs-incomplet", "--incomplete")
 
     def test_conditional_tour_accepts_matching_mode(self):
         for name, flag, normalized in (

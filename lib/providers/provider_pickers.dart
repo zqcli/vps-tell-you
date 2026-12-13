@@ -6,9 +6,9 @@ import '../l10n/locale_preference.dart';
 import '../servers/ledger_controller.dart';
 import '../servers/server_record.dart';
 import 'directory_widgets.dart';
-import 'provider_lists.dart';
-import 'provider_pages.dart';
+import 'provider_editor.dart';
 import 'provider_record.dart';
+import 'provider_search.dart';
 
 /// Full-height provider picker for the server form: search on top, then None,
 /// providers in use, the user's others, the directory and "New Provider…".
@@ -91,30 +91,24 @@ class _ProviderPickerPageState extends State<ProviderPickerPage> {
       final p = context.palette;
       final typed = query.text.trim();
       final tokens = searchTokens(typed);
-      bool matches(String name) =>
-          tokens.isEmpty || matchesTokens(_fold(name), tokens);
-      final usage = ledger.providerUsage;
-      final local = [
-        for (final provider in ledger.providers)
-          if (matches(provider.name)) provider,
-      ]..sort((a, b) => compareNames(a.name, b.name));
-      final inUse = [
-        for (final provider in local)
-          if (usage.containsKey(provider.id)) provider,
-      ];
-      final mine = [
-        for (final provider in local)
-          if (!usage.containsKey(provider.id)) provider,
-      ];
-      final catalog = [
-        for (final provider in notAddedDirectoryProviders(ledger))
-          if (tokens.isEmpty ||
-              matchesTokens(_fold(provider.searchNames.join('\u0001')), tokens))
-            provider,
-      ]..sort((a, b) => compareNames(a.displayName(l10n), b.displayName(l10n)));
-      final draft = widget.pendingNew;
-      final showDraft = draft != null && matches(draft.name);
       final searching = tokens.isNotEmpty;
+      final usage = ledger.providerUsage;
+      final (:local, :catalog) = searchProviders(
+        ledger,
+        l10n.localeName,
+        tokens,
+        _folded,
+      );
+      final inUse = <ProviderRecord>[];
+      final mine = <ProviderRecord>[];
+      for (final provider in local) {
+        final section = usage.containsKey(provider.id) ? inUse : mine;
+        section.add(provider);
+      }
+      final draft = widget.pendingNew;
+      final showDraft =
+          draft != null &&
+          (!searching || matchesTokens(_fold(draft.name), tokens));
       // Offer the typed text as a new provider unless that name exists.
       final typedFold = foldSearch(typed);
       final exact =
@@ -158,8 +152,7 @@ class _ProviderPickerPageState extends State<ProviderPickerPage> {
       final empty =
           searching &&
           !canOfferTyped &&
-          inUse.isEmpty &&
-          mine.isEmpty &&
+          local.isEmpty &&
           catalog.isEmpty &&
           !showDraft;
       return AppScaffold(

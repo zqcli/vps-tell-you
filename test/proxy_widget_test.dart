@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:vps_tell_you/security/proxy_models.dart';
 import 'package:vps_tell_you/security/proxy_pages.dart';
 import 'package:vps_tell_you/security/security_controller.dart';
 import 'package:vps_tell_you/security/security_models.dart';
+import 'package:vps_tell_you/security/security_route_observer.dart';
 import 'package:vps_tell_you/security/ssh_configuration_page.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
 import 'package:vps_tell_you/servers/server_detail.dart';
@@ -73,6 +75,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: appTheme(),
+        navigatorObservers: [securityRouteObserver],
         locale: const Locale('en'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -268,6 +271,136 @@ void main() {
       await tester.pumpAndSettle(); // Hide
       expect(await text(), isNot(contains('visible-secret')));
     });
+
+    Future<void> startReveal(WidgetTester tester) async {
+      final id = await addProxy(user: 'alice', pass: 'saved-secret');
+      await security.reload();
+      await mount(
+        tester,
+        ProxyForm(ledger: ledger, existing: security.proxyById(id)),
+      );
+      auth.pending = Completer<bool>();
+      await tapKey(tester, 'proxy-reveal');
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      expect(auth.calls, 1);
+    }
+
+    testWidgets('proxy dialog invalidates pending reveal before auth returns', (
+      tester,
+    ) async {
+      await startReveal(tester);
+      final reads = secrets.reads;
+      final context = tester.element(find.byType(ProxyForm));
+      unawaited(
+        showDialog<void>(context: context, builder: (_) => const AlertDialog()),
+      );
+      auth.pending!.complete(true);
+      await tester.pumpAndSettle();
+      expect(auth.cancellations, 1);
+      expect(secrets.reads, reads);
+      Navigator.pop(context);
+      await tester.pumpAndSettle();
+      expect(security.revealedProxyPassword, isNull);
+    });
+
+    testWidgets('popped proxy cannot cancel a newer reveal during disposal', (
+      tester,
+    ) async {
+      await startReveal(tester);
+      final old = auth.pending!;
+      Navigator.pop(tester.element(find.byType(ProxyForm)));
+      expect(auth.cancellations, 1);
+      auth.pending = Completer<bool>();
+      final next = security.revealProxy(security.proxies.single);
+      old.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProxyForm, skipOffstage: false), findsNothing);
+      expect(security.authenticating, isTrue);
+      expect(auth.cancellations, 1);
+      auth.pending!.complete(false);
+      expect(await next, isFalse);
+    });
+
+    testWidgets(
+      'replacing a proxy route cancels without rebuilding during disposal',
+      (tester) async {
+        await startReveal(tester);
+        final context = tester.element(find.byType(ProxyForm));
+        unawaited(
+          Navigator.pushReplacement<void, void>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ListenableBuilder(
+                listenable: security,
+                builder: (_, _) => Text(security.busy ? 'Busy' : 'Ready'),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(auth.cancellations, 1);
+        expect(find.text('Ready'), findsOneWidget);
+        auth.pending!.complete(true);
+        await tester.pump();
+        expect(security.revealedProxyPassword, isNull);
+      },
+    );
+
+    testWidgets('proxy auth can finish inactive but only displays on resume', (
+      tester,
+    ) async {
+      await startReveal(tester);
+      final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+      lifecycle(AppLifecycleState.inactive);
+      auth.pending!.complete(true);
+      await tester.pump();
+      await tester.runAsync(() async {
+        final deadline = DateTime.now().add(const Duration(seconds: 2));
+        while (security.authenticating && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(auth.cancellations, 0);
+      expect(security.revealedProxyPassword, 'saved-secret');
+      expect(find.text('saved-secret'), findsNothing);
+      lifecycle(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(find.text('saved-secret'), findsOneWidget);
+      lifecycle(AppLifecycleState.inactive);
+      lifecycle(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(security.revealedProxyPassword, isNull);
+    });
+
+    testWidgets(
+      'background cancels proxy auth and clears only the password draft',
+      (tester) async {
+        await startReveal(tester);
+        final reads = secrets.reads;
+        await fill(tester, 'proxy-password', 'replacement');
+        final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+        lifecycle(AppLifecycleState.inactive);
+        await tester.pump();
+        expect(find.text('replacement'), findsOneWidget);
+        lifecycle(AppLifecycleState.hidden);
+        lifecycle(AppLifecycleState.paused);
+        auth.pending!.complete(true);
+        lifecycle(AppLifecycleState.hidden);
+        lifecycle(AppLifecycleState.inactive);
+        lifecycle(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+        expect(auth.cancellations, 1);
+        expect(secrets.reads, reads);
+        expect(find.text('replacement'), findsNothing);
+        expect(find.text('alice'), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text(en.r13ProxyDiscardTitle), findsOneWidget);
+      },
+    );
 
     testWidgets('delete is blocked while SSH settings use the proxy', (
       tester,

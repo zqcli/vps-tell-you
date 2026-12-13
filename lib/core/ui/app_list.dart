@@ -4,7 +4,6 @@ import '../../l10n/locale_preference.dart';
 import '../app_palette.dart';
 import '../value_types.dart';
 import 'app_metrics.dart';
-import 'app_form.dart';
 
 /// Implemented by leading widgets ([AppIconSquare], `ProviderAvatar`) so that
 /// [AppRow] can inset the separator to the start of the title text.
@@ -275,8 +274,8 @@ class AppHeaderRow extends StatelessWidget {
 /// group (radius 14, no border) with inset hairline separators, and an
 /// optional footnote underneath.
 ///
-/// Children are usually [AppRow], [AppFormRow], [AppKeyValueRow] or
-/// [AppSwitchRow]; any widget is allowed (it gets a 16 px separator inset
+/// Children are usually [AppRow], `AppFormRow`, [AppKeyValueRow] or
+/// `AppSwitchRow`; any widget is allowed (it gets a 16 px separator inset
 /// unless it implements [AppSectionItem]). The section already includes the
 /// 16 px horizontal page margin.
 ///
@@ -616,49 +615,6 @@ class AppRow extends StatelessWidget implements AppSectionItem {
     );
     return selected == null ? row : Semantics(selected: selected, child: row);
   }
-}
-
-/// A row with a leading title and a switch on the right; tapping the row
-/// toggles it.
-///
-/// ```dart
-/// AppSwitchRow(title: l10n.reminders, value: on, onChanged: setOn)
-/// ```
-class AppSwitchRow extends StatelessWidget implements AppSectionItem {
-  const AppSwitchRow({
-    super.key,
-    this.icon,
-    this.iconColor = AppTints.neutral,
-    required this.title,
-    this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final IconData? icon;
-  final Color iconColor;
-  final String title;
-  final String? subtitle;
-  final bool value;
-
-  /// `null` disables the row.
-  final ValueChanged<bool>? onChanged;
-
-  @override
-  double get separatorInset => icon == null ? 16 : 52;
-
-  @override
-  Widget build(BuildContext context) => AppRow(
-    icon: icon,
-    iconColor: iconColor,
-    title: title,
-    subtitle: subtitle,
-    enabled: onChanged != null,
-    onTap: onChanged == null ? null : () => onChanged!(!value),
-    trailing: ExcludeSemantics(
-      child: AppSwitch(value: value, onChanged: onChanged),
-    ),
-  );
 }
 
 /// Label / value row for read-only details (hostname, OS, region …).

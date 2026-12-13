@@ -6,14 +6,7 @@ import '../servers/ledger_controller.dart';
 import 'finance_models.dart';
 import 'finance_widgets.dart';
 
-extension CostConversion on FinanceTotal {
-  bool usesRate(FxSettings fx) =>
-      covered > 0 &&
-      originals.entries.any(
-        (entry) =>
-            entry.key != currency && fx.convert(entry.value, entry.key) != null,
-      );
-}
+export 'finance_widgets.dart' show CostConversion;
 
 /// Keep the hero's scale-down behavior and the tile's coverage explanation.
 class _CostTotal extends StatelessWidget {
@@ -90,7 +83,7 @@ class FinanceSummary extends StatelessWidget {
     final secondary = TextStyle(color: p.text2, fontSize: 13, height: 1.35);
     final title = [
       l10n.financeMonthlyReference,
-      if (!monthly.complete && monthly.covered > 0) l10n.r21FinanceKnownPart,
+      ?monthly.knownPartLabel(l10n),
       fx.displayCurrency,
       ?scopeLabel,
     ].join(' · ');
@@ -277,8 +270,7 @@ class FinanceMetricRow extends StatelessWidget {
     final title = Text(
       [
         label,
-        if ((!total.complete || eligibilityUnknown) && total.covered > 0)
-          l10n.r21FinanceKnownPart,
+        ?total.knownPartLabel(l10n, eligibilityUnknown: eligibilityUnknown),
       ].join(' · '),
       style: TextStyle(
         color: p.text,
@@ -318,14 +310,7 @@ class FinanceMetricRow extends StatelessWidget {
                 ],
               ),
             if (metric != CostMetric.value && !total.complete) ...[
-              Text(
-                l10n.financeCoverage(
-                  total.covered,
-                  total.total,
-                  total.missingFx,
-                ),
-                style: secondary,
-              ),
+              Text(total.coverageLabel(l10n), style: secondary),
               if (total.missingFx > 0 && total.covered > 0)
                 Text(
                   l10n.financeOriginalSubtotals(originalSubtotals(total)),
@@ -571,10 +556,10 @@ class FinanceForecastChart extends StatelessWidget {
       sel.month.month,
       sel.events.length,
     );
-    final title =
-        (!sel.total.complete || eligibilityUnknown) && sel.total.covered > 0
-        ? '$monthLabel · ${l10n.r21FinanceKnownPart}'
-        : monthLabel;
+    final title = [
+      monthLabel,
+      ?sel.total.knownPartLabel(l10n, eligibilityUnknown: eligibilityUnknown),
+    ].join(' · ');
     final maxValue = forecast.fold<double>(
       0,
       (m, f) => f.total.convertedMinor.toDouble() > m
@@ -719,15 +704,15 @@ class _ForecastBar extends StatelessWidget {
     final monthLabel = l10n.uiFinanceMonthShort('${month.month.month}');
     final total = month.total;
     final amount = overviewAmount(total, emptyIsUnknown: eligibilityUnknown);
-    final knownPart =
-        (!total.complete || eligibilityUnknown) && total.covered > 0
-        ? '${l10n.r21FinanceKnownPart} '
-        : '';
     return Semantics(
       button: true,
       selected: selected,
       excludeSemantics: true,
-      label: '$monthLabel $knownPart$amount',
+      label: [
+        monthLabel,
+        ?total.knownPartLabel(l10n, eligibilityUnknown: eligibilityUnknown),
+        amount,
+      ].join(' '),
       onTap: onTap,
       child: GestureDetector(
         key: ValueKey('forecast-${month.month}'),

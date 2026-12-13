@@ -132,15 +132,10 @@
   "commandSnippets": "Command Snippets",
   "powerControl": "Power Control",
   "powerControlWarning": "Power on from the provider’s panel, not SSH. Restarting or shutting down doesn’t stop provider billing.",
-  "uiTabsCalculatorTile": "Estimate on its own or from a server; export a privacy-safe image",
-  "uiTabsSshTile": "Choose a saved server",
   "uiTabsTcpTile": "Check one host and port",
-  "uiTabsSnippetsTile": "Saved commands, inserted as a draft",
-  "uiTabsPowerTile": "Restart or shut down over SSH",
   "uiTabsLedgerSection": "Ledger",
   "uiTabsSecuritySection": "Security",
   "uiTabsPreferencesSection": "Preferences",
-  "uiTabsDataSection": "Data",
   "uiTabsNotifyAllowed": "Allowed",
   "uiTabsNotifyDenied": "Not allowed",
   "uiTabsNotifyUnsupported": "Unsupported",
@@ -235,7 +230,6 @@
   "reminderPrivacyHelp": "Reminders contain only the due date and a prompt to check it. They never include server names, addresses, accounts, or amounts, and they don’t make payments or change renewal settings with your provider.",
   "reminderRulesSaved": "Reminder rules saved. Check the system status in Settings > Notification Access.",
   "localExpiryReminders": "Expiry Reminders",
-  "back": "Back",
   "recordMissingReload": "This record no longer exists. Go back and reload.",
   "dueDateNotEntered": "No due date entered",
   "uiTabsReminderDue": "{name} expires on {date}.",
@@ -273,9 +267,6 @@
   "dayCount": "{p0, plural, one{1 day} other{{p0} days}}",
   "reminderTime": "Reminder time",
   "cancel": "Cancel",
-  "confirm": "OK",
-  "hour": "Hour",
-  "minute": "Minute",
   "reminderDstHelp": "Uses the device time zone. Times skipped by daylight saving time move forward, and repeated times fire once.",
   "myUsagePlan": "My usage plan",
   "usagePlanWarning": "A usage plan is only a local note and doesn’t stop provider billing. Cancel renewal with the provider separately.",
@@ -339,11 +330,8 @@
   "r11AppSlogan": "Know every VPS at a glance",
   "manageGroups": "Manage Groups",
   "archivedRecords": "Archived Records",
-  "keysSecurity": "Keys & Security",
-  "keysSecurityDescription": "Credentials, SSH settings, and host trust",
   "currenciesReferenceRates": "Currencies & Reference Rates",
   "notSet": "Not set",
-  "notificationAccess": "Notification Access",
   "backupExclusionsSummary": "Excludes credentials and host trust · Unencrypted JSON",
   "about": "About",
   "developmentVersion": "Version {version}",
@@ -483,7 +471,6 @@
   "financePaidDate": "Payment date",
   "financeRenewalCount": "Renewal cycles",
   "financeNewDue": "New due date",
-  "financeNewDueHint": "Must match cycles",
   "financePaymentRenewalNote": "The amount paid won’t change the renewal price.",
   "financeBillStart": "Billing period start (optional)",
   "financeBillEnd": "Billing period end (optional)",
@@ -496,7 +483,6 @@
   "financeAllPayments": "All payment records",
   "financeShowVoided": "Show deleted",
   "financeRecordedPaidTotal": "Total recorded payments",
-  "financePaymentDetails": "Payment breakdown",
   "financeNoPaymentsInRange": "No payments in this range. Record completed renewal payments from a server’s details.",
   "financePaymentDetail": "Payment Details",
   "financePaymentUnavailable": "This record is unavailable. Go back and reload.",
@@ -583,8 +569,6 @@
   "financeUpcomingRenewals": "Renewals in the next 30 days",
   "r23AllRenewals": "View all {count} renewals",
   "@r23AllRenewals": {"placeholders":{"count":{"type":"int"}}},
-  "financeRecentPayments": "Payment Records",
-  "financeUnrecordedNotZero": "No records in the last 30 days",
   "financeMonthlyDistribution": "Monthly breakdown",
   "financeByVendor": "By provider",
   "financeByGroup": "By group",
@@ -593,7 +577,6 @@
   "financeSixMonthTitle": "Six-month renewal forecast",
   "financeMonthlyDetail": "Monthly Cost Details",
   "financeValueDetail": "Remaining Value Details",
-  "financeIncompleteDetail": "Check Costs & Due Dates",
   "financeMeteredValueNa": "Metered billing · Remaining value doesn’t apply",
   "financeExpiredMonthlyExcluded": "Expired · Not in the monthly cost reference",
   "financeUnknownAmount": "Date or cost details are incomplete; amount unknown",
@@ -792,14 +775,6 @@
   "r3FinancePeriodHalfYear": "Last 180 days",
   "r3FinancePeriodYear": "Last 365 days",
   "r3FinancePeriodAll": "All time",
-  "r3FinanceRecentSub": "Last 30 days · {count, plural, one{1 payment} other{{count} payments}}",
-  "@r3FinanceRecentSub": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "r3FinanceTimelineStart": "Period start",
   "r3FinanceTimelineAsOf": "Valuation",
   "r3FinanceTimelineDue": "Due",
@@ -835,14 +810,6 @@
       }
     }
   },
-  "financeCycleEndError": "The selected cycles must end on {date}",
-  "@financeCycleEndError": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "financeCycleCountOption": "{count} × {months, plural, one{1 month} other{{months} months}}",
   "@financeCycleCountOption": {
     "placeholders": {
@@ -851,25 +818,6 @@
       },
       "months": {
         "type": "int"
-      }
-    }
-  },
-  "financeExtendFromDue": "Whole cycles from the current due date, {date}",
-  "@financeExtendFromDue": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "financeNextRenewalPrice": "Next renewal price: {billing}",
-  "@financeNextRenewalPrice": {
-    "placeholders": {
-      "billing": {
-        "type": "String"
-      },
-      "currency": {
-        "type": "String"
       }
     }
   },
@@ -941,22 +889,6 @@
       }
     }
   },
-  "financeRenewalEventNote": "{count, plural, one{1 prepaid renewal} other{{count} prepaid renewals}} · Today and the next 29 days",
-  "@financeRenewalEventNote": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "financeIncompleteCount": "{count, plural, one{1 server with incomplete costs / expired service} other{{count} servers with incomplete costs / expired service}}",
-  "@financeIncompleteCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "financeSliceLabel": "{label} · {count, plural, one{1 server} other{{count} servers}}",
   "@financeSliceLabel": {
     "placeholders": {
@@ -970,15 +902,6 @@
   },
   "uiFinanceCurrencyNote": "Only changes how totals are converted and shown. Original-currency records stay unchanged.",
   "uiFinanceTileRemaining": "Remaining value",
-  "uiFinanceTileRenewals": "Renewals in 30 days",
-  "uiFinanceBannerMissingFx": "{count, plural, one{1 amount has no exchange rate and is left out of totals} other{{count} amounts have no exchange rate and are left out of totals}}",
-  "@uiFinanceBannerMissingFx": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "uiFinanceGapMissingFx": "{count, plural, one{1 missing rate} other{{count} missing rates}}",
   "@uiFinanceGapMissingFx": {
     "placeholders": {
@@ -1004,8 +927,6 @@
     }
   },
   "uiFinanceForecastBasis": "At current renewal prices",
-  "uiFinanceToolsHeader": "Records & tools",
-  "uiFinanceFootnote": "Uses renewal prices and manual rates. For reference only; not actual bills.",
   "uiFinanceVoidedPill": "Deleted",
   "uiFinanceArchivedPill": "Archived",
   "uiFinanceAccountPill": "Account bill",
@@ -1315,7 +1236,6 @@
   "serverExpired": "Expired",
   "serverDueNext30": "Due in the next 30 days",
   "serverCostDateUnknown": "Cost / due date unknown",
-  "serverLedgerCount": "Servers: {p0} · Local ledger",
   "serverAdd": "Add Server",
   "serverFirstTitle": "Your first VPS\nstarts here",
   "serverFirstDescription": "Add a server manually to track due dates, costs, and connections.",
@@ -1324,13 +1244,10 @@
   "serverLoadDemoHelp": "Adds 4 demo records with reserved addresses. Nothing connects to a server, and you can archive them anytime.",
   "serverLoadDemo": "Load Demo",
   "serverViewDemo": "View Demo Data First",
-  "serverSearchHint": "Search servers",
   "serverAll": "All",
   "serverFavorites": "Favorites",
   "serverFilterLabel": "Filters{p0}",
   "serverFilterSelectedSuffix": " · Applied",
-  "serverExpiryNeedsCheck": "Due dates need checking",
-  "serverFavoriteServers": "Favorite servers",
   "serverAllServers": "All servers",
   "serverSort": "Sort",
   "serverSortFavorites": "Favorites first",
@@ -1412,11 +1329,9 @@
   "serverOperatingSystem": "Operating system",
   "serverSpecifications": "Specifications",
   "serverEditHardware": "Edit Hardware",
-  "serverCostExpiry": "Costs and due date",
   "serverMonthlyEstimate": "Monthly cost estimate",
   "serverRenewalAmount": "Renewal amount",
   "serverRenewalCycle": "Renewal cycle",
-  "serverMonths": "{p0, plural, one{1 month} other{{p0} months}}",
   "serverUnknown": "Unknown",
   "serverUnknownCostHelp": "An amount left blank is never counted as 0.",
   "serverMeteredValueHelp": "Remaining value isn’t calculated for metered servers.",
@@ -1425,15 +1340,11 @@
   "serverRemindersOff": "Reminders off",
   "serverUnknownValueHelp": "Missing dates or costs. Remaining value is unknown, not 0.",
   "serverRecordPayment": "Record Payment",
-  "serverConnectionsControl": "Connections and controls",
-  "serverSshSettings": "SSH Connection Settings",
-  "serverSshSettingsDescription": "Connection address, port, username, and credentials",
   "serverConnectSsh": "Connect with SSH",
   "serverTcpTest": "TCP Test",
   "serverConnectionSafety": "Verify the host fingerprint the first time you connect. Shutting down or restarting doesn’t stop billing.",
   "serverNotes": "Notes",
   "serverSavedMetadata": "Saved locally: {p0}\nServer ID: {p1}",
-  "uiDetailCopy": "Copy",
   "uiDetailMenuValuation": "Use for Remaining-Value Estimate",
   "uiDetailPurpose": "Purpose",
   "uiDetailRegion": "Region",
@@ -1451,23 +1362,9 @@
   "uiDetailHostKey": "Host key",
   "uiDetailHostKeyTrusted": "Verified",
   "uiDetailHostKeyFirstUse": "Verify on first use",
-  "uiDetailNotConfigured": "Not set up",
-  "uiDetailNeedSshTitle": "SSH isn’t set up",
-  "uiDetailNeedSshMessage": "Set the address, port, username, and credential for {name} before connecting or using power actions.",
-  "@uiDetailNeedSshMessage": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "uiDetailGoConfigure": "Set Up",
   "uiDetailArchivedUnavailable": "This action isn’t available for archived servers.",
-  "uiDetailNotPrepaid": "Only prepaid servers can record renewal payments.",
   "uiDetailCannotRenew": "The due date or renewal cycle is incomplete, so a renewal payment can’t be recorded yet. Fill in the cost details first.",
   "uiDetailReadOnly": "Local data is still loading or busy, so you can’t record a payment right now. Reload first.",
-  "uiDetailQuickSsh": "SSH",
-  "uiDetailQuickPayment": "Payment",
   "uiDetailQuickPower": "Power",
   "r2DetailMetricValue": "Value left",
   "r2DetailMetricDays": "Days left",
@@ -1515,8 +1412,6 @@
   "uiFormUnknownCostFootnote": "Unknown cost is left out of totals.",
   "uiFormVcpuDecrease": "Decrease vCPU",
   "uiFormVcpuIncrease": "Increase vCPU",
-  "uiFormCollapse": "Collapse hardware details",
-  "uiFormExpand": "Expand hardware details",
   "uiFormMemory": "Memory",
   "uiFormDisk": "Disk",
   "uiFormTraffic": "Traffic",
@@ -1596,7 +1491,6 @@
   "connectionManageCredentials": "Manage Credentials",
   "connectionEditSavedSettings": "Edit and Save SSH Settings for This Server",
   "connectionTemporaryChangesHelp": "Changes apply once. Passwords and private keys come from saved credentials. The system limits background sessions, usually to about 30 seconds. For long tasks, use tmux or screen on the server.",
-  "connectionSnippetDraftOnly": "The snippet goes into a separate draft. Connecting, verification, and authentication never send it.",
   "connectionPowerAfterConnect": "After connecting, choose restart or shutdown and complete both confirmations. Powering on isn’t supported.",
   "connectionReviewConnect": "Review and Connect",
   "uiConnTarget": "Target",
@@ -1942,8 +1836,6 @@
   "r3SftpConnecting": "Connecting SFTP…",
   "r3SftpConnectFailed": "Couldn’t open SFTP",
   "r3SftpRetry": "Try Again",
-  "r3SftpChooseCredential": "Choose a credential in the SSH settings first.",
-  "r3SftpSshSettings": "SSH Settings",
   "r3SftpLoadFailed": "Couldn’t load this folder",
   "r3SftpClose": "Close",
   "r3SftpUploadsQueued": "{count} uploads queued",
@@ -3147,7 +3039,6 @@
   "r13ProxyChanged": "The proxy changed before connecting. Try again.",
   "r13ProxyReadFailed": "Couldn’t read the proxy settings",
   "r13ProxiesTitle": "Proxies",
-  "r13ProxiesSubtitle": "SOCKS5, HTTP and HTTPS",
   "r13ProxyCount": "Saved proxies · {count}",
   "@r13ProxyCount": {
     "description": "Round 13 proxies: r13ProxyCount.",
@@ -3282,7 +3173,6 @@
   "r18PrivacyPublicFooter": "The same text is published at the link above.",
   "r20ServersMonthlyCost": "Cost/mo",
   "r20FxRatesSection": "Reference rates",
-  "r20ToolsTcpTile": "TCP Test",
   "r20PeriodShortMonth": "mo",
   "r20PeriodShortQuarter": "qtr",
   "r20PeriodShortYear": "yr",

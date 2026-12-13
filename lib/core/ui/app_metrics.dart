@@ -157,49 +157,37 @@ class AppMetricStrip extends StatelessWidget {
       return width * 1.02;
     }
 
-    final labels = [for (final m in metrics) measure(m.label, _labelStyle(p))];
-    final values = [
-      for (final m in metrics) measure(m.value, _valueStyle(p, m.valueColor)),
-    ];
+    final count = metrics.length;
+    final fixedRow = keepRow && count <= 4;
+    final labelStyle = _labelStyle(p);
+    // A fixed row scales figures down, so only captions affect its layout.
+    var widest = 0.0;
+    for (final m in metrics) {
+      widest = math.max(widest, measure(m.label, labelStyle));
+      if (!fixedRow) {
+        widest = math.max(
+          widest,
+          measure(m.value, _valueStyle(p, m.valueColor)),
+        );
+      }
+    }
 
     return LayoutBuilder(
       builder: (context, box) {
-        bool fits(int columns) {
-          if (columns == 1) return true;
-          final rowCount = (metrics.length / columns).ceil();
-          for (var row = 0; row < rowCount; row++) {
-            final cells = metrics.length - row * columns < columns
-                ? metrics.length - row * columns
-                : columns;
-            // Equal columns, even for a short last row.
-            final cell = (box.maxWidth - (columns - 1) * .5) / columns;
-            for (var i = 0; i < cells; i++) {
-              final index = row * columns + i;
-              final inner = cell - 2 * _cellPad;
-              if (labels[index] > inner || values[index] > inner) return false;
-            }
-          }
-          return true;
-        }
+        // Even a short last row reserves the full set of equal-width cells.
+        double innerWidth(int columns) =>
+            (box.maxWidth - (columns - 1) * .5) / columns - 2 * _cellPad;
 
-        final candidates = <int>{
-          if (metrics.length <= 4) metrics.length,
-          if (metrics.length > 2) 2,
-        };
-        final columns = keepRow && metrics.length <= 4
-            ? metrics.length
-            : [
-                for (final c
-                    in candidates.toList()..sort((a, b) => b.compareTo(a)))
-                  if (fits(c)) c,
-              ].firstOrNull;
-        // keepRow: captions that do not fit on one line wrap (two lines), and
-        // every column reserves the same caption height so figures align.
-        final cellInner = columns == null
-            ? 0.0
-            : (box.maxWidth - (columns - 1) * .5) / columns - 2 * _cellPad;
-        final wrapsLabel = keepRow && labels.any((w) => w > cellInner);
-        final labelLines = wrapsLabel ? 2 : 1;
+        final int? columns;
+        if (fixedRow ||
+            count == 1 ||
+            (count <= 4 && widest <= innerWidth(count))) {
+          columns = count;
+        } else if (count > 2 && widest <= innerWidth(2)) {
+          columns = 2;
+        } else {
+          columns = null;
+        }
 
         Widget hairline(Axis axis) => SizedBox(
           width: axis == Axis.vertical ? .5 : null,
@@ -230,7 +218,7 @@ class AppMetricStrip extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (var i = 0; i < metrics.length; i++) ...[
+              for (var i = 0; i < count; i++) ...[
                 if (i > 0) hairline(Axis.horizontal),
                 semantic(
                   metrics[i],
@@ -241,7 +229,7 @@ class AppMetricStrip extends StatelessWidget {
                       textBaseline: TextBaseline.alphabetic,
                       children: [
                         Expanded(
-                          child: Text(metrics[i].label, style: _labelStyle(p)),
+                          child: Text(metrics[i].label, style: labelStyle),
                         ),
                         const SizedBox(width: _gutter),
                         // Figure first (non-flex) so the caption wraps, never
@@ -267,7 +255,11 @@ class AppMetricStrip extends StatelessWidget {
           );
         }
 
-        Widget cell(int index, int column) => Expanded(
+        // Reserve the same caption height in every cell so figures align.
+        final wrapsLabel = fixedRow && widest > innerWidth(columns);
+        final labelLines = wrapsLabel ? 2 : 1;
+
+        Widget cell(int index) => Expanded(
           child: semantic(
             metrics[index],
             Padding(
@@ -287,7 +279,7 @@ class AppMetricStrip extends StatelessWidget {
                       textAlign: TextAlign.center,
                       maxLines: labelLines,
                       overflow: TextOverflow.ellipsis,
-                      style: _labelStyle(p),
+                      style: labelStyle,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -315,7 +307,7 @@ class AppMetricStrip extends StatelessWidget {
           ),
         );
 
-        final rowCount = (metrics.length / columns).ceil();
+        final rowCount = (count / columns).ceil();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -327,8 +319,8 @@ class AppMetricStrip extends StatelessWidget {
                   children: [
                     for (var c = 0; c < columns; c++) ...[
                       if (c > 0) hairline(Axis.vertical),
-                      if (row * columns + c < metrics.length)
-                        cell(row * columns + c, c)
+                      if (row * columns + c < count)
+                        cell(row * columns + c)
                       else
                         const Expanded(child: SizedBox.shrink()),
                     ],

@@ -15,44 +15,7 @@ import 'finance_widgets.dart';
 import 'fx_page.dart';
 import 'payment_pages.dart';
 
-/// The ⓘ sheet of the Costs pages: how the numbers are calculated.
-void showFinanceRules(BuildContext context, {bool groupScoped = false}) =>
-    showAppSheet<void>(
-      context,
-      builder: (context) {
-        final l10n = context.l10n;
-        final p = context.palette;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Text(
-                l10n.financeRulesTitle,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: p.text,
-                ),
-              ),
-            ),
-            AppCard(
-              child: Text(
-                l10n.financeRulesBody,
-                style: TextStyle(fontSize: 14, height: 1.65, color: p.text),
-              ),
-            ),
-            FinanceNote(
-              groupScoped
-                  ? l10n.financeGroupDistributionNote
-                  : l10n.financeDistributionNote,
-            ),
-            FinanceNote(l10n.financeUnknownZeroNote),
-            const SizedBox(height: 16),
-          ],
-        );
-      },
-    );
+export 'finance_widgets.dart' show showFinanceRules;
 
 class FinancePage extends StatefulWidget {
   const FinancePage({super.key, required this.controller});
@@ -537,11 +500,7 @@ class FinancePageState extends State<FinancePage> {
                             ),
                             if (partial)
                               Text(
-                                l10n.financeCoverage(
-                                  total.covered,
-                                  total.total,
-                                  total.missingFx,
-                                ),
+                                total.coverageLabel(l10n),
                                 style: TextStyle(
                                   fontSize: 12,
                                   height: 1.3,

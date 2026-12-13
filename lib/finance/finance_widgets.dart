@@ -35,6 +35,24 @@ class FinanceModalFrame extends StatelessWidget {
   );
 }
 
+/// A committed edit or deletion belongs to its original route. A reminder
+/// may have opened another page while the ledger was being reloaded.
+void completeFinanceRoute(
+  BuildContext context, {
+  bool? result,
+  ValueChanged<NavigatorState>? onCurrent,
+}) {
+  final route = ModalRoute.of(context);
+  if (route == null || !route.isActive) return;
+  final navigator = Navigator.of(context);
+  if (!route.isCurrent) {
+    navigator.removeRoute(route, result);
+    return;
+  }
+  onCurrent?.call(navigator);
+  navigator.pop(result);
+}
+
 /// Keep an edited payment or rate sheet open until discard is confirmed.
 class FinanceDraftFrame extends StatefulWidget {
   const FinanceDraftFrame({
@@ -86,7 +104,9 @@ class _FinanceDraftFrameState extends State<FinanceDraftFrame> {
       confirming = false;
       if (discard != true || !mounted || widget.saving) return;
     }
-    if (Navigator.canPop(context)) Navigator.pop(context);
+    if (ModalRoute.isCurrentOf(context) == true && Navigator.canPop(context)) {
+      Navigator.pop(context);
+    }
   }
 
   @override
@@ -268,6 +288,58 @@ class FinanceLine extends StatelessWidget {
   }
 }
 
+/// The ⓘ sheet of the Costs pages: how the numbers are calculated.
+void showFinanceRules(BuildContext context, {bool groupScoped = false}) =>
+    showAppSheet<void>(
+      context,
+      builder: (context) {
+        final l10n = context.l10n;
+        final p = context.palette;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Text(
+                l10n.financeRulesTitle,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: p.text,
+                ),
+              ),
+            ),
+            AppCard(
+              child: Text(
+                l10n.financeRulesBody,
+                style: TextStyle(fontSize: 14, height: 1.65, color: p.text),
+              ),
+            ),
+            FinanceNote(
+              groupScoped
+                  ? l10n.financeGroupDistributionNote
+                  : l10n.financeDistributionNote,
+            ),
+            FinanceNote(l10n.financeUnknownZeroNote),
+            const SizedBox(height: 16),
+          ],
+        );
+      },
+    );
+
+extension CostConversion on FinanceTotal {
+  // A covered zero is known. Undated renewals can be absent from the total.
+  String? knownPartLabel(
+    AppLocalizations l10n, {
+    bool eligibilityUnknown = false,
+  }) => covered > 0 && (!complete || eligibilityUnknown)
+      ? l10n.r21FinanceKnownPart
+      : null;
+
+  String coverageLabel(AppLocalizations l10n) =>
+      l10n.financeCoverage(covered, total, missingFx);
+}
+
 enum FinanceTotalLayout {
   /// Amount with the full coverage explanation (detail pages, lists).
   detail,
@@ -359,7 +431,6 @@ class FinanceTotalView extends StatelessWidget {
 
   Widget _tile(BuildContext context) {
     final p = context.palette;
-    final complete = total.covered == total.total;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -374,13 +445,9 @@ class FinanceTotalView extends StatelessWidget {
             fontFeatures: kTabularFigures,
           ),
         ),
-        if (!complete)
+        if (!total.complete)
           Text(
-            context.l10n.financeCoverage(
-              total.covered,
-              total.total,
-              total.missingFx,
-            ),
+            total.coverageLabel(context.l10n),
             style: TextStyle(color: p.text2, fontSize: 11.5, height: 1.3),
           ),
       ],
@@ -395,16 +462,7 @@ class FinanceTotalView extends StatelessWidget {
       children: [
         Text(
           context.l10n.financeTotalAmount(
-            // "Approx." only when something was converted into this currency.
-            total.covered > 0 &&
-                    total.originals.keys.any(
-                      (c) =>
-                          c != total.currency &&
-                          fx.convert(Rational.of(1), c, to: total.currency) !=
-                              null,
-                    )
-                ? 'yes'
-                : 'no',
+            total.usesRate(fx) ? 'yes' : 'no',
             _formatted,
             total.currency,
           ),
@@ -416,16 +474,9 @@ class FinanceTotalView extends StatelessWidget {
           ),
         ),
         // The compact payment summary already lists the valid record count.
-        if (!_unknownEmpty && (!compact || total.covered != total.total)) ...[
+        if (!_unknownEmpty && (!compact || !total.complete)) ...[
           const SizedBox(height: 5),
-          Text(
-            context.l10n.financeCoverage(
-              total.covered,
-              total.total,
-              total.missingFx,
-            ),
-            style: secondary,
-          ),
+          Text(total.coverageLabel(context.l10n), style: secondary),
         ],
         if (total.unknown + total.notApplicable > 0)
           Text(

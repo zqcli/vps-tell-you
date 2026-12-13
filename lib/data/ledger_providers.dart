@@ -6,6 +6,14 @@ Future<ProviderRecord> _providerRow(DatabaseExecutor db, String id) async {
   return ProviderRecord.fromMap(rows.single);
 }
 
+String _trimmedProviderName(String value) {
+  final name = value.trim();
+  if (name.isEmpty || name.length > 80) {
+    throw LocalizedArgumentError((l10n) => l10n.providerNameRange);
+  }
+  return name;
+}
+
 /// The local provider for a catalog provider: the linked one, else an
 /// unlinked one with the same name (the user already created "the same"
 /// provider; it only gains the link), else a new one.
@@ -14,10 +22,7 @@ Future<ProviderRecord> _ensureCatalogProvider(
   CatalogProviderRef ref,
   DateTime now,
 ) async {
-  final name = ref.name.trim();
-  if (name.isEmpty || name.length > 80) {
-    throw LocalizedArgumentError((l10n) => l10n.providerNameRange);
-  }
+  final name = _trimmedProviderName(ref.name);
   final linked = await txn.query(
     'providers',
     where: 'catalog_id = ?',
@@ -52,16 +57,12 @@ Future<ProviderRecord> _ensureCatalogProvider(
   return created;
 }
 
-/// The trimmed name of [record] after the length and duplicate checks that
-/// every provider write shares.
+/// User edits reject a duplicate name; catalog additions may link it instead.
 Future<String> _checkedProviderName(
   DatabaseExecutor txn,
   ProviderRecord record,
 ) async {
-  final clean = record.name.trim();
-  if (clean.isEmpty || clean.length > 80) {
-    throw LocalizedArgumentError((l10n) => l10n.providerNameRange);
-  }
+  final clean = _trimmedProviderName(record.name);
   if ((await txn.query(
     'providers',
     where: 'name = ? COLLATE NOCASE AND id != ?',

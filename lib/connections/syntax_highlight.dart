@@ -729,16 +729,19 @@ bool _colonAfter(String s, int from) {
 /// A YAML value: quoted/flow content goes through the generic scanner; plain
 /// scalars are strings unless they are numbers or constants.
 void _yamlValue(String s, int from, int n, List<SynTok> out) {
-  final c = s.codeUnitAt(from);
-  if (c == 0x26 || c == 0x2a || c == 0x21) {
-    // anchor, alias or tag, then the value proper
-    var e = from + 1;
-    while (e < n && s.codeUnitAt(e) != 0x20) {
-      e++;
+  // Consume anchors, aliases and tags without recursing on long lines.
+  var c = s.codeUnitAt(from);
+  while (c == 0x26 || c == 0x2a || c == 0x21) {
+    final start = from;
+    while (from < n && s.codeUnitAt(from) != 0x20) {
+      from++;
     }
-    out.add(SynTok(from, e, c == 0x21 ? SynKind.meta : SynKind.variable));
-    _yamlValue2(s, e, n, out);
-    return;
+    out.add(SynTok(start, from, c == 0x21 ? SynKind.meta : SynKind.variable));
+    while (from < n && s.codeUnitAt(from) == 0x20) {
+      from++;
+    }
+    if (from == n) return;
+    c = s.codeUnitAt(from);
   }
   if (c == 0x22 ||
       c == 0x27 ||
@@ -777,14 +780,6 @@ void _yamlValue(String s, int from, int n, List<SynTok> out) {
 
 final _yamlNumber = RegExp(r'^[-+]?(\d[\d_]*)(\.\d+)?([eE][-+]?\d+)?$');
 final _hexNumber = RegExp(r'^0x[0-9a-fA-F]+$');
-
-void _yamlValue2(String s, int from, int n, List<SynTok> out) {
-  var i = from;
-  while (i < n && s.codeUnitAt(i) == 0x20) {
-    i++;
-  }
-  if (i < n) _yamlValue(s, i, n, out);
-}
 
 // --- INI / conf / env / systemd --------------------------------------------
 

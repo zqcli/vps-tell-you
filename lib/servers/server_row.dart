@@ -29,8 +29,10 @@ class ServerRow extends StatefulWidget {
     required this.record,
     required this.controller,
     this.agenda = false,
+    this.match,
   });
   final bool agenda;
+  final ServerSearchHit? match;
   final ServerRecord record;
   final LedgerController controller;
   @override
@@ -96,14 +98,13 @@ class _ServerRowState extends State<ServerRow> {
     final group = c.groupName(s.groupId, l10n: l10n);
     final provider = serverProviderLabel(context, c, s);
     final identifier = c.rowIdentifier(s);
+    final address = s.primaryAddress;
     final action = await showAppActionMenu<_RowAction>(
       context,
-      title: s.primaryAddress.isEmpty
-          ? s.name
-          : '${s.name} · ${s.primaryAddress}',
+      title: address.isEmpty ? s.name : '${s.name} · $address',
       message: [
-        if (identifier != null && identifier != s.primaryAddress) identifier,
-        if (s.primaryAddress.isEmpty) l10n.r25RowNoAddress,
+        if (identifier != null && identifier != address) identifier,
+        if (address.isEmpty) l10n.r25RowNoAddress,
         [
           group,
           provider,
@@ -119,7 +120,7 @@ class _ServerRowState extends State<ServerRow> {
         ].join(' · '),
       ].join('\n'),
       actions: [
-        if (s.primaryAddress.isNotEmpty)
+        if (address.isNotEmpty)
           AppMenuAction(label: l10n.serverCopyHost, value: _RowAction.copy),
         if (canSsh)
           AppMenuAction(label: l10n.serverConnectSsh, value: _RowAction.ssh),
@@ -187,9 +188,11 @@ class _ServerRowState extends State<ServerRow> {
   }
 
   String _billingLabel(BuildContext context) {
-    final label = s.billingLabelFor(context.l10n);
-    if (s.billing != BillingKind.prepaid || s.cycleMonths != 1) return label;
-    return '${label.split('/').first}${context.l10n.r25RowMonthly}';
+    final l10n = context.l10n;
+    if (s.billing == BillingKind.prepaid && s.cycleMonths == 1) {
+      return '${s.billingAmountFor(l10n)}${l10n.r25RowMonthly}';
+    }
+    return s.billingLabelFor(l10n);
   }
 
   Widget _price(BuildContext context) {
@@ -235,6 +238,68 @@ class _ServerRowState extends State<ServerRow> {
     );
   }
 
+  Widget _subtitle(
+    BuildContext context,
+    Set<ServerRowField>? differences,
+    bool big,
+    TextStyle style,
+  ) {
+    final hit = widget.match;
+    final historical = hit?.field == ServerRowField.historicalVendor;
+    final showHit = hit != null && hit.field != ServerRowField.name;
+    final l10n = context.l10n;
+    // A normal field hit replaces the subtitle. Only history and ambiguous
+    // names need the other labels alongside the highlighted value.
+    String details() {
+      if (showHit && !historical && differences == null) return '';
+      final provider = serverProviderLabel(context, c, s);
+      final fields = differences ?? const <ServerRowField>{};
+      final labels = <String>{
+        if (differences != null) ?c.rowIdentifier(s),
+        if (historical) provider,
+        if (fields.contains(ServerRowField.group))
+          c.groupName(s.groupId, l10n: l10n),
+        if (fields.contains(ServerRowField.purpose)) s.purpose,
+        if (fields.contains(ServerRowField.region)) s.region,
+        if (fields.contains(ServerRowField.provider)) provider,
+        if (!widget.agenda || (s.region.isEmpty && s.purpose.isEmpty)) provider,
+        s.region,
+        if (widget.agenda || big) s.purpose,
+      }..remove('');
+      if (showHit && !historical) labels.remove(hit.value);
+      return labels.join(' · ');
+    }
+
+    final text = details();
+    if (!showHit) {
+      return Text(
+        text,
+        maxLines: differences != null ? null : (big ? 3 : 2),
+        overflow: differences != null
+            ? TextOverflow.clip
+            : TextOverflow.ellipsis,
+        style: style,
+      );
+    }
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: historical
+                ? l10n.r25RowHistoricalVendor(hit.value)
+                : hit.value,
+            style: TextStyle(
+              color: context.palette.primary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          if (text.isNotEmpty) TextSpan(text: ' · $text'),
+        ],
+      ),
+      style: style,
+    );
+  }
+
   Widget _content(BuildContext context) {
     final l10n = context.l10n;
     final p = context.palette;
@@ -271,10 +336,7 @@ class _ServerRowState extends State<ServerRow> {
     final primary = widget.agenda ? dueLabel : price;
     final secondary = widget.agenda ? price : dueLabel;
     final differences = c.nameDifferences(s);
-    final hit = c.listState.search.trim().isEmpty
-        ? null
-        : c.projection.matches[s.id];
-    final showHit = hit != null && hit.field != ServerRowField.name;
+    final hit = widget.match;
     final subtitleStyle = TextStyle(fontSize: 13, color: p.text2);
     final name = TextSpan(
       children: [
@@ -296,88 +358,41 @@ class _ServerRowState extends State<ServerRow> {
         ),
       ],
     );
-    final titleLine = LayoutBuilder(
-      builder: (context, constraints) {
-        var title = name;
-        if (!widget.agenda &&
-            !big &&
-            differences == null &&
-            s.purpose.isNotEmpty &&
-            hit?.field != ServerRowField.purpose) {
-          final candidate = TextSpan(
-            children: [
-              name,
-              TextSpan(text: '  ${s.purpose}', style: subtitleStyle),
-            ],
+    Widget title(TextSpan span) =>
+        Text.rich(span, maxLines: big ? 2 : 1, overflow: TextOverflow.ellipsis);
+    final showPurpose =
+        !widget.agenda &&
+        !big &&
+        differences == null &&
+        s.purpose.isNotEmpty &&
+        hit?.field != ServerRowField.purpose;
+    final titleLine = !showPurpose
+        ? title(name)
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final candidate = TextSpan(
+                children: [
+                  name,
+                  TextSpan(text: '  ${s.purpose}', style: subtitleStyle),
+                ],
+              );
+              final painter = TextPainter(
+                text: TextSpan(
+                  style: DefaultTextStyle.of(context).style,
+                  children: [candidate],
+                ),
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+                maxLines: 1,
+              )..layout(maxWidth: constraints.maxWidth);
+              final fits = !painter.didExceedMaxLines;
+              painter.dispose();
+              return title(fits ? candidate : name);
+            },
           );
-          final painter = TextPainter(
-            text: TextSpan(
-              style: DefaultTextStyle.of(context).style,
-              children: [candidate],
-            ),
-            textDirection: Directionality.of(context),
-            textScaler: MediaQuery.textScalerOf(context),
-            maxLines: 1,
-          )..layout(maxWidth: constraints.maxWidth);
-          if (!painter.didExceedMaxLines) title = candidate;
-          painter.dispose();
-        }
-        return Text.rich(
-          title,
-          maxLines: big ? 2 : 1,
-          overflow: TextOverflow.ellipsis,
-        );
-      },
-    );
-    final providerLabel = serverProviderLabel(context, c, s);
-    final identifier = differences == null ? null : c.rowIdentifier(s);
-    final historical = hit?.field == ServerRowField.historicalVendor;
-    final labels = <String>{
-      ?identifier,
-      if (historical) providerLabel,
-      if (differences?.contains(ServerRowField.group) == true)
-        c.groupName(s.groupId, l10n: l10n),
-      if (differences?.contains(ServerRowField.purpose) == true) s.purpose,
-      if (differences?.contains(ServerRowField.region) == true) s.region,
-      if (differences?.contains(ServerRowField.provider) == true) providerLabel,
-      if (!widget.agenda || (s.region.isEmpty && s.purpose.isEmpty))
-        providerLabel,
-      s.region,
-      if (widget.agenda || big) s.purpose,
-    }..remove('');
-    if (showHit && !historical) labels.remove(hit.value);
     final subLine = Row(
       children: [
-        Flexible(
-          child: showHit
-              ? Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: historical
-                            ? l10n.r25RowHistoricalVendor(hit.value)
-                            : hit.value,
-                        style: TextStyle(
-                          color: p.primary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      if ((historical || differences != null) &&
-                          labels.isNotEmpty)
-                        TextSpan(text: ' · ${labels.join(' · ')}'),
-                    ],
-                  ),
-                  style: subtitleStyle,
-                )
-              : Text(
-                  labels.join(' · '),
-                  maxLines: differences != null ? null : (big ? 3 : 2),
-                  overflow: differences != null
-                      ? TextOverflow.clip
-                      : TextOverflow.ellipsis,
-                  style: subtitleStyle,
-                ),
-        ),
+        Flexible(child: _subtitle(context, differences, big, subtitleStyle)),
         if (s.isDemo) ...[
           const SizedBox(width: 6),
           StatusPill(l10n.serverDemo),

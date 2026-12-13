@@ -27,6 +27,12 @@ class HostTrustPage extends StatelessWidget {
     builder: (context, _) {
       final l10n = context.l10n;
       final security = ledger.security;
+      final addHost = security.busy || security.needsReload
+          ? null
+          : () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(builder: (_) => HostTrustForm(ledger: ledger)),
+            );
       return AppScaffold(
         title: l10n.securityTrustedHosts,
         actions: [
@@ -34,14 +40,7 @@ class HostTrustPage extends StatelessWidget {
             Icons.add_rounded,
             tooltip: l10n.securityVerifyHostKey,
             primary: true,
-            onPressed: security.busy || security.needsReload
-                ? null
-                : () => Navigator.push<void>(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => HostTrustForm(ledger: ledger),
-                    ),
-                  ),
+            onPressed: addHost,
           ),
         ],
         children: [
@@ -58,14 +57,7 @@ class HostTrustPage extends StatelessWidget {
                 AppButton(
                   label: l10n.securityVerifyHostKey,
                   icon: Icons.add_rounded,
-                  onPressed: security.busy || security.needsReload
-                      ? null
-                      : () => Navigator.push<void>(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => HostTrustForm(ledger: ledger),
-                          ),
-                        ),
+                  onPressed: addHost,
                 ),
               ],
             ),

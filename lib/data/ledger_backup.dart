@@ -137,10 +137,11 @@ final class LedgerBackupSnapshot {
     final payments = rows('payments', _backupPaymentColumns);
     final periods = rows('service_periods', _backupPeriodColumns);
     final fx = _backupObject(root['fx'], _backupFxColumns);
+    // SQLite's built-in NOCASE folds ASCII, not arbitrary Unicode.
     String fold(String name) =>
         name.replaceAllMapped(RegExp('[A-Z]'), (m) => m[0]!.toLowerCase());
     final providerNames = <String>{}, catalogIds = <String>{};
-    final providerById = <String, Map<String, Object?>>{};
+    final providerIds = <String>{};
     for (final row in providers) {
       _backupText(row, 'name', max: 80, nonempty: true);
       _backupText(row, 'catalog_id', max: 40, nullable: true, nonempty: true);
@@ -154,21 +155,16 @@ final class LedgerBackupSnapshot {
                   !catalogIds.add(catalogId)))) {
         throw LocalizedFormatException((l10n) => l10n.backupInvalidFields);
       }
-      providerById[row['id'] as String] = row;
+      providerIds.add(row['id'] as String);
     }
     final names = <String>{};
     for (final row in groups) {
       _backupText(row, 'name', max: 40, nonempty: true);
       _backupInt(row, 'position', max: 1000000);
       final name = row['name'] as String;
-      // SQLite's built-in NOCASE folds ASCII, not arbitrary Unicode.
-      final folded = name.replaceAllMapped(
-        RegExp('[A-Z]'),
-        (m) => m[0]!.toLowerCase(),
-      );
       if (name == legacyReservedGroupName ||
           name != name.trim() ||
-          !names.add(folded)) {
+          !names.add(fold(name))) {
         throw LocalizedFormatException((l10n) => l10n.backupGroupNameConflict);
       }
     }
@@ -203,7 +199,7 @@ final class LedgerBackupSnapshot {
       _backupText(row, 'resources_json', max: 4096, nullable: true);
       _backupText(row, 'provider_id', max: 160, nullable: true, nonempty: true);
       if (row['provider_id'] != null &&
-          !providerById.containsKey(row['provider_id'])) {
+          !providerIds.contains(row['provider_id'])) {
         throw LocalizedFormatException((l10n) => l10n.backupInvalidServer);
       }
       // Strict decoding also prevents private/unknown fields from hitchhiking

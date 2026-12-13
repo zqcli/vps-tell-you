@@ -446,20 +446,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Power on from the provider’s panel, not SSH. Restarting or shutting down doesn’t stop provider billing.';
 
   @override
-  String get uiTabsCalculatorTile =>
-      'Estimate on its own or from a server; export a privacy-safe image';
-
-  @override
-  String get uiTabsSshTile => 'Choose a saved server';
-
-  @override
   String get uiTabsTcpTile => 'Check one host and port';
-
-  @override
-  String get uiTabsSnippetsTile => 'Saved commands, inserted as a draft';
-
-  @override
-  String get uiTabsPowerTile => 'Restart or shut down over SSH';
 
   @override
   String get uiTabsLedgerSection => 'Ledger';
@@ -469,9 +456,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uiTabsPreferencesSection => 'Preferences';
-
-  @override
-  String get uiTabsDataSection => 'Data';
 
   @override
   String get uiTabsNotifyAllowed => 'Allowed';
@@ -682,9 +666,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localExpiryReminders => 'Expiry Reminders';
 
   @override
-  String get back => 'Back';
-
-  @override
   String get recordMissingReload =>
       'This record no longer exists. Go back and reload.';
 
@@ -752,15 +733,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cancel => 'Cancel';
-
-  @override
-  String get confirm => 'OK';
-
-  @override
-  String get hour => 'Hour';
-
-  @override
-  String get minute => 'Minute';
 
   @override
   String get reminderDstHelp =>
@@ -994,20 +966,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get archivedRecords => 'Archived Records';
 
   @override
-  String get keysSecurity => 'Keys & Security';
-
-  @override
-  String get keysSecurityDescription =>
-      'Credentials, SSH settings, and host trust';
-
-  @override
   String get currenciesReferenceRates => 'Currencies & Reference Rates';
 
   @override
   String get notSet => 'Not set';
-
-  @override
-  String get notificationAccess => 'Notification Access';
 
   @override
   String get backupExclusionsSummary =>
@@ -1457,9 +1419,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get financeNewDue => 'New due date';
 
   @override
-  String get financeNewDueHint => 'Must match cycles';
-
-  @override
   String get financePaymentRenewalNote =>
       'The amount paid won’t change the renewal price.';
 
@@ -1498,9 +1457,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financeRecordedPaidTotal => 'Total recorded payments';
-
-  @override
-  String get financePaymentDetails => 'Payment breakdown';
 
   @override
   String get financeNoPaymentsInRange =>
@@ -1635,12 +1591,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get financeRecentPayments => 'Payment Records';
-
-  @override
-  String get financeUnrecordedNotZero => 'No records in the last 30 days';
-
-  @override
   String get financeMonthlyDistribution => 'Monthly breakdown';
 
   @override
@@ -1664,9 +1614,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get financeValueDetail => 'Remaining Value Details';
-
-  @override
-  String get financeIncompleteDetail => 'Check Costs & Due Dates';
 
   @override
   String get financeMeteredValueNa =>
@@ -1901,17 +1848,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get r3FinancePeriodAll => 'All time';
 
   @override
-  String r3FinanceRecentSub(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count payments',
-      one: '1 payment',
-    );
-    return 'Last 30 days · $_temp0';
-  }
-
-  @override
   String get r3FinanceTimelineStart => 'Period start';
 
   @override
@@ -1972,11 +1908,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String financeCycleEndError(String date) {
-    return 'The selected cycles must end on $date';
-  }
-
-  @override
   String financeCycleCountOption(int count, int months) {
     String _temp0 = intl.Intl.pluralLogic(
       months,
@@ -1985,16 +1916,6 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 month',
     );
     return '$count × $_temp0';
-  }
-
-  @override
-  String financeExtendFromDue(String date) {
-    return 'Whole cycles from the current due date, $date';
-  }
-
-  @override
-  String financeNextRenewalPrice(String billing, String currency) {
-    return 'Next renewal price: $billing';
   }
 
   @override
@@ -2053,28 +1974,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String financeRenewalEventNote(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count prepaid renewals',
-      one: '1 prepaid renewal',
-    );
-    return '$_temp0 · Today and the next 29 days';
-  }
-
-  @override
-  String financeIncompleteCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count servers with incomplete costs / expired service',
-      one: '1 server with incomplete costs / expired service',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String financeSliceLabel(String label, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2091,20 +1990,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uiFinanceTileRemaining => 'Remaining value';
-
-  @override
-  String get uiFinanceTileRenewals => 'Renewals in 30 days';
-
-  @override
-  String uiFinanceBannerMissingFx(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count amounts have no exchange rate and are left out of totals',
-      one: '1 amount has no exchange rate and is left out of totals',
-    );
-    return '$_temp0';
-  }
 
   @override
   String uiFinanceGapMissingFx(int count) {
@@ -2150,13 +2035,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uiFinanceForecastBasis => 'At current renewal prices';
-
-  @override
-  String get uiFinanceToolsHeader => 'Records & tools';
-
-  @override
-  String get uiFinanceFootnote =>
-      'Uses renewal prices and manual rates. For reference only; not actual bills.';
 
   @override
   String get uiFinanceVoidedPill => 'Deleted';
@@ -2760,11 +2638,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverCostDateUnknown => 'Cost / due date unknown';
 
   @override
-  String serverLedgerCount(String p0) {
-    return 'Servers: $p0 · Local ledger';
-  }
-
-  @override
   String get serverAdd => 'Add Server';
 
   @override
@@ -2791,9 +2664,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverViewDemo => 'View Demo Data First';
 
   @override
-  String get serverSearchHint => 'Search servers';
-
-  @override
   String get serverAll => 'All';
 
   @override
@@ -2806,12 +2676,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverFilterSelectedSuffix => ' · Applied';
-
-  @override
-  String get serverExpiryNeedsCheck => 'Due dates need checking';
-
-  @override
-  String get serverFavoriteServers => 'Favorite servers';
 
   @override
   String get serverAllServers => 'All servers';
@@ -3031,9 +2895,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverEditHardware => 'Edit Hardware';
 
   @override
-  String get serverCostExpiry => 'Costs and due date';
-
-  @override
   String get serverMonthlyEstimate => 'Monthly cost estimate';
 
   @override
@@ -3041,17 +2902,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverRenewalCycle => 'Renewal cycle';
-
-  @override
-  String serverMonths(int p0) {
-    String _temp0 = intl.Intl.pluralLogic(
-      p0,
-      locale: localeName,
-      other: '$p0 months',
-      one: '1 month',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get serverUnknown => 'Unknown';
@@ -3082,16 +2932,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverRecordPayment => 'Record Payment';
 
   @override
-  String get serverConnectionsControl => 'Connections and controls';
-
-  @override
-  String get serverSshSettings => 'SSH Connection Settings';
-
-  @override
-  String get serverSshSettingsDescription =>
-      'Connection address, port, username, and credentials';
-
-  @override
   String get serverConnectSsh => 'Connect with SSH';
 
   @override
@@ -3108,9 +2948,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String serverSavedMetadata(String p0, String p1) {
     return 'Saved locally: $p0\nServer ID: $p1';
   }
-
-  @override
-  String get uiDetailCopy => 'Copy';
 
   @override
   String get uiDetailMenuValuation => 'Use for Remaining-Value Estimate';
@@ -3145,26 +2982,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get uiDetailHostKeyFirstUse => 'Verify on first use';
 
   @override
-  String get uiDetailNotConfigured => 'Not set up';
-
-  @override
-  String get uiDetailNeedSshTitle => 'SSH isn’t set up';
-
-  @override
-  String uiDetailNeedSshMessage(String name) {
-    return 'Set the address, port, username, and credential for $name before connecting or using power actions.';
-  }
-
-  @override
-  String get uiDetailGoConfigure => 'Set Up';
-
-  @override
   String get uiDetailArchivedUnavailable =>
       'This action isn’t available for archived servers.';
-
-  @override
-  String get uiDetailNotPrepaid =>
-      'Only prepaid servers can record renewal payments.';
 
   @override
   String get uiDetailCannotRenew =>
@@ -3173,12 +2992,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get uiDetailReadOnly =>
       'Local data is still loading or busy, so you can’t record a payment right now. Reload first.';
-
-  @override
-  String get uiDetailQuickSsh => 'SSH';
-
-  @override
-  String get uiDetailQuickPayment => 'Payment';
 
   @override
   String get uiDetailQuickPower => 'Power';
@@ -3320,12 +3133,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uiFormVcpuIncrease => 'Increase vCPU';
-
-  @override
-  String get uiFormCollapse => 'Collapse hardware details';
-
-  @override
-  String get uiFormExpand => 'Expand hardware details';
 
   @override
   String get uiFormMemory => 'Memory';
@@ -3597,10 +3404,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get connectionTemporaryChangesHelp =>
       'Changes apply once. Passwords and private keys come from saved credentials. The system limits background sessions, usually to about 30 seconds. For long tasks, use tmux or screen on the server.';
-
-  @override
-  String get connectionSnippetDraftOnly =>
-      'The snippet goes into a separate draft. Connecting, verification, and authentication never send it.';
 
   @override
   String get connectionPowerAfterConnect =>
@@ -4442,13 +4245,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get r3SftpRetry => 'Try Again';
-
-  @override
-  String get r3SftpChooseCredential =>
-      'Choose a credential in the SSH settings first.';
-
-  @override
-  String get r3SftpSshSettings => 'SSH Settings';
 
   @override
   String get r3SftpLoadFailed => 'Couldn’t load this folder';
@@ -5675,9 +5471,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get r13ProxiesTitle => 'Proxies';
 
   @override
-  String get r13ProxiesSubtitle => 'SOCKS5, HTTP and HTTPS';
-
-  @override
   String r13ProxyCount(int count) {
     return 'Saved proxies · $count';
   }
@@ -5956,9 +5749,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get r20FxRatesSection => 'Reference rates';
-
-  @override
-  String get r20ToolsTcpTile => 'TCP Test';
 
   @override
   String get r20PeriodShortMonth => 'mo';

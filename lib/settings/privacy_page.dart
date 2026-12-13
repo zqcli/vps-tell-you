@@ -39,14 +39,6 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage> {
     blocks = (widget.load ?? _loadAsset)(next).then(parseDoc);
   }
 
-  Future<void> _copyLink(BuildContext context) async {
-    final language = Localizations.localeOf(context).languageCode;
-    await Clipboard.setData(ClipboardData(text: privacyUrl(language)));
-    if (context.mounted) {
-      showAppToast(context, context.l10n.r18PrivacyLinkCopied);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -59,7 +51,8 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage> {
           icon: Icons.link,
           title: l10n.r18PrivacyCopyLink,
           subtitle: url.replaceFirst('https://', ''),
-          onTap: () => _copyLink(context),
+          onTap: () =>
+              copyAboutLink(context, url, (l10n) => l10n.r18PrivacyLinkCopied),
         ),
       ],
     );

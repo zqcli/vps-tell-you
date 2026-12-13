@@ -113,8 +113,10 @@ class TerminalStatusPill extends StatelessWidget {
         scheme.theme.green,
         scheme.theme.green.withValues(alpha: .15),
       ),
-      SshStatus.connecting || SshStatus.verifying || SshStatus.authenticating =>
-        (scheme.theme.yellow, scheme.theme.yellow.withValues(alpha: .15)),
+      _ when status.isConnecting => (
+        scheme.theme.yellow,
+        scheme.theme.yellow.withValues(alpha: .15),
+      ),
       SshStatus.failed => (
         scheme.theme.red,
         scheme.theme.red.withValues(alpha: .15),

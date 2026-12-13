@@ -5,7 +5,7 @@ import '../core/app_theme.dart';
 import '../core/ui/ui.dart';
 import '../finance/fx_page.dart';
 import '../l10n/locale_preference.dart';
-import '../providers/provider_pages.dart';
+import '../providers/provider_lists.dart';
 import '../security/proxy_pages.dart';
 import '../security/security_pages.dart';
 import '../servers/ledger_controller.dart';

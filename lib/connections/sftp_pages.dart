@@ -63,7 +63,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
   SftpException? _loadError;
   SftpSort _sort = SftpSort.name;
   bool _showHidden = false;
-  int _limit = _pageSize, _working = 0, _loadSeq = 0;
+  int _limit = _pageSize, _working = 0;
   String _requested = '/';
   _DirectoryLoad? _directoryLoad;
   bool _displayedDirectoryDirty = false;
@@ -174,7 +174,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
       current.dirty = true;
       return current.done;
     }
-    final request = _DirectoryLoad(path, ++_loadSeq);
+    final request = _DirectoryLoad(path);
     _directoryLoad = request;
     _requested = path;
     return request.done = _loadDirectory(request);
@@ -188,7 +188,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
         setState(() => _loading = true);
         try {
           final list = await _session.list(path);
-          if (!mounted || request.seq != _loadSeq) return;
+          if (!mounted || !identical(_directoryLoad, request)) return;
           final scroll = PrimaryScrollController.maybeOf(context);
           final changed = path != _path;
           setState(() {
@@ -203,7 +203,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
           });
           if (changed && scroll != null && scroll.hasClients) scroll.jumpTo(0);
         } on SftpException catch (problem) {
-          if (!mounted || request.seq != _loadSeq) return;
+          if (!mounted || !identical(_directoryLoad, request)) return;
           if (_isLost(problem)) return _markEnded();
           setState(() {
             _loading = false;
@@ -219,7 +219,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
         // Changes during this listing need one follow-up, not another listing
         // per completed upload. Navigation still supersedes the old request.
       } while (mounted &&
-          request.seq == _loadSeq &&
+          identical(_directoryLoad, request) &&
           request.dirty &&
           !_closing &&
           !_ended);
@@ -991,9 +991,8 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
 }
 
 class _DirectoryLoad {
-  _DirectoryLoad(this.path, this.seq);
+  _DirectoryLoad(this.path);
   final String path;
-  final int seq;
   late final Future<void> done;
   bool dirty = false;
 }

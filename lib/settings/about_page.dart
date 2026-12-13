@@ -39,21 +39,6 @@ class AboutPage extends StatelessWidget {
   void _push(BuildContext context, WidgetBuilder builder) =>
       Navigator.push<void>(context, MaterialPageRoute(builder: builder));
 
-  Future<void> _copyRepo(BuildContext context) async {
-    await Clipboard.setData(const ClipboardData(text: kRepoUrl));
-    if (context.mounted) {
-      showAppToast(context, context.l10n.r11AboutRepoCopied);
-    }
-  }
-
-  Future<void> _copySupport(BuildContext context) async {
-    final language = Localizations.localeOf(context).languageCode;
-    await Clipboard.setData(ClipboardData(text: supportUrl(language)));
-    if (context.mounted) {
-      showAppToast(context, context.l10n.r18SupportLinkCopied);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -127,14 +112,22 @@ class AboutPage extends StatelessWidget {
               key: const ValueKey('about-support'),
               icon: Icons.help_outline,
               title: l10n.r18AboutSupport,
-              onTap: () => _copySupport(context),
+              onTap: () => copyAboutLink(
+                context,
+                supportUrl(Localizations.localeOf(context).languageCode),
+                (l10n) => l10n.r18SupportLinkCopied,
+              ),
             ),
             AppRow(
               key: const ValueKey('about-source'),
               icon: Icons.code,
               title: l10n.r11AboutSourceCode,
               subtitle: kRepoDisplay,
-              onTap: () => _copyRepo(context),
+              onTap: () => copyAboutLink(
+                context,
+                kRepoUrl,
+                (l10n) => l10n.r11AboutRepoCopied,
+              ),
             ),
             AppRow(
               key: const ValueKey('about-license'),

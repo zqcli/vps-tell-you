@@ -10,7 +10,6 @@ import '../servers/server_detail.dart';
 import '../servers/server_record.dart';
 import 'finance_math.dart';
 import 'finance_models.dart';
-import 'finance_page.dart' show showFinanceRules;
 import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
 import 'payment_pages.dart';
@@ -444,9 +443,12 @@ class _RenewalsPageState extends State<RenewalsPage> {
           : forecast?.total ?? aggregateAmounts(const <FinanceAmount>[], c.fx);
       final expired = month == null ? scope.expired : const <ServerRecord>[];
       List<Widget> amountViews(FinanceTotal amount, {bool compact = false}) => [
-        if ((!amount.complete || scope.renewalEligibilityUnknown) &&
-            amount.covered > 0)
-          Text(l10n.r21FinanceKnownPart, style: context.footnoteStyle),
+        if (amount.knownPartLabel(
+              l10n,
+              eligibilityUnknown: scope.renewalEligibilityUnknown,
+            )
+            case final label?)
+          Text(label, style: context.footnoteStyle),
         FinanceTotalView(
           total: amount,
           fx: c.fx,

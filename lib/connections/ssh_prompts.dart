@@ -159,9 +159,9 @@ class VerifyHostDialogState extends State<VerifyHostDialog> {
             children: [
               SelectableText(
                 context.l10n.terminalHostIdentity(
-                  (identity.host).toString(),
-                  (identity.port).toString(),
-                  (identity.algorithm).toString(),
+                  identity.host,
+                  identity.port.toString(),
+                  identity.algorithm,
                 ),
               ),
               const SizedBox(height: 12),
@@ -308,7 +308,7 @@ class KeyPassphraseDialogState extends State<KeyPassphraseDialog>
           ),
           Text(
             context.l10n.terminalCredentialName(
-              (escapedCommandPreview(widget.credentialName)).toString(),
+              escapedCommandPreview(widget.credentialName),
             ),
           ),
           InfoNote(context.l10n.terminalPassphraseHelp),

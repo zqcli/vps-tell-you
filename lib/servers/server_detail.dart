@@ -153,23 +153,21 @@ class ServerDetail extends StatelessWidget {
     final blocked = s.archived || s.isDemo;
     final config = security.needsReload ? null : security.configFor(s.id);
     final primary = s.primaryAddress;
+    final targetHost = config == null ? null : _hostKey(config.host);
     final shared =
-        config != null &&
+        targetHost != null &&
         primary.isNotEmpty &&
-        _hostKey(primary) == _hostKey(config.host);
+        _hostKey(primary) == targetHost;
+    final savedHost = s.host.isEmpty ? null : _hostKey(s.host);
     final legacy =
-        s.host.isNotEmpty &&
+        savedHost != null &&
         ![
           s.resources?.ip,
           s.resources?.ipv6,
           s.resources?.hostname,
-        ].whereType<String>().any((a) => _hostKey(a) == _hostKey(s.host));
+        ].whereType<String>().any((a) => _hostKey(a) == savedHost);
     final savedOnly = legacy && s.host == primary;
-    final sharedLegacy =
-        legacy &&
-        !savedOnly &&
-        config != null &&
-        _hostKey(s.host) == _hostKey(config.host);
+    final sharedLegacy = legacy && !savedOnly && savedHost == targetHost;
     final sharedLabel = sharedLegacy
         ? '${l10n.r7DetailSavedAddress} · ${l10n.r22DetailTarget}'
         : shared
@@ -187,11 +185,7 @@ class ServerDetail extends StatelessWidget {
     final missingProxy = config?.proxyId != null && proxy == null;
     final target = config == null
         ? null
-        : formatUserHostPort(
-            config.username,
-            _hostKey(config.host),
-            config.port,
-          );
+        : formatUserHostPort(config.username, targetHost!, config.port);
     void configure() => _openSshConfiguration(context, s);
 
     Widget copy(String host, bool saved) => IconButton(
@@ -382,10 +376,11 @@ class ServerDetail extends StatelessWidget {
     final l10n = context.l10n;
     final security = controller.security;
     final config = security.needsReload ? null : security.configFor(s.id);
+    final targetHost = config == null ? null : _hostKey(config.host);
     final trusted =
         config != null &&
         security.hostTrusts.any(
-          (t) => t.port == config.port && t.host == _hostKey(config.host),
+          (t) => t.port == config.port && t.host == targetHost,
         );
     final blocked = s.archived || s.isDemo;
     return AppSection(

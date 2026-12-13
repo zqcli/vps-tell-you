@@ -61,6 +61,7 @@ class _CredentialFormState extends State<CredentialForm>
   bool validationAttempted = false;
 
   SecurityController get security => widget.ledger.security;
+  bool get busy => saving || picking || pasting;
   @override
   void initState() {
     super.initState();
@@ -184,7 +185,7 @@ class _CredentialFormState extends State<CredentialForm>
   }
 
   Future<void> save() async {
-    if (saving || picking || pasting) return;
+    if (busy) return;
     final l10n = context.l10n;
     setState(() => validationAttempted = true);
     if (nameError(l10n) != null ||
@@ -226,7 +227,12 @@ class _CredentialFormState extends State<CredentialForm>
       final l10n = context.l10n;
       final isPassword = widget.kind == CredentialKind.password;
       final isKey = widget.kind == CredentialKind.privateKey;
-      final busy = saving || picking || pasting;
+      final usernameLabel = isPassword
+          ? l10n.securityDefaultLoginUsername
+          : l10n.securityOptionalDefaultUsername;
+      final secretLabel = isPassword
+          ? l10n.securityLoginPassword
+          : l10n.securityPrivateKeyContent;
       final impacts = widget.existing == null
           ? const <SshConfiguration>[]
           : security.referencesTo(widget.existing!.id);
@@ -277,9 +283,7 @@ class _CredentialFormState extends State<CredentialForm>
                   ),
                 ),
                 AppFormRow(
-                  label: isPassword
-                      ? l10n.securityDefaultLoginUsername
-                      : l10n.securityOptionalDefaultUsername,
+                  label: usernameLabel,
                   required: isPassword,
                   errorText: usernameError(l10n),
                   child: AppTextField(
@@ -288,9 +292,7 @@ class _CredentialFormState extends State<CredentialForm>
                     enabled: !saving,
                     maxLength: 64,
                     autocorrect: false,
-                    label: isPassword
-                        ? l10n.securityDefaultLoginUsername
-                        : l10n.securityOptionalDefaultUsername,
+                    label: usernameLabel,
                     onChanged: (_) => setState(() => dirty = true),
                   ),
                 ),
@@ -323,9 +325,7 @@ class _CredentialFormState extends State<CredentialForm>
                   : l10n.securityKeepSecretHidden,
               children: [
                 AppFormRow(
-                  label: isPassword
-                      ? l10n.securityLoginPassword
-                      : l10n.securityPrivateKeyContent,
+                  label: secretLabel,
                   required: widget.existing == null,
                   errorText: secretError(l10n),
                   child: AppTextField(
@@ -339,9 +339,7 @@ class _CredentialFormState extends State<CredentialForm>
                     enableSuggestions: false,
                     enableIMEPersonalizedLearning: false,
                     autofillHints: const [],
-                    label: isPassword
-                        ? l10n.securityLoginPassword
-                        : l10n.securityPrivateKeyContent,
+                    label: secretLabel,
                     onChanged: (_) => setState(() => dirty = true),
                   ),
                 ),

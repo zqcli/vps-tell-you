@@ -22,18 +22,11 @@ Future<String?> showServerPicker(
 }) {
   String target(ServerRecord s) => sshHosts?[s.id] ?? s.primaryAddress;
   final targetLabel = sshHosts == null ? null : context.l10n.uiConnTarget;
-  final names = <String>{};
-  final duplicates = <String>{};
-  for (final server in servers) {
-    final name = foldSearch(server.name.trim());
-    if (!names.add(name)) duplicates.add(name);
-  }
+  final duplicates = serversByRepeatedName(servers, foldSearch);
   final groups = <(String, String), List<ServerRecord>>{};
-  if (duplicates.isNotEmpty) {
-    for (final server in servers) {
-      final name = foldSearch(server.name.trim());
-      if (!duplicates.contains(name)) continue;
-      final key = (name, foldSearch(target(server)));
+  for (final entry in duplicates.entries) {
+    for (final server in entry.value) {
+      final key = (entry.key, foldSearch(target(server)));
       (groups[key] ??= []).add(server);
     }
   }
@@ -61,13 +54,13 @@ Future<String?> showServerPicker(
 
   AppPickerOption<String> option(ServerRecord s, String query) {
     final subtitle = serverSubtitle?.call(s);
-    final duplicate = duplicates.contains(foldSearch(s.name.trim()));
+    final duplicate = duplicates.containsKey(foldSearch(s.name.trim()));
     final details = <String>{};
     if (subtitle == null || duplicate || query.isNotEmpty) {
       final host = target(s);
       final address = query.isEmpty || foldSearch(host).contains(query)
           ? host
-          : _addresses(s).firstWhere(
+          : s.addressFields.firstWhere(
               (a) => foldSearch(a).contains(query),
               orElse: () => host,
             );
@@ -113,13 +106,6 @@ Future<String?> showServerPicker(
   );
 }
 
-Iterable<String> _addresses(ServerRecord s) => [
-  s.resources?.ip,
-  s.resources?.ipv6,
-  s.resources?.hostname,
-  s.host,
-].whereType<String>();
-
 class _ServerSearch extends StatefulWidget {
   const _ServerSearch({
     required this.title,
@@ -162,7 +148,11 @@ class _ServerSearchState extends State<_ServerSearch> {
             final fields = searchText.putIfAbsent(
               s.id,
               () => foldSearch(
-                [s.name, ..._addresses(s), ?widget.sshHosts?[s.id]].join('\n'),
+                [
+                  s.name,
+                  ...s.addressFields,
+                  ?widget.sshHosts?[s.id],
+                ].join('\n'),
               ),
             );
             return fields.contains(text);

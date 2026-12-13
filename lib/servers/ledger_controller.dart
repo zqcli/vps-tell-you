@@ -19,6 +19,8 @@ import '../settings/reminder_scheduler.dart';
 import 'server_list_state.dart';
 import 'server_record.dart';
 
+part 'server_list_index.dart';
+
 class LedgerController extends ChangeNotifier {
   LedgerController(
     this.store, {
@@ -223,8 +225,10 @@ class LedgerController extends ChangeNotifier {
   /// so lists of hundreds of providers stay cheap.
   Map<String, List<ServerRecord>> get providerUsage => _index.usage;
 
+  ProviderRecord? providerById(String? id) => _index.providerById[id];
+
   ProviderRecord? providerFor(ServerRecord server) =>
-      _index.providerById[server.providerId];
+      providerById(server.providerId);
 
   ProviderRecord? localProviderForCatalog(String catalogId) =>
       providers.where((p) => p.catalogId == catalogId).firstOrNull;
@@ -256,6 +260,7 @@ class LedgerController extends ChangeNotifier {
   List<ServerRecord> get visible => projection.rows;
 
   ServerListProjection get projection {
+    final day = today;
     final key = (
       // Group names and positions only affect the grouped presentation.
       // Membership is on each record; search also depends on provider names.
@@ -265,14 +270,10 @@ class LedgerController extends ChangeNotifier {
       listState.dueFilter,
       listState.sort,
       listState.groupFilter,
-      today,
+      day,
     );
     if (key != _visibleKey) {
-      _projection = _project(
-        listState.groupFilter,
-        listState.dueFilter,
-        key.$7,
-      );
+      _projection = _index.project(listState, day);
       _visibleKey = key;
     }
     return _projection;
@@ -283,95 +284,7 @@ class LedgerController extends ChangeNotifier {
   int countMatching({required String? group, required DueFilter due}) =>
       group == listState.groupFilter && due == listState.dueFilter
       ? projection.rows.length
-      : _project(group, due, today, preview: true).rows.length;
-
-  ServerListProjection _project(
-    String? groupFilter,
-    DueFilter dueFilter,
-    LedgerDate today, {
-    bool preview = false,
-  }) {
-    final filter = listState.categoryFor(dueFilter);
-    final query = listState.search.trim().toLowerCase();
-    // A pasted IPv6 in any spelling also finds its canonical stored form.
-    final address = NetAddress.tryParse(query);
-    final canonicalQuery = address?.isIpv6 == true
-        ? address!.host.toLowerCase()
-        : null;
-    final index = _index;
-    final daysById = index.dueDays(today);
-    final result = ServerListProjection();
-    int? nextDays;
-    final upcoming = <ServerRecord>[];
-    for (var i = 0; i < index.active.length; i++) {
-      final s = index.active[i];
-      if (groupFilter != null && (s.groupId ?? '') != groupFilter) continue;
-      if (query.isNotEmpty) {
-        final hit = index.searchFields[i]
-            .where(
-              (entry) =>
-                  entry.lower.contains(query) ||
-                  (canonicalQuery != null &&
-                      entry.field == ServerRowField.address &&
-                      (entry.lower.contains(canonicalQuery) ||
-                          entry.canonical == canonicalQuery)),
-            )
-            .firstOrNull;
-        if (hit == null) continue;
-        if (!preview) {
-          result.matches[s.id] = (field: hit.field, value: hit.value);
-        }
-      }
-      final days = daysById[s.id];
-      final status = switch (days) {
-        null => s.billing == BillingKind.metered ? null : DueFilter.unknown,
-        < 0 => DueFilter.overdue,
-        < 30 => DueFilter.next30,
-        _ => null,
-      };
-      if (status == DueFilter.unknown) result.unknown++;
-      if (dueFilter != DueFilter.all && dueFilter != status) continue;
-      result.total++;
-      if (s.favorite) result.favorites++;
-      if (status == DueFilter.overdue) result.overdue++;
-      if (status == DueFilter.next30) result.upcoming++;
-      if (filter == ServerFilter.favorites && !s.favorite) continue;
-      if (filter == ServerFilter.pending) {
-        if (status == DueFilter.next30) {
-          upcoming.add(s);
-          continue;
-        }
-        if (status != DueFilter.overdue) {
-          if (days != null && (nextDays == null || days < nextDays)) {
-            nextDays = days;
-            result.nextDate = s.dueDate;
-          }
-          continue;
-        }
-      }
-      result.rows.add(s);
-    }
-    int compare(ServerRecord a, ServerRecord b) {
-      final result = switch (listState.sort) {
-        ServerSort.favorites => (b.favorite ? 1 : 0).compareTo(
-          a.favorite ? 1 : 0,
-        ),
-        ServerSort.due => (daysById[a.id] ?? 1 << 30).compareTo(
-          daysById[b.id] ?? 1 << 30,
-        ),
-        ServerSort.name => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-        ServerSort.updated => b.updatedAt.compareTo(a.updatedAt),
-      };
-      return result != 0 ? result : a.name.compareTo(b.name);
-    }
-
-    if (!preview) {
-      result.rows.sort(compare);
-      upcoming.sort(compare);
-    }
-    result.rows.addAll(upcoming);
-    return result;
-  }
+      : _index.countMatching(listState, today, group, due);
 
   Future<void> refresh() async {
     final languageRevision = _languageRevision;
@@ -497,155 +410,6 @@ class LedgerController extends ChangeNotifier {
       busy = false;
       notifyListeners();
     }
-  }
-}
-
-/// Segment counts include group, search and status; the missing-data link
-/// replaces status. Agenda rows are split at [overdue] even after reordering.
-class ServerListProjection {
-  final rows = <ServerRecord>[];
-  final matches = <String, ({ServerRowField field, String value})>{};
-  int total = 0, favorites = 0, overdue = 0, upcoming = 0, unknown = 0;
-  LedgerDate? nextDate;
-}
-
-enum ServerRowField {
-  name,
-  group,
-  purpose,
-  provider,
-  region,
-  address,
-  historicalVendor,
-}
-
-/// Lookup tables over one snapshot of the records, groups and providers.
-class _LedgerIndex {
-  _LedgerIndex(this.records, this.providers, this.groups)
-    : active = List.unmodifiable(records.where((s) => !s.archived)),
-      archived = List.unmodifiable(records.where((s) => s.archived)),
-      byId = {for (final s in records) s.id: s},
-      groupNames = {for (final g in groups) g.id: g.name},
-      providerById = {for (final p in providers) p.id: p} {
-    for (final s in records) {
-      if (s.providerId != null) (usage[s.providerId!] ??= []).add(s);
-    }
-  }
-  final List<ServerRecord> records;
-  final List<ProviderRecord> providers;
-  final List<ServerGroup> groups;
-  final Map<String, String> groupNames;
-  final List<ServerRecord> active;
-  final List<ServerRecord> archived;
-  final Map<String, ServerRecord> byId;
-  final Map<String, ProviderRecord> providerById;
-  final Map<String, List<ServerRecord>> usage = {};
-
-  LedgerDate? _day;
-  late Map<String, int> _days;
-  Map<String, int> dueDays(LedgerDate today) {
-    if (today != _day) {
-      _days = {
-        for (final s in active) s.id: ?LedgerController._dueIn(s, today),
-      };
-      _day = today;
-    }
-    return _days;
-  }
-
-  // A third sibling with a different group must not hide a collision between
-  // the other two. Only reveal an address within an otherwise identical set.
-  late final identifiers = _rowIdentifiers();
-  Map<String, String> _rowIdentifiers() {
-    final siblings =
-        <(String, String?, String, String, String?), List<ServerRecord>>{};
-    for (final s in active) {
-      final name = s.name.trim().toLowerCase();
-      if (!differences.containsKey(name)) continue;
-      final key = (
-        name,
-        groupNames[s.groupId],
-        s.purpose.trim(),
-        s.region.trim(),
-        providerById[s.providerId]?.name,
-      );
-      (siblings[key] ??= []).add(s);
-    }
-    final result = <String, String>{};
-    for (final records in siblings.values) {
-      if (records.length < 2) continue;
-      final addresses = <String, int>{};
-      final suffixes = <String, int>{};
-      String suffix(String id) =>
-          id.length > 8 ? id.substring(id.length - 8) : id;
-      for (final s in records) {
-        final address = s.primaryAddress.toLowerCase();
-        addresses[address] = (addresses[address] ?? 0) + 1;
-        final id = suffix(s.id);
-        suffixes[id] = (suffixes[id] ?? 0) + 1;
-      }
-      for (final s in records) {
-        final address = s.primaryAddress;
-        final id = suffix(s.id);
-        result[s.id] =
-            address.isNotEmpty && addresses[address.toLowerCase()] == 1
-            ? address
-            : '#${suffixes[id] == 1 ? id : s.id}';
-      }
-    }
-    return result;
-  }
-
-  late final differences = _nameDifferences();
-  Map<String, Set<ServerRowField>> _nameDifferences() {
-    final first = <String, ServerRecord>{};
-    final result = <String, Set<ServerRowField>>{};
-    for (final s in active) {
-      final key = s.name.trim().toLowerCase();
-      final other = first.putIfAbsent(key, () => s);
-      if (identical(s, other)) continue;
-      final fields = result[key] ??= {};
-      if (s.groupId != other.groupId) fields.add(ServerRowField.group);
-      if (s.purpose != other.purpose) fields.add(ServerRowField.purpose);
-      if (s.region != other.region) fields.add(ServerRowField.region);
-      if (providerById[s.providerId]?.name !=
-          providerById[other.providerId]?.name) {
-        fields.add(ServerRowField.provider);
-      }
-    }
-    return result;
-  }
-
-  // Preserve the original display value. A query must fit within one field;
-  // joining fields with spaces can invent a phrase that no field contains.
-  late final searchFields = [for (final s in active) _fields(s)];
-  List<({ServerRowField field, String value, String lower, String? canonical})>
-  _fields(ServerRecord s) {
-    final provider = providerById[s.providerId]?.name;
-    final vendor = s.vendor.trim();
-    return [
-      for (final (field, value) in [
-        (ServerRowField.provider, provider),
-        (ServerRowField.region, s.region),
-        (ServerRowField.purpose, s.purpose),
-        (ServerRowField.name, s.name),
-        (ServerRowField.address, s.resources?.ip),
-        (ServerRowField.address, s.resources?.ipv6),
-        (ServerRowField.address, s.resources?.hostname),
-        (ServerRowField.address, s.host),
-        if (vendor != legacyUnknownVendor && vendor != provider)
-          (ServerRowField.historicalVendor, vendor),
-      ])
-        if (value != null && value.isNotEmpty)
-          (
-            field: field,
-            value: value,
-            lower: value.toLowerCase(),
-            canonical: field == ServerRowField.address && value.contains(':')
-                ? NetAddress.tryParse(value)?.host.toLowerCase()
-                : null,
-          ),
-    ];
   }
 }
 

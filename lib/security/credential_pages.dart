@@ -9,7 +9,6 @@ import '../servers/server_detail.dart';
 import 'credential_form.dart';
 import 'security_controller.dart';
 import 'security_models.dart';
-import 'security_route_observer.dart';
 import 'security_widgets.dart';
 
 class CredentialDetailPage extends StatefulWidget {
@@ -24,49 +23,10 @@ class CredentialDetailPage extends StatefulWidget {
   State<CredentialDetailPage> createState() => _CredentialDetailPageState();
 }
 
-class _CredentialDetailPageState extends State<CredentialDetailPage>
-    with WidgetsBindingObserver, RouteAware {
-  bool foreground = true;
-  ModalRoute<dynamic>? subscribedRoute;
+class _CredentialDetailPageState
+    extends SecretRevealState<CredentialDetailPage> {
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final route = ModalRoute.of(context);
-    if (route != subscribedRoute) {
-      securityRouteObserver.unsubscribe(this);
-      subscribedRoute = route;
-      if (route != null) securityRouteObserver.subscribe(this, route);
-    }
-  }
-
-  @override
-  void didPushNext() => security.hideSensitive();
-  @override
-  void didPop() => security.hideSensitive();
   SecurityController get security => widget.ledger.security;
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    setState(() => foreground = state == AppLifecycleState.resumed);
-    if (state != AppLifecycleState.resumed) {
-      security.hideSensitive(
-        cancelAuthentication: state != AppLifecycleState.inactive,
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    securityRouteObserver.unsubscribe(this);
-    security.hideSensitive();
-    super.dispose();
-  }
 
   Future<void> copyFingerprint(BuildContext context, String fingerprint) async {
     var copied = true;
@@ -94,12 +54,12 @@ class _CredentialDetailPageState extends State<CredentialDetailPage>
           .where((c) => c.id == widget.credentialId)
           .firstOrNull;
       final revealed =
-          foreground &&
+          canShowSecret &&
           security.revealedCredentialId == c?.id &&
           security.revealedSecret != null;
       return PopScope(
         onPopInvokedWithResult: (didPop, result) {
-          if (didPop) security.hideSensitive();
+          if (didPop) leaveRevealRoute();
         },
         child: AppScaffold(
           title: l10n.securityCredentialDetails,
@@ -162,9 +122,11 @@ class _CredentialDetailPageState extends State<CredentialDetailPage>
                             ? null
                             : () {
                                 if (revealed) {
-                                  security.hideSensitive();
+                                  hideReveal();
                                 } else {
-                                  security.reveal(c, l10n: l10n);
+                                  requestReveal(
+                                    () => security.reveal(c, l10n: l10n),
+                                  );
                                 }
                               },
                       ),
@@ -174,7 +136,7 @@ class _CredentialDetailPageState extends State<CredentialDetailPage>
                         label: l10n.securityCancelVerifyHide,
                         kind: AppButtonKind.plain,
                         expand: true,
-                        onPressed: () => security.hideSensitive(),
+                        onPressed: hideReveal,
                       ),
                     ),
                   ],
@@ -186,7 +148,7 @@ class _CredentialDetailPageState extends State<CredentialDetailPage>
                         chevron: true,
                         enabled: !security.busy,
                         onTap: () async {
-                          security.hideSensitive();
+                          hideReveal();
                           await Navigator.push<void>(
                             context,
                             MaterialPageRoute(

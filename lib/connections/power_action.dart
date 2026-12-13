@@ -34,9 +34,9 @@ Future<PowerResult?> confirmSshPower(
     ),
     message: LocalizedText(
       (l10n) => l10n.powerImpactHelp(
-        (escapedCommandPreview(target.displayNameFor(l10n))).toString(),
-        (escapedCommandPreview(target.label)).toString(),
-        (command).toString(),
+        escapedCommandPreview(target.displayNameFor(l10n)),
+        escapedCommandPreview(target.label),
+        command,
       ),
     ),
     action: LocalizedText((l10n) => l10n.powerUnderstandContinue),

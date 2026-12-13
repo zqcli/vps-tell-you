@@ -1,8 +1,20 @@
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/ui/ui.dart';
+import '../l10n/locale_preference.dart';
+import '../l10n/localized_message.dart';
 import 'changelog.dart' show parseBold;
+
+Future<void> copyAboutLink(
+  BuildContext context,
+  String url,
+  MessageBuilder copied,
+) async {
+  await Clipboard.setData(ClipboardData(text: url));
+  if (context.mounted) showAppToast(context, copied(context.l10n));
+}
 
 /// Centered secondary-colour message used by the About pages for empty and
 /// failed states.

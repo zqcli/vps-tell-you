@@ -183,7 +183,7 @@ class _ServerFormState extends State<ServerForm> {
   }) {
     final text = value?.trim() ?? '';
     if (required && text.isEmpty) {
-      return context.l10n.serverRequiredField((label).toString());
+      return context.l10n.serverRequiredField(label);
     }
     if (id == 'amount' &&
         billing != BillingKind.unknown &&
@@ -749,20 +749,11 @@ class _ServerFormState extends State<ServerForm> {
           ? l10n.serverMonthlyEstimate
           : l10n.serverRenewalAmount;
       final providerName =
-          widget.controller.providers
-              .where((p) => p.id == selectedProvider?.id)
-              .firstOrNull
-              ?.name ??
+          widget.controller.providerById(selectedProvider?.id)?.name ??
           selectedProvider?.name ??
           pendingCatalog?.name ??
           pendingNew?.name;
-      final canChooseProvider = !saving && widget.controller.canMutate;
-      final groupName =
-          widget.controller.groups
-              .where((g) => g.id == groupId)
-              .firstOrNull
-              ?.name ??
-          l10n.ungrouped;
+      final groupName = widget.controller.groupName(groupId, l10n: l10n);
       return PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
@@ -813,7 +804,7 @@ class _ServerFormState extends State<ServerForm> {
                             label: l10n.uiFormProvider,
                             value: providerName,
                             placeholder: l10n.r7FormProviderNone,
-                            onTap: canChooseProvider ? _pickProvider : null,
+                            onTap: canSave ? _pickProvider : null,
                           ),
                           ...addresses,
                         ],

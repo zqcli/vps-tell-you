@@ -6,18 +6,11 @@ import '../l10n/locale_preference.dart';
 import '../servers/ledger_controller.dart';
 import 'directory_widgets.dart';
 import 'provider_directory.dart';
+import 'provider_editor.dart';
 import 'provider_pages.dart';
+import 'provider_search.dart';
 
-int _byName(String a, String b) => compareNames(a, b);
-
-/// Directory providers that have no local provider yet.
-List<DirectoryProvider> notAddedDirectoryProviders(LedgerController ledger) {
-  final added = {for (final p in ledger.providers) ?p.catalogId};
-  return [
-    for (final c in ledger.directory.providers)
-      if (!added.contains(c.id)) c,
-  ];
-}
+export 'provider_search.dart' show notAddedDirectoryProviders;
 
 /// Settings → Providers: only providers that have servers, plus the way in to
 /// every other provider. Stays small however large the catalog is.
@@ -72,7 +65,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
       final used = [
         for (final p in ledger.providers)
           if (usage.containsKey(p.id)) p,
-      ]..sort((a, b) => _byName(a.name, b.name));
+      ]..sort((a, b) => compareNames(a.name, b.name));
       final total =
           ledger.providers.length + notAddedDirectoryProviders(ledger).length;
       final canAdd = !opening && ledger.canMutate;
@@ -177,14 +170,6 @@ class _AllProvidersPageState extends State<AllProvidersPage> {
     super.dispose();
   }
 
-  bool _matches(String text, List<String> tokens) =>
-      tokens.isEmpty ||
-      matchesTokens(_folded.putIfAbsent(text, () => foldSearch(text)), tokens);
-
-  /// Both names and every alias of a directory entry.
-  bool _matchesDirectory(DirectoryProvider provider, List<String> tokens) =>
-      tokens.isEmpty || _matches(provider.searchNames.join('\u0001'), tokens);
-
   Future<void> _refreshDirectory() async {
     final outcome = await widget.ledger.directory.refresh();
     if (outcome == DirectoryOutcome.failed && mounted) {
@@ -234,14 +219,12 @@ class _AllProvidersPageState extends State<AllProvidersPage> {
       final l10n = context.l10n;
       final tokens = searchTokens(query.text);
       final usage = ledger.providerUsage;
-      final mine = [
-        for (final p in ledger.providers)
-          if (_matches(p.name, tokens)) p,
-      ]..sort((a, b) => _byName(a.name, b.name));
-      final catalog = [
-        for (final c in notAddedDirectoryProviders(ledger))
-          if (_matchesDirectory(c, tokens)) c,
-      ]..sort((a, b) => _byName(a.displayName(l10n), b.displayName(l10n)));
+      final (local: mine, :catalog) = searchProviders(
+        ledger,
+        l10n.localeName,
+        tokens,
+        _folded,
+      );
       final hint = directoryIsEmpty(ledger.directory) && tokens.isEmpty;
       final nothing = mine.isEmpty && catalog.isEmpty && !hint;
       return AppScaffold(

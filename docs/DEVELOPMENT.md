@@ -2,7 +2,7 @@
 
 > 面向使用者的介绍见根目录 [README](../README.md)（[English](../README.en.md)）。本文记录当前 0.9.0 集成候选的代码结构、数据规则与验证要求。
 
-VPS Tell You 是本地优先的个人 VPS 台账，Flutter 原生应用。当前集成候选为 **0.9.0+6（未发布）**；数据库仍为 schema v14，备份写入 v2 并兼容读取 v1/v2，无新增依赖。界面规范见 [MOBILE_UI_REDESIGN](MOBILE_UI_REDESIGN.md)，更新记录见 [CHANGELOG](../CHANGELOG.md)。Android / iOS 是产品平台，Linux 用于开发与自动验证。
+VPS Tell You 是本地优先的个人 VPS 台账，Flutter 原生应用。当前集成候选为 **0.9.0+7（未发布）**；数据库仍为 schema v14，备份写入 v2 并兼容读取 v1/v2，无新增依赖。界面规范见 [MOBILE_UI_REDESIGN](MOBILE_UI_REDESIGN.md)，更新记录见 [CHANGELOG](../CHANGELOG.md)。Android / iOS 是产品平台，Linux 用于开发与自动验证。
 
 ## 当前可以做什么
 
@@ -90,15 +90,15 @@ flutter run -d <simulator-id>
 
 - `lib/core`：主题色板与 `lib/core/ui` 设计组件（用法见 `lib/core/ui/README.md`）、纯 Dart 日期 / Money 值类型
 - `lib/data`：同一 LedgerStore / 数据库按服务器、财务、安全元数据、片段、设置、备份和迁移拆分实现；schema v14、事务边界与平台打开方式保持
-- `lib/servers`：本地字段模型、台账控制器、独立的 ServerListState 搜索筛选状态、列表 / 表单 / 详情，以及分组与归档管理
-- `lib/finance`：纯 Dart 财务 / FX、付款、计算器、白名单 PNG 导出
+- `lib/servers`：`LedgerController` 发布台账快照，`ServerListState` 保存筛选与折叠选择，`server_list_index.dart` 计算查询结果、计数和到期分段，列表行只展示匹配信息；另含表单、详情、分组与归档管理
+- `lib/finance`：财务 / FX、付款、计算器、白名单 PNG 导出。费用概览、明细与小组件通过 `FinanceTotal.usesRate` 判断合计是否用到汇率；异步写入完成后由 `completeFinanceRoute` 关闭发起操作的页面
 - `lib/security`：凭据元数据与原生存储、密钥校验、设备认证、SSH 配置、已保存代理（`proxy_models.dart` / `proxy_pages.dart`）、完整主机信任
 - `lib/connections`：SSH 服务 / xterm、临时连接、单目标 TCP、片段 / 待发送区与电源确认
-- `lib/providers`：提供商目录（`ProviderDirectory`：HTTP 来源、缓存、检查更新）、`ProviderLogo`、提供商页面与提供商选择流程
+- `lib/providers`：提供商目录（`ProviderDirectory`：HTTP 来源、缓存、检查更新）、`ProviderLogo`、提供商页面与选择流程；`provider_search.dart` 统一目录去重、双语别名匹配及排序
 - `catalog/`、`tool/build_catalog.py`：提供商目录数据与生成 / 校验脚本
 - `lib/settings`：分组、归档、币种与手动汇率、提醒纯逻辑 / 原生调度、权限、外观与备份
 - `lib/l10n`：官方 ARB / gen-l10n、简体中文与英文、稳定语言偏好和显示时本地化消息
-- `lib/app.dart`：启动恢复状态和四 Tab；使用 Flutter Navigator
+- `lib/app.dart`：启动、恢复及通知导航；`lib/home_shell.dart` 管理四个标签页和小组件导航。截图巡览的临时台账关闭小组件桥接，避免覆盖已安装应用的共享快照
 
 只有一个本地数据库，无后端或额外状态/路由框架；仅使用 Flutter 官方 gen-l10n 生成本地化访问代码。依赖来自 pub.dev 维护者，直接版本固定，传递版本保存于 `pubspec.lock`。
 

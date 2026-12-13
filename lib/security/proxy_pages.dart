@@ -143,6 +143,7 @@ class _ProxyListPageState extends State<ProxyListPage> {
     builder: (context, _) {
       final l10n = context.l10n;
       final linked = referenceCounts(security, (s) => s.proxyId);
+      final addProxy = security.busy || security.needsReload ? null : _open;
       return AppScaffold(
         title: l10n.r13ProxiesTitle,
         actions: [
@@ -151,7 +152,7 @@ class _ProxyListPageState extends State<ProxyListPage> {
             key: const ValueKey('proxy-add'),
             primary: true,
             tooltip: l10n.r13ProxyAdd,
-            onPressed: security.busy || security.needsReload ? null : _open,
+            onPressed: addProxy,
           ),
         ],
         children: loading
@@ -167,9 +168,7 @@ class _ProxyListPageState extends State<ProxyListPage> {
                       AppButton(
                         label: l10n.r13ProxyAdd,
                         icon: Icons.add_rounded,
-                        onPressed: security.busy || security.needsReload
-                            ? null
-                            : _open,
+                        onPressed: addProxy,
                       ),
                     ],
                   ),
@@ -220,7 +219,7 @@ class ProxyForm extends StatefulWidget {
   State<ProxyForm> createState() => _ProxyFormState();
 }
 
-class _ProxyFormState extends State<ProxyForm> with WidgetsBindingObserver {
+class _ProxyFormState extends SecretRevealState<ProxyForm> {
   late final name = TextEditingController(text: widget.existing?.name);
   late final host = TextEditingController(
     text: widget.existing?.host ?? widget.initialTemporary?.host,
@@ -242,26 +241,18 @@ class _ProxyFormState extends State<ProxyForm> with WidgetsBindingObserver {
   bool dirty = false, saving = false, allowPop = false;
   bool validationAttempted = false;
 
+  @override
   SecurityController get security => widget.ledger.security;
   bool get isEdit => widget.existing != null;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (leftForeground(state)) {
-      password.clear();
-      security.hideSensitive();
-    }
+    super.didChangeAppLifecycleState(state);
+    if (leftForeground(state)) password.clear();
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     name.dispose();
     host.dispose();
     port.dispose();
@@ -423,6 +414,7 @@ class _ProxyFormState extends State<ProxyForm> with WidgetsBindingObserver {
           ? 0
           : security.proxyReferences(existing.id).length;
       final revealed =
+          canShowSecret &&
           existing != null &&
           security.revealedProxyId == existing.id &&
           security.revealedProxyPassword != null;
@@ -432,7 +424,7 @@ class _ProxyFormState extends State<ProxyForm> with WidgetsBindingObserver {
           if (!didPop) {
             cancel();
           } else {
-            security.hideSensitive();
+            leaveRevealRoute();
           }
         },
         child: AppScaffold(
@@ -575,9 +567,11 @@ class _ProxyFormState extends State<ProxyForm> with WidgetsBindingObserver {
                       ? null
                       : () {
                           if (revealed) {
-                            security.hideSensitive();
+                            hideReveal();
                           } else {
-                            security.revealProxy(existing, l10n: l10n);
+                            requestReveal(
+                              () => security.revealProxy(existing, l10n: l10n),
+                            );
                           }
                         },
                 ),

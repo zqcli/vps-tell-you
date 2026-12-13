@@ -13,6 +13,7 @@ import '../servers/server_record.dart';
 import 'reminder_overview.dart';
 import 'reminder_rule.dart';
 import 'reminder_scheduler.dart';
+import 'settings_widgets.dart';
 
 String usagePlanLabel(UsagePlan plan, {AppLocalizations? l10n}) =>
     switch (plan) {
@@ -63,10 +64,7 @@ class _NotificationPageState extends State<NotificationPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([
-      widget.controller,
-      widget.controller.reminders,
-    ]),
+    listenable: widget.controller,
     builder: (context, _) {
       final l10n = context.l10n;
       final reminders = widget.controller.reminders;
@@ -80,7 +78,7 @@ class _NotificationPageState extends State<NotificationPage> {
                 ? null
                 : l10n.reminderLastTimezone(reminders.timezoneName.toString()),
             children: [
-              _NoteRow(
+              SettingsNoteRow(
                 ready
                     ? l10n.r23NotificationsAllowed
                     : reminders.descriptionFor(l10n),
@@ -91,7 +89,7 @@ class _NotificationPageState extends State<NotificationPage> {
           ),
           if (reminders.platform.supported && !ready) ...[
             _Footnote(l10n.r2TabsEnableHelp),
-            _ButtonBlock(
+            SettingsButtonBlock(
               AppButton(
                 expand: true,
                 label: requesting
@@ -103,7 +101,7 @@ class _NotificationPageState extends State<NotificationPage> {
             if (reminders.state == ReminderSyncState.denied)
               _Footnote(l10n.r2TabsPermissionHelp),
           ],
-          _ButtonBlock(
+          SettingsButtonBlock(
             AppButton(
               expand: true,
               kind: AppButtonKind.tonal,
@@ -126,9 +124,9 @@ class _NotificationPageState extends State<NotificationPage> {
                   builder: (_) => AppSection(
                     topSpacing: 4,
                     children: [
-                      _NoteRow(l10n.reminderHorizonHelp),
-                      _NoteRow(l10n.reminderDeliveryHelp),
-                      _NoteRow(l10n.reminderPrivacyHelp),
+                      SettingsNoteRow(l10n.reminderHorizonHelp),
+                      SettingsNoteRow(l10n.reminderDeliveryHelp),
+                      SettingsNoteRow(l10n.reminderPrivacyHelp),
                     ],
                   ),
                 ),
@@ -149,33 +147,6 @@ class _Footnote extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(32, 8, 32, 0),
     child: Text(text, style: context.footnoteStyle),
-  );
-}
-
-class _ButtonBlock extends StatelessWidget {
-  const _ButtonBlock(this.button);
-  final Widget button;
-  @override
-  Widget build(BuildContext context) =>
-      Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: button);
-}
-
-/// Free-form paragraph row inside a grouped section.
-class _NoteRow extends StatelessWidget {
-  const _NoteRow(this.text, {super.key, this.color});
-  final String text;
-  final Color? color;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    child: Text(
-      text,
-      style: TextStyle(
-        fontSize: 14,
-        height: 1.4,
-        color: color ?? context.palette.text2,
-      ),
-    ),
   );
 }
 
@@ -522,7 +493,7 @@ class _ReminderPageState extends State<ReminderPage> {
               AppSection(
                 header: l10n.savedRuleSchedule,
                 children: [
-                  _NoteRow(
+                  SettingsNoteRow(
                     [
                       scheduler.descriptionFor(l10n),
                       if (scheduler.state == ReminderSyncState.ready) ...[

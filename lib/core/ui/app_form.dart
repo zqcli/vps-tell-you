@@ -44,6 +44,49 @@ class AppSwitch extends StatelessWidget {
   }
 }
 
+/// A row with a leading title and a switch on the right; tapping the row
+/// toggles it.
+///
+/// ```dart
+/// AppSwitchRow(title: l10n.reminders, value: on, onChanged: setOn)
+/// ```
+class AppSwitchRow extends StatelessWidget implements AppSectionItem {
+  const AppSwitchRow({
+    super.key,
+    this.icon,
+    this.iconColor = AppTints.neutral,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData? icon;
+  final Color iconColor;
+  final String title;
+  final String? subtitle;
+  final bool value;
+
+  /// `null` disables the row.
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  double get separatorInset => icon == null ? 16 : 52;
+
+  @override
+  Widget build(BuildContext context) => AppRow(
+    icon: icon,
+    iconColor: iconColor,
+    title: title,
+    subtitle: subtitle,
+    enabled: onChanged != null,
+    onTap: onChanged == null ? null : () => onChanged!(!value),
+    trailing: ExcludeSemantics(
+      child: AppSwitch(value: value, onChanged: onChanged),
+    ),
+  );
+}
+
 /// Form row: label on the left, an arbitrary control ([AppTextField],
 /// `AppSegmented`, `AppStepper`, `AppSwitch`, a value text …) on the right.
 ///

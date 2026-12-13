@@ -56,13 +56,14 @@ class _FxPageState extends State<FxPage> with LocaleRevalidatingForm<FxPage> {
     setState(() => saving = true);
     try {
       await widget.controller.saveFx(fx);
-      if (mounted) Navigator.pop(context);
     } catch (error) {
       if (mounted) {
         setState(() => saving = false);
         showFailure(context, error);
       }
+      return;
     }
+    if (mounted) completeFinanceRoute(context);
   }
 
   @override

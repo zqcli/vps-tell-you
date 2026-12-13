@@ -40,8 +40,7 @@ class _TcpTestPageState extends State<TcpTestPage>
 
   // The route for the next test: saved proxy id, a one-off endpoint (kept in
   // memory only, never persisted), or neither (direct).
-  String? _proxyId;
-  ProxyEndpoint? _temporaryProxy;
+  ProxyChoice _route = const ProxyChoice.direct();
   LocalizedMessage? _proxyError;
   bool _loadingProxy = false;
 
@@ -79,16 +78,15 @@ class _TcpTestPageState extends State<TcpTestPage>
     final choice = await chooseProxy(
       context,
       ledger,
-      selectedId: _proxyId,
-      temporarySelected: _temporaryProxy != null,
+      selectedId: _route.savedId,
+      temporarySelected: _route.temporary != null,
       allowTemporary: true,
-      previousTemporary: _temporaryProxy,
+      previousTemporary: _route.temporary,
     );
     if (!mounted || choice == null) return;
     controller.clearTarget();
     setState(() {
-      _proxyId = choice.savedId;
-      _temporaryProxy = choice.temporary;
+      _route = choice;
       _proxyError = null;
     });
   }
@@ -99,10 +97,12 @@ class _TcpTestPageState extends State<TcpTestPage>
     }
     // `host:port` / `[v6]:port` in the address field wins over the port field
     // and is split back into the two fields so the tested target is visible.
-    final split = splitHostPort(host.text.trim());
-    if (split?.port != null && RegExp(r'^[0-9]+$').hasMatch(split!.port!)) {
-      host.text = split.host;
-      port.text = split.port!;
+    if (TcpTarget.splitInput(host.text) case (
+      host: final address,
+      port: final String number,
+    )) {
+      host.text = address;
+      port.text = number;
     }
     if (!validateForm()) {
       return;
@@ -111,9 +111,10 @@ class _TcpTestPageState extends State<TcpTestPage>
       host: host.text,
       port: int.parse(port.text.trim()),
     );
-    ProxyEndpoint? proxy = _temporaryProxy;
+    final proxyId = _route.savedId;
+    ProxyEndpoint? proxy = _route.temporary;
     String? proxyName;
-    if (_proxyId != null) {
+    if (proxyId != null) {
       final security = widget.ledger!.security;
       setState(() {
         _loadingProxy = true;
@@ -121,10 +122,10 @@ class _TcpTestPageState extends State<TcpTestPage>
       });
       try {
         proxy = await security.loadProxyEndpoint(
-          _proxyId!,
+          proxyId,
           isCancelled: () => !mounted,
         );
-        proxyName = security.proxyById(_proxyId)?.name;
+        proxyName = security.proxyById(proxyId)?.name;
       } on LocalizedMessage catch (problem) {
         // Never falls back to a direct test.
         if (mounted) setState(() => _proxyError = problem);
@@ -194,10 +195,9 @@ class _TcpTestPageState extends State<TcpTestPage>
       final l10n = context.l10n;
       final result = controller.result;
       final running = controller.running;
-      final savedProxy = widget.ledger?.security.proxyById(_proxyId);
-      final routeName = savedProxy?.name;
+      final savedProxy = widget.ledger?.security.proxyById(_route.savedId);
       final routeProxy =
-          _temporaryProxy ??
+          _route.temporary ??
           (savedProxy == null
               ? null
               : ProxyEndpoint(
@@ -279,7 +279,7 @@ class _TcpTestPageState extends State<TcpTestPage>
                 if (widget.ledger != null)
                   AppSection(
                     header: l10n.r13ProxyRow,
-                    footer: _temporaryProxy != null
+                    footer: _route.temporary != null
                         ? l10n.r13TcpProxyFooter
                         : null,
                     children: [
@@ -290,9 +290,7 @@ class _TcpTestPageState extends State<TcpTestPage>
                             : proxyIcon,
                         title: routeProxy == null
                             ? l10n.r13ProxyDirect
-                            : _proxyId != null
-                            ? routeName!
-                            : l10n.r13ProxyTemporaryTitle,
+                            : savedProxy?.name ?? l10n.r13ProxyTemporaryTitle,
                         subtitle: routeProxy?.label,
                         chevron: true,
                         enabled: !running && !_loadingProxy,

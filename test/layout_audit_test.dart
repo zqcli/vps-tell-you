@@ -26,6 +26,7 @@ import 'package:vps_tell_you/finance/finance_snapshot.dart';
 import 'package:vps_tell_you/finance/fx_page.dart';
 import 'package:vps_tell_you/finance/payment_pages.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
+import 'package:vps_tell_you/providers/provider_lists.dart';
 import 'package:vps_tell_you/providers/provider_pages.dart';
 import 'package:vps_tell_you/security/credential_form.dart';
 import 'package:vps_tell_you/security/host_trust_pages.dart';

@@ -135,10 +135,7 @@ class PackageLicenses {
 /// registry is large (hundreds of packages) so this is never built before a
 /// page asks for it.
 class LicenseIndex {
-  LicenseIndex();
-  Future<List<PackageLicenses>>? _packages;
-
-  Future<List<PackageLicenses>> get packages => _packages ??= _load();
+  late final Future<List<PackageLicenses>> packages = _load();
 
   Future<List<PackageLicenses>> _load() async {
     final byName = <String, List<List<LicenseParagraph>>>{};
@@ -303,12 +300,11 @@ class _AllLicensesPageState extends State<AllLicensesPage> {
     final l10n = context.l10n;
     final all = packages;
     final tokens = searchTokens(query.text);
-    final shown = all == null
-        ? const <PackageLicenses>[]
+    final shown = all == null || tokens.isEmpty
+        ? all
         : [
             for (final package in all)
-              if (tokens.isEmpty ||
-                  matchesTokens(searchHaystack([package.name]), tokens))
+              if (matchesTokens(searchHaystack([package.name]), tokens))
                 package,
           ];
     return AppScaffold(
@@ -322,7 +318,7 @@ class _AllLicensesPageState extends State<AllLicensesPage> {
         ),
         if (failed)
           AppListMessage(l10n.r11OssLoadFailed, kind: AppEmptyKind.failed)
-        else if (all == null)
+        else if (shown == null)
           const SliverToBoxAdapter(child: AboutLoading())
         else if (shown.isEmpty)
           AppListMessage(

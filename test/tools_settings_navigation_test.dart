@@ -15,7 +15,7 @@ import 'package:vps_tell_you/finance/calculator_page.dart';
 import 'package:vps_tell_you/finance/fx_page.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/l10n/locale_preference.dart';
-import 'package:vps_tell_you/providers/provider_pages.dart';
+import 'package:vps_tell_you/providers/provider_lists.dart';
 import 'package:vps_tell_you/security/proxy_pages.dart';
 import 'package:vps_tell_you/security/security_controller.dart';
 import 'package:vps_tell_you/security/security_pages.dart';

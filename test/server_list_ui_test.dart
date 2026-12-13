@@ -15,7 +15,7 @@ import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/finance/finance_page.dart';
 import 'package:vps_tell_you/home_shell.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
-import 'package:vps_tell_you/providers/provider_pages.dart';
+import 'package:vps_tell_you/providers/provider_lists.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
 import 'package:vps_tell_you/servers/server_list.dart';
 import 'package:vps_tell_you/servers/server_list_state.dart';

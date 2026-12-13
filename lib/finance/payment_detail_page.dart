@@ -27,8 +27,6 @@ class PaymentDetailPage extends StatelessWidget {
   /// Otherwise only the record goes and the service periods / due date stay.
   Future<void> delete(BuildContext context, PaymentRecord payment) async {
     final l10n = context.l10n;
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     // The revision on display; the store refuses when the server moved on.
     final server = payment.isAccount
         ? null
@@ -98,16 +96,19 @@ class PaymentDetailPage extends StatelessWidget {
         expectedGroupId: server == null ? groupId : server.groupId ?? '',
         expectedServerRevision: server?.revision,
       );
-      if (navigator.mounted) navigator.pop();
-      messenger.showSnackBar(SnackBar(content: Text(l10n.r2FinanceDeleted)));
     } catch (error) {
       if (context.mounted) showFailure(context, error);
+      return;
     }
+    if (!context.mounted) return;
+    completeFinanceRoute(
+      context,
+      onCurrent: (_) => ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.r2FinanceDeleted))),
+    );
   }
 
   Future<void> edit(BuildContext context, PaymentRecord payment) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final l10n = context.l10n;
     final saved = await showAppModal<bool>(
       context,
       builder: (_) => PaymentEditForm(
@@ -116,8 +117,11 @@ class PaymentDetailPage extends StatelessWidget {
         groupId: groupId,
       ),
     );
-    if (saved == true) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.r2FinanceUpdated)));
+    if (saved == true &&
+        context.mounted &&
+        ModalRoute.isCurrentOf(context) == true) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.r2FinanceUpdated)));
     }
   }
 
@@ -312,13 +316,14 @@ class _PaymentEditFormState extends State<PaymentEditForm> {
           accountLabel: widget.payment.isAccount ? account.text : null,
         ),
       );
-      if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) {
         setState(() => saving = false);
         showFailure(context, error);
       }
+      return;
     }
+    if (mounted) completeFinanceRoute(context, result: true);
   }
 
   @override

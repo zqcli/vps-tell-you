@@ -134,6 +134,7 @@ Future<void> main() async {
     testWidgets(name, (tester) async {
       await tester.pumpWidget(
         LedgerApp(
+          enableRenewalWidget: false,
           openStore: () => LedgerStore.open(
             factory: mobile.databaseFactory,
             path: _ledgerPath,
@@ -164,7 +165,7 @@ Future<void> main() async {
         find.byKey(const ValueKey('connect-start')),
         wait: 2200,
       );
-      tester.takeException(); // known: SecurityController notifies in initState
+      expect(tester.takeException(), isNull);
       await acceptHostKey(tester, slow: true);
       await settle(tester, 1800);
       await runCommand(tester, 'uptime');
@@ -372,7 +373,7 @@ Future<void> main() async {
     await tap(tester, find.textContaining('hk-01'));
     await tap(tester, find.byKey(const ValueKey('server-quick-ssh')));
     await tap(tester, find.byKey(const ValueKey('connect-start')), wait: 2200);
-    tester.takeException();
+    expect(tester.takeException(), isNull);
     await acceptHostKey(tester);
     await settle(tester, 2000);
     for (final id in ['uptime', 'df', 'free', 'ls']) {

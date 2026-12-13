@@ -35,25 +35,8 @@ class CalculationResultPage extends StatefulWidget {
   State<CalculationResultPage> createState() => _CalculationResultPageState();
 }
 
-class _CalculationResultPageState extends State<CalculationResultPage> {
-  bool validationAttempted = false;
-  String? validationLocale;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final locale = context.l10n.localeName;
-    if (validationLocale != null &&
-        validationLocale != locale &&
-        validationAttempted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) quoteForm.currentState?.validate();
-      });
-    }
-    validationLocale = locale;
-  }
-
-  final quoteForm = GlobalKey<FormState>();
+class _CalculationResultPageState extends State<CalculationResultPage>
+    with LocaleRevalidatingForm<CalculationResultPage> {
   final offer = TextEditingController();
   final premiumAmount = TextEditingController();
   final premiumPercent = TextEditingController();
@@ -114,8 +97,7 @@ class _CalculationResultPageState extends State<CalculationResultPage> {
     quoteError = null;
   });
   void settle() {
-    validationAttempted = true;
-    if (!quoteForm.currentState!.validate()) return;
+    if (!validateForm()) return;
     final fx = widget.fx;
     final feeMoney = Money(feeCurrency, Money.parseMinor(fee.text)!);
     QuoteResult? result;
@@ -354,7 +336,7 @@ class _CalculationResultPageState extends State<CalculationResultPage> {
           visible: quoteOpen,
           maintainState: true,
           child: Form(
-            key: quoteForm,
+            key: formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

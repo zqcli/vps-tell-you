@@ -308,7 +308,6 @@ class SftpTransferQueue extends ChangeNotifier {
         final file = item.local!;
         item.total = await file.length();
         var overwrite = false;
-        SftpException? probe;
         try {
           await session.stat(item.remotePath);
           overwrite = await resolveConflict(item.remotePath);
@@ -317,9 +316,8 @@ class SftpTransferQueue extends ChangeNotifier {
             return;
           }
         } on SftpException catch (problem) {
-          if (problem.kind != SftpErrorKind.notFound) probe = problem;
+          if (problem.kind != SftpErrorKind.notFound) rethrow;
         }
-        if (probe != null) throw probe;
         if (token.isCancelled) {
           throw const SftpException(SftpErrorKind.cancelled);
         }

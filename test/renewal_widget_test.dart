@@ -13,7 +13,6 @@ import 'package:vps_tell_you/finance/finance_snapshot.dart';
 import 'package:vps_tell_you/finance/renewal_widget.dart';
 import 'package:vps_tell_you/home_shell.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
-import 'package:vps_tell_you/security/security_route_observer.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
 import 'package:vps_tell_you/servers/server_list_state.dart';
 import 'package:vps_tell_you/servers/server_record.dart';
@@ -134,7 +133,6 @@ void main() {
           MaterialApp(
             theme: appTheme(),
             navigatorKey: nav,
-            navigatorObservers: [securityRouteObserver],
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: HomeShell(controller: c),
@@ -166,4 +164,32 @@ void main() {
       }
     },
   );
+
+  testWidgets('a disposable ledger never touches the shared widget channel', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const channel = RenewalWidgetBridge.channel;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: HomeShell(controller: c, enableRenewalWidget: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(calls, isEmpty);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 }

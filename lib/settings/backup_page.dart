@@ -14,6 +14,7 @@ import '../core/ui/ui.dart';
 import '../data/ledger_store.dart';
 import '../servers/ledger_controller.dart';
 import '../servers/refresh_failure_notice.dart';
+import 'settings_widgets.dart';
 
 enum BackupShareOutcome {
   selected,
@@ -195,26 +196,17 @@ class _BackupPageState extends State<BackupPage> {
     try {
       LocalizedText result;
       if (transfer.canShare) {
-        result = switch (await transfer.shareBackup(snapshot, origin: origin)) {
-          BackupShareOutcome.selected => LocalizedText(
-            (l10n) => l10n.backupShareSelected,
-          ),
-          BackupShareOutcome.dismissed => LocalizedText(
-            (l10n) => l10n.backupShareCancelled,
-          ),
-          BackupShareOutcome.unknown => LocalizedText(
-            (l10n) => l10n.backupShareUnknown,
-          ),
-          BackupShareOutcome.unsupported => LocalizedText(
-            (l10n) => l10n.systemShareUnsupported,
-          ),
-          BackupShareOutcome.busy => LocalizedText(
-            (l10n) => l10n.completeCurrentShare,
-          ),
-          BackupShareOutcome.failed => LocalizedText(
-            (l10n) => l10n.backupShareFailed,
-          ),
-        };
+        final outcome = await transfer.shareBackup(snapshot, origin: origin);
+        result = LocalizedText(
+          (l10n) => switch (outcome) {
+            BackupShareOutcome.selected => l10n.backupShareSelected,
+            BackupShareOutcome.dismissed => l10n.backupShareCancelled,
+            BackupShareOutcome.unknown => l10n.backupShareUnknown,
+            BackupShareOutcome.unsupported => l10n.systemShareUnsupported,
+            BackupShareOutcome.busy => l10n.completeCurrentShare,
+            BackupShareOutcome.failed => l10n.backupShareFailed,
+          },
+        );
       } else {
         final path = await transfer.saveBackup(snapshot, l10n: l10n);
         result = LocalizedText(
@@ -294,8 +286,7 @@ class _BackupPageState extends State<BackupPage> {
         context,
         title: LocalizedText((l10n) => l10n.restoreEmptyLedgerQuestion),
         message: LocalizedText(
-          (l10n) =>
-              l10n.restoreConfirmation((_counts(preview.counts)).toString()),
+          (l10n) => l10n.restoreConfirmation(_counts(l10n, preview.counts)),
         ),
         action: LocalizedText((l10n) => l10n.confirmRestore),
       );
@@ -324,20 +315,20 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   String _backupTime(String value) => context.l10n.deviceTime(
-    (DateTime.parse(value).toLocal().toString().substring(0, 19)).toString(),
+    DateTime.parse(value).toLocal().toString().substring(0, 19),
   );
 
-  String _counts(Map<String, int> counts) {
-    final base = context.l10n.backupCounts(
-      (counts['servers']).toString(),
-      (counts['groups']).toString(),
-      (counts['payments']).toString(),
-      (counts['service_periods']).toString(),
+  String _counts(AppLocalizations l10n, Map<String, int> counts) {
+    final base = l10n.backupCounts(
+      counts['servers'].toString(),
+      counts['groups'].toString(),
+      counts['payments'].toString(),
+      counts['service_periods'].toString(),
     );
     final providers = counts['providers'] ?? 0;
     return providers == 0
         ? base
-        : '$base\n${context.l10n.r6CatBackupProviderCount(providers)}';
+        : '$base\n${l10n.r6CatBackupProviderCount(providers)}';
   }
 
   @override
@@ -359,16 +350,16 @@ class _BackupPageState extends State<BackupPage> {
             ),
           AppSection(
             header: l10n.plainJsonVersion,
-            children: [_NoteRow(l10n.backupContentsWarning)],
+            children: [SettingsNoteRow(l10n.backupContentsWarning)],
           ),
           AppSection(
             header: l10n.notIncluded.replaceFirst(RegExp(r'[：:]\s*$'), ''),
             children: [
               for (final item in LedgerBackupSnapshot.exclusionsFor(l10n))
-                _NoteRow(item),
+                SettingsNoteRow(item),
             ],
           ),
-          _ButtonBlock(
+          SettingsButtonBlock(
             AppButton(
               expand: true,
               kind: AppButtonKind.tonal,
@@ -381,13 +372,13 @@ class _BackupPageState extends State<BackupPage> {
             AppSection(
               header: l10n.exportPreview,
               children: [
-                _NoteRow(_counts(export.counts), color: p.text),
-                _NoteRow(
+                SettingsNoteRow(_counts(l10n, export.counts), color: p.text),
+                SettingsNoteRow(
                   l10n.backupGeneratedTime(_backupTime(export.exportedAt)),
                 ),
               ],
             ),
-            _ButtonBlock(
+            SettingsButtonBlock(
               Builder(
                 builder: (buttonContext) => AppButton(
                   expand: true,
@@ -407,7 +398,7 @@ class _BackupPageState extends State<BackupPage> {
               style: context.footnoteStyle,
             ),
           ),
-          _ButtonBlock(
+          SettingsButtonBlock(
             AppButton(
               expand: true,
               kind: AppButtonKind.tonal,
@@ -423,15 +414,15 @@ class _BackupPageState extends State<BackupPage> {
               header: l10n.restorePreview,
               footer: l10n.restoreContentsHelp,
               children: [
-                _NoteRow(_counts(preview.counts), color: p.text),
-                _NoteRow(
+                SettingsNoteRow(_counts(l10n, preview.counts), color: p.text),
+                SettingsNoteRow(
                   l10n.backupTime(_backupTime(preview.snapshot.exportedAt)),
                 ),
                 for (final conflict in preview.conflictsFor(l10n))
-                  _NoteRow(conflict, color: p.red),
+                  SettingsNoteRow(conflict, color: p.red),
               ],
             ),
-            _ButtonBlock(
+            SettingsButtonBlock(
               AppButton(
                 expand: true,
                 label: l10n.restoreToEmptyLedger,
@@ -458,32 +449,5 @@ class _BackupPageState extends State<BackupPage> {
         ],
       );
     },
-  );
-}
-
-class _ButtonBlock extends StatelessWidget {
-  const _ButtonBlock(this.button);
-  final Widget button;
-  @override
-  Widget build(BuildContext context) =>
-      Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: button);
-}
-
-/// Free-form paragraph row inside a grouped section.
-class _NoteRow extends StatelessWidget {
-  const _NoteRow(this.text, {this.color});
-  final String text;
-  final Color? color;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    child: Text(
-      text,
-      style: TextStyle(
-        fontSize: 14,
-        height: 1.4,
-        color: color ?? context.palette.text2,
-      ),
-    ),
   );
 }

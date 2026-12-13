@@ -37,8 +37,7 @@ String renewalWidgetSnapshot(LedgerController c, String language) {
           .where((e) => e.server.dueDate!.compareTo(date) >= 0)
           .toList();
       final total = aggregateAmounts(window.map((e) => e.amount), c.fx);
-      final converted = total.originals.keys.any((k) => k != total.currency);
-      final prefix = converted ? '${l10n.r25CostApprox} ' : '';
+      final prefix = total.usesRate(c.fx) ? '${l10n.r25CostApprox} ' : '';
       days.add({
         'date': '$date',
         'due': dueDates.where((d) => d >= offset && d < offset + 7).length,

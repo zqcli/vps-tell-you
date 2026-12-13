@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/app.dart';
 import 'package:vps_tell_you/core/ui/app_logo.dart';
-import 'package:vps_tell_you/providers/provider_pages.dart';
+import 'package:vps_tell_you/providers/provider_lists.dart';
 import 'package:vps_tell_you/connections/connection_pages.dart';
 import 'package:vps_tell_you/connections/snippet_pages.dart';
 import 'package:vps_tell_you/connections/tcp_test_page.dart';

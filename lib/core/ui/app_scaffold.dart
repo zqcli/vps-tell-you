@@ -4,7 +4,6 @@ import 'package:flutter/cupertino.dart'
     show
         CupertinoButton,
         CupertinoPageScaffoldBackgroundColor,
-        CupertinoSheetRoute,
         CupertinoSliverRefreshControl,
         showCupertinoSheet;
 import 'package:flutter/material.dart';
@@ -16,62 +15,6 @@ import '../app_palette.dart';
 import 'app_glass.dart';
 import 'app_nav_motion.dart';
 import 'app_scroll_edge.dart';
-
-/// Remembers the title of each page so that a pushed page can label its back
-/// button with the previous page's title ("‹ Servers"), like iOS.
-///
-/// Add [AppRouteTitles.createObserver] to `MaterialApp.navigatorObservers` (done in
-/// `LedgerApp`). Without the observer (for example a bare test app) the back
-/// button simply reads "Back". [AppScaffold] registers its title
-/// automatically; nothing to do in pages.
-abstract final class AppRouteTitles {
-  static final _titles = Expando<String>('AppRouteTitles.title');
-  static final _previous = Expando<Route<dynamic>>('AppRouteTitles.previous');
-  static final _next = Expando<Route<dynamic>>('AppRouteTitles.next');
-
-  /// Creates an observer recording the route stack. Use one per `Navigator`
-  /// (`MaterialApp.navigatorObservers`).
-  static NavigatorObserver createObserver() => _TitleObserver();
-
-  /// Title registered for the page that is below [route], if any.
-  static String? previousTitle(Route<dynamic> route) {
-    final previous = _previous[route];
-    return previous == null ? null : _titles[previous];
-  }
-
-  /// The route most recently pushed on top of [route] (it stays set while
-  /// that route is being popped, so a reversing transition keeps its kind).
-  /// `null` without the observer.
-  static Route<dynamic>? nextOf(Route<dynamic> route) => _next[route];
-
-  /// Whether [route] is covered by a sheet (`showAppModal` /
-  /// `showCupertinoSheet`) rather than by a full-screen page.
-  static bool coveredBySheet(Route<dynamic> route) =>
-      _next[route] is CupertinoSheetRoute;
-
-  /// Registers [title] as the title of the route that owns [context].
-  static void register(BuildContext context, String title) {
-    final route = ModalRoute.of(context);
-    if (route != null) _titles[route] = title;
-  }
-}
-
-class _TitleObserver extends NavigatorObserver {
-  @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    AppRouteTitles._previous[route] = previousRoute;
-    if (previousRoute != null) AppRouteTitles._next[previousRoute] = route;
-  }
-
-  @override
-  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
-    if (newRoute != null && oldRoute != null) {
-      final below = AppRouteTitles._previous[oldRoute];
-      AppRouteTitles._previous[newRoute] = below;
-      if (below != null) AppRouteTitles._next[below] = newRoute;
-    }
-  }
-}
 
 /// Button for the navigation bar, following the iOS 26 bar-item rules:
 ///

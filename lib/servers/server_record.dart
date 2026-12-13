@@ -16,6 +16,26 @@ String newLocalId() {
 
 enum BillingKind { unknown, prepaid, metered }
 
+/// Only allocate peer lists for repeated names. Pickers fold accents as well
+/// as case, while the directory compares lower-case names.
+Map<String, List<ServerRecord>> serversByRepeatedName(
+  Iterable<ServerRecord> servers,
+  String Function(String) normalize,
+) {
+  final first = <String, ServerRecord>{};
+  final duplicates = <String, List<ServerRecord>>{};
+  for (final server in servers) {
+    final name = normalize(server.name.trim());
+    final peer = first[name];
+    if (peer == null) {
+      first[name] = server;
+    } else {
+      (duplicates[name] ??= [peer]).add(server);
+    }
+  }
+  return duplicates;
+}
+
 class ServerGroup {
   const ServerGroup({
     required this.id,
@@ -80,12 +100,14 @@ class ServerRecord {
   String get mark => vendor.isEmpty
       ? 'VPS'
       : vendor.runes.take(2).map(String.fromCharCode).join().toUpperCase();
+  String billingAmountFor(AppLocalizations l10n) {
+    final value = money;
+    if (l10n.localeName.startsWith('zh')) return value?.formatted ?? '—';
+    return '${value?.decimal ?? '—'} $currency';
+  }
+
   String billingLabelFor(AppLocalizations l10n) {
-    final amount = money == null
-        ? (l10n.localeName.startsWith('zh') ? '—' : '— $currency')
-        : l10n.localeName.startsWith('zh')
-        ? money!.formatted
-        : '${money!.decimal} $currency';
+    final amount = billingAmountFor(l10n);
     return switch (billing) {
       BillingKind.unknown => l10n.billingCostUnknown,
       BillingKind.metered => l10n.billingMeteredAmount(amount),
@@ -100,16 +122,19 @@ class ServerRecord {
   /// its SSH/TCP tools: IPv4, else IPv6, else hostname (all hardware fields),
   /// else the legacy `host` column of older records. Empty when none is set.
   String get primaryAddress {
-    for (final value in [
-      resources?.ip,
-      resources?.ipv6,
-      resources?.hostname,
-      host,
-    ]) {
-      if (value != null && value.isNotEmpty) return value;
+    for (final value in addressFields) {
+      if (value.isNotEmpty) return value;
     }
     return '';
   }
+
+  /// Keep empty fields as separators in the picker's search text.
+  List<String> get addressFields => [
+    ?resources?.ip,
+    ?resources?.ipv6,
+    ?resources?.hostname,
+    host,
+  ];
 
   /// Legacy `host` column: bare IPv4, IPv6 (zone only on link-local) or a DNS
   /// name. It is no longer edited (the form moves it into the address fields

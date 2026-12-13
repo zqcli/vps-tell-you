@@ -206,8 +206,8 @@ class ReminderScheduler extends ChangeNotifier {
     ReminderSyncState.idle => l10n.reminderNotChecked,
     ReminderSyncState.syncing => l10n.reminderChecking,
     ReminderSyncState.ready => l10n.reminderScheduleCounts(
-      (submitted).toString(),
-      (uncovered).toString(),
+      submitted.toString(),
+      uncovered.toString(),
     ),
     ReminderSyncState.denied => l10n.reminderPermissionDenied,
     ReminderSyncState.unsupported => l10n.reminderUnsupported,
@@ -287,15 +287,15 @@ class ReminderScheduler extends ChangeNotifier {
           ],
           now: now,
           location: location,
-          capacity: 1 << 30,
+          capacity: platform.capacity,
           localizations: l10n,
         );
-        // Short, disclosed horizon avoids far-future timezone/database limits.
+        // Candidates are time-ordered, so the horizon only trims the end of
+        // the capacity-limited selection. Keep that tail before the overflow.
         final horizon = now.add(const Duration(days: 366));
-        final inRange = plan.selected
-            .where((r) => r.at.isBefore(horizon))
+        final selected = plan.selected
+            .takeWhile((r) => r.at.isBefore(horizon))
             .toList();
-        final selected = inRange.take(platform.capacity).toList();
         if (_disposed || ticket != _generation) {
           return;
         }
@@ -320,12 +320,11 @@ class ReminderScheduler extends ChangeNotifier {
         }
         timezoneName = zone;
         planned = List.unmodifiable(selected);
-        final chosen = {for (final r in selected) r.notificationId};
         notCovered = List.unmodifiable(
-          plan.selected.where((r) => !chosen.contains(r.notificationId)),
+          plan.selected.skip(selected.length).followedBy(plan.uncovered),
         );
-        submitted = selected.length;
-        uncovered = plan.selected.length - selected.length;
+        submitted = planned.length;
+        uncovered = notCovered.length;
         state = ReminderSyncState.ready;
       } catch (_) {
         if (!_disposed) {

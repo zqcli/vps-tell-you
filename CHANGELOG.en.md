@@ -34,6 +34,9 @@ This comment is not shown.
 
 ### Fixed
 
+- Saving or deleting a payment or saving rates no longer dismisses a page opened during the operation
+- Hide revealed proxy passwords when another page covers the form or the app leaves the foreground, just like saved credentials
+- Keep late errors from a previous SSH connection out of the new session’s error details
 - Sorting keeps the current filters. Opening monthly costs from Servers shows all groups
 - When switching to a shorter month, the date picker now waits for the day to settle before accepting the date
 - Keep payment actions within the selected group and ask for confirmation again after changes to the amount, currency or renewal period

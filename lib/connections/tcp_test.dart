@@ -44,18 +44,21 @@ class TcpTarget {
     return TcpTarget._(address.host, port, address.kind);
   }
 
+  /// Keep the original port text for the form, even when out of range.
+  static ({String host, String? port})? splitInput(String input) {
+    final split = splitHostPort(input.trim());
+    final port = split?.port;
+    return port == null || _digits.hasMatch(port) ? split : null;
+  }
+
   /// One-field input: `host`, `host:port`, `[v6]` or `[v6]:port`. A bare IPv6
   /// is always an address. [defaultPort] is used when no port is given.
   factory TcpTarget.parse(String input, {required int defaultPort}) {
-    final split = splitHostPort(input.trim());
+    final split = splitInput(input);
     if (split == null) {
       throw LocalizedArgumentError((l10n) => l10n.tcpValidHost);
     }
     final text = split.port;
-    if (text != null && !_digits.hasMatch(text)) {
-      // `https://host`, `host:` ... are not a host with a port.
-      throw LocalizedArgumentError((l10n) => l10n.tcpValidHost);
-    }
     final port = text == null ? defaultPort : (int.tryParse(text) ?? 0);
     return TcpTarget(host: split.host, port: port);
   }

@@ -8,7 +8,7 @@ import '../core/ui/ui.dart';
 import '../data/ledger_store.dart';
 import '../finance/finance_snapshot.dart';
 import '../l10n/generated/app_localizations.dart';
-import '../providers/provider_pages.dart';
+import '../providers/provider_lists.dart';
 import 'server_management_pages.dart';
 import 'ledger_controller.dart';
 import 'server_list_state.dart';
@@ -574,6 +574,7 @@ class _ServerListState extends State<ServerList> {
         key: ValueKey('server-row:${record.id}'),
         record: record,
         agenda: agenda,
+        match: summary.matches[record.id],
         controller: c,
       ),
     );
@@ -613,15 +614,7 @@ class _ServerListState extends State<ServerList> {
         ),
       ),
     );
-    // The projection already places overdue rows first and excludes day 30.
-    final laterStart = today.addDays(7);
-    final split =
-        agenda && c.listState.sort == ServerSort.due && summary.upcoming > 1
-        ? visible.indexWhere(
-            (s) => s.dueDate!.compareTo(laterStart) >= 0,
-            summary.overdue,
-          )
-        : -1;
+    final split = summary.laterStart;
     return [
       SliverToBoxAdapter(
         child: Column(
@@ -638,7 +631,7 @@ class _ServerListState extends State<ServerList> {
         heading(l10n.serverExpired, summary.overdue, l10n.r22ListVerify),
         rows(0, summary.overdue),
       ],
-      if (split > summary.overdue) ...[
+      if (split != null) ...[
         heading(
           l10n.r25ListWeek,
           split - summary.overdue,
@@ -648,7 +641,7 @@ class _ServerListState extends State<ServerList> {
         heading(
           l10n.r25ListLater,
           visible.length - split,
-          l10n.r25ListRange('$laterStart', '${today.addDays(29)}'),
+          l10n.r25ListRange('${today.addDays(7)}', '${today.addDays(29)}'),
         ),
         rows(split, visible.length - split),
       ] else if (agenda && summary.upcoming > 0) ...[

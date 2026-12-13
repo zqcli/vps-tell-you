@@ -140,11 +140,10 @@ List<ReminderDateGroup> groupReminderEntries(
   DateTime? today;
   for (final entry in entries) {
     final at = entry.reminder.at;
-    today ??= DateTime.utc(
-      tz.TZDateTime.from(now, at.location).year,
-      tz.TZDateTime.from(now, at.location).month,
-      tz.TZDateTime.from(now, at.location).day,
-    );
+    if (today == null) {
+      final local = tz.TZDateTime.from(now, at.location);
+      today = DateTime.utc(local.year, local.month, local.day);
+    }
     final diff = DateTime.utc(
       at.year,
       at.month,
@@ -412,10 +411,7 @@ class _ReminderListPageState extends State<ReminderListPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([
-      widget.controller,
-      widget.controller.reminders,
-    ]),
+    listenable: widget.controller,
     builder: (context, _) {
       final l10n = context.l10n;
       final items = _itemsFor(context);

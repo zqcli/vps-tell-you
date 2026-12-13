@@ -225,7 +225,7 @@ class _TerminalPageState extends State<TerminalPage>
   }
 
   void _sessionEnded() {
-    if (_closing || _connected || _connecting) {
+    if (_closing || _connected || _service.status.isConnecting) {
       return;
     }
     final l10n = context.l10n;
@@ -844,10 +844,11 @@ class _TerminalPageState extends State<TerminalPage>
   }
 
   Future<void> _connect() async {
-    if (_closing || _targetInvalidated || kIsWeb || _connecting || _connected) {
-      return;
-    }
-    if (_service.status != SshStatus.idle) {
+    if (_closing ||
+        _targetInvalidated ||
+        kIsWeb ||
+        _service.status != SshStatus.idle ||
+        _connected) {
       return;
     }
     setState(() {
@@ -856,36 +857,22 @@ class _TerminalPageState extends State<TerminalPage>
           : null;
     });
     _sftpIdentity = SftpIdentity.capture(widget.target, widget.ledger);
+    final prompts = SshPrompts(
+      service: _service,
+      dialogContext: () => _dialogContext,
+      targetLabel: widget.target.label,
+      isOpen: () => mounted && !_closing && !_targetInvalidated,
+    );
     await _service.connect(
       widget.target,
-      verifyHost: _verifyHost,
-      requestKeyPassphrase: _requestKeyPassphrase,
+      verifyHost: prompts.verifyHost,
+      requestKeyPassphrase: prompts.requestKeyPassphrase,
     );
   }
 
-  bool get _showBanner => !_closing && _connecting;
+  bool get _showBanner => !_closing && _service.status.isConnecting;
 
   bool get _connected => !_closing && !_targetInvalidated && _service.connected;
-
-  bool get _connecting => switch (_service.status) {
-    SshStatus.connecting ||
-    SshStatus.verifying ||
-    SshStatus.authenticating => true,
-    _ => false,
-  };
-
-  late final SshPrompts _prompts = SshPrompts(
-    service: _service,
-    dialogContext: () => _dialogContext,
-    targetLabel: widget.target.label,
-    isOpen: () => mounted && !_closing && !_targetInvalidated,
-  );
-
-  Future<String?> _requestKeyPassphrase(String credentialName) =>
-      _prompts.requestKeyPassphrase(credentialName);
-
-  Future<bool> _verifyHost(HostVerificationRequest request) =>
-      _prompts.verifyHost(request);
 
   Future<void> _insertSnippet() async {
     final generation = _service.generation;

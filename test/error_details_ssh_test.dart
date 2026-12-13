@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:dartssh2/dartssh2.dart' show SSHDisconnectError;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/connections/error_details.dart';
@@ -382,6 +383,34 @@ void main() {
     // A deliberate disconnect later clears it.
     svc.disconnect();
     expect(svc.errorDetails, isNull);
+  });
+
+  test('a late disconnect error cannot explain the next session', () async {
+    final remote = await ssh();
+    final svc = make();
+    final endpoint = target(remote.port);
+    final reconnected = Completer<void>();
+    await runZoned(
+      () => svc.connect(endpoint, verifyHost: accept),
+      zoneSpecification: ZoneSpecification(
+        errorCallback: (self, parent, zone, error, stack) {
+          // Queue the reconnect just ahead of the old transport's done callback.
+          if (error is SSHDisconnectError && !reconnected.isCompleted) {
+            scheduleMicrotask(() {
+              reconnected.complete(svc.connect(endpoint, verifyHost: accept));
+            });
+          }
+          return parent.errorCallback(zone, error, stack);
+        },
+      ),
+    );
+    expect(svc.connected, isTrue, reason: svc.error);
+    await remote.disconnectClients();
+    await reconnected.future.timeout(const Duration(seconds: 5));
+    expect(svc.connected, isTrue, reason: svc.error);
+    await remote.abortClients();
+    await _eventually(() => svc.status == SshStatus.disconnected);
+    expect(svc.errorDetails!.technical, isNot(contains('SSHDisconnectError')));
   });
 
   group('TCP test', () {

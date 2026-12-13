@@ -143,9 +143,13 @@ class _PaymentFormState extends State<PaymentForm>
           AppPickerOption(value: code, title: code),
       ],
     );
-    if (!mounted || saving || picked == null || picked == currency) return;
+    if (mounted && picked != null) changeCurrency(picked);
+  }
+
+  void changeCurrency(String picked) {
+    if (saving || picked == currency) return;
     // The suggested price is denominated in the server's original currency.
-    if (!amountEdited) fields['amount']!.clear();
+    if (!account && !amountEdited) fields['amount']!.clear();
     setState(() {
       currency = picked;
       confirmed = false;
@@ -301,41 +305,38 @@ class _PaymentFormState extends State<PaymentForm>
     }
     // The write committed. A failed refresh must never enable another submit.
     if (!mounted) return;
-    final route = ModalRoute.of(context);
-    if (route == null || !route.isActive) return;
-    final navigator = Navigator.of(context);
-    if (!route.isCurrent) {
-      // A different route was pushed while reloading. Close only our sheet.
-      navigator.removeRoute(route, true);
-      return;
-    }
-    final l10n = context.l10n;
-    final failed = controller.refreshFailed;
-    final available = !failed && inScope;
-    showAppToast(
+    completeFinanceRoute(
       context,
-      failed
-          ? l10n.financePaymentSavedRefresh
-          : !available
-          ? l10n.financePaymentSaved
-          : payment.isAccount
-          ? '${payment.targetName} · ${l10n.financeAccountPaymentSaved}'
-          : l10n.r25PaySaved(payment.targetName, payment.until.toString()),
-      actionLabel: available ? l10n.r25PayView : null,
-      onAction: () {
-        if (!navigator.mounted) return;
-        navigator.push<void>(
-          MaterialPageRoute(
-            builder: (_) => PaymentDetailPage(
-              controller: controller,
-              id: payment.id,
-              groupId: groupId,
-            ),
-          ),
+      result: true,
+      onCurrent: (navigator) {
+        final l10n = context.l10n;
+        final failed = controller.refreshFailed;
+        final available = !failed && inScope;
+        showAppToast(
+          context,
+          failed
+              ? l10n.financePaymentSavedRefresh
+              : !available
+              ? l10n.financePaymentSaved
+              : payment.isAccount
+              ? '${payment.targetName} · ${l10n.financeAccountPaymentSaved}'
+              : l10n.r25PaySaved(payment.targetName, payment.until.toString()),
+          actionLabel: available ? l10n.r25PayView : null,
+          onAction: () {
+            if (!navigator.mounted) return;
+            navigator.push<void>(
+              MaterialPageRoute(
+                builder: (_) => PaymentDetailPage(
+                  controller: controller,
+                  id: payment.id,
+                  groupId: groupId,
+                ),
+              ),
+            );
+          },
         );
       },
     );
-    navigator.pop(true);
   }
 
   @override
@@ -484,13 +485,7 @@ class _PaymentFormState extends State<PaymentForm>
                                   for (final c in Money.currencies) c: c,
                                 },
                                 value: currency,
-                                onChanged: (c) {
-                                  if (saving || currency == c) return;
-                                  setState(() {
-                                    currency = c;
-                                    confirmed = false;
-                                  });
-                                },
+                                onChanged: changeCurrency,
                               ),
                             ),
                           ] else
@@ -705,13 +700,7 @@ class _PaymentListPageState extends State<PaymentListPage> {
 
   (Object, Object, Object, LedgerDate, String?, String?, int?, bool)?
   _projectionKey;
-  late ({
-    List<PaymentRecord> rows,
-    int validCount,
-    Set<String> archivedIds,
-    FinanceTotal total,
-  })
-  _projection;
+  late ({List<PaymentRecord> rows, FinanceTotal total}) _projection;
 
   bool _inScope(ServerRecord s) =>
       widget.groupId == null || (s.groupId ?? '') == widget.groupId;
@@ -743,16 +732,10 @@ class _PaymentListPageState extends State<PaymentListPage> {
       final age = p.paidDate.daysUntil(today);
       return age >= 0 && age < days;
     }).toList()..sort((a, b) => b.paidDate.compareTo(a.paidDate));
-    final counted = rows.where((p) => !p.voided).toList();
     _projection = (
       rows: rows,
-      validCount: counted.length,
-      archivedIds: {
-        for (final s in c.records)
-          if (s.archived) s.id,
-      },
       total: aggregateAmounts(
-        counted.map((p) => FinanceAmount.money(p.amount)),
+        rows.where((p) => !p.voided).map((p) => FinanceAmount.money(p.amount)),
         c.fx,
       ),
     );
@@ -794,8 +777,9 @@ class _PaymentListPageState extends State<PaymentListPage> {
       serverId = target?.id;
       _project(c);
       final rows = _projection.rows;
-      final archivedIds = _projection.archivedIds;
       final total = _projection.total;
+      // Missing FX affects coverage, not the number of valid payments.
+      final validCount = total.total;
       final secondary = TextStyle(fontSize: 13, height: 1.4, color: p.text2);
       return AppScaffold(
         largeTitle: false,
@@ -835,7 +819,7 @@ class _PaymentListPageState extends State<PaymentListPage> {
                         c.today.toString(),
                       ),
                     if (rows.isNotEmpty)
-                      l10n.financeValidPaymentsNote(_projection.validCount),
+                      l10n.financeValidPaymentsNote(validCount),
                     if (widget.groupId != null)
                       l10n.financePaymentGroupNote(
                         c.groupName(widget.groupId, l10n: l10n),
@@ -863,7 +847,7 @@ class _PaymentListPageState extends State<PaymentListPage> {
                             setState(() => showVoided = value),
                       ),
                     ),
-                    if (_projection.validCount > 0)
+                    if (validCount > 0)
                       AppRow.custom(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 12),
@@ -969,7 +953,7 @@ class _PaymentListPageState extends State<PaymentListPage> {
                             ),
                             style: secondary,
                           ),
-                          if (archivedIds.contains(pay.serverId)) ...[
+                          if (_target(pay.serverId)?.archived == true) ...[
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
                               child: Align(

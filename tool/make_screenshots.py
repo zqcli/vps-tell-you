@@ -17,6 +17,7 @@ import contextlib
 import os
 import re
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -36,16 +37,41 @@ class Capture:
         self.raw = raw
         self.recording = None
 
+    def prepare_directory(self):
+        self._check_directory()
+        self.raw.mkdir(parents=True, exist_ok=True)
+
+    def _check_directory(self):
+        # ROOT is canonical; check each component before following it.
+        directory = ROOT if self.raw.is_relative_to(ROOT) else self.raw.parent
+        for part in self.raw.relative_to(directory).parts:
+            directory /= part
+            if directory.is_symlink():
+                raise ValueError(f"unsafe capture directory: {directory}")
+
+    def _target(self, name, suffix):
+        if (not isinstance(name, str) or len(name) + len(suffix) > 255
+                or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name)):
+            raise ValueError(f"invalid capture name: {name!r}")
+        self._check_directory()
+        target = self.raw / f"{name}{suffix}"
+        try:
+            entry = target.lstat()
+        except FileNotFoundError:
+            return target
+        if not stat.S_ISREG(entry.st_mode) or entry.st_nlink != 1:
+            raise ValueError(f"unsafe capture target: {target.name}")
+        return target
+
     def shot(self, name):
-        target = self.raw / f"{name}.png"
+        target = self._target(name, ".png")
         subprocess.run(
             ["xcrun", "simctl", "io", self.udid, "screenshot", "--type=png", str(target)],
             check=True, capture_output=True)
         print(f"  shot {name}", flush=True)
 
     def rec_start(self, name):
-        target = self.raw / f"{name}.mp4"
-        target.unlink(missing_ok=True)
+        target = self._target(name, ".mp4")
         self.recording = subprocess.Popen(
             ["xcrun", "simctl", "io", self.udid, "recordVideo", "--codec=h264",
              "--force", str(target)],
@@ -87,6 +113,9 @@ def serve(capture):
                 elif url.path == "/rec/stop":
                     capture.rec_stop()
                 self.send_response(200)
+            except ValueError as error:
+                self.send_error(400, "Invalid capture request", explain=str(error))
+                return
             except Exception as error:  # reported to the tour as a failure
                 print("  host error:", error, flush=True)
                 self.send_response(500)
@@ -215,8 +244,8 @@ def run(args):
         try:
             for lang in args.lang or ["zh", "en"]:
                 raw = ROOT / "build" / "shots" / lang / "raw"
-                raw.mkdir(parents=True, exist_ok=True)
                 capture = Capture(args.udid, raw)
+                capture.prepare_directory()
                 server = serve(capture)
                 try:
                     set_sim_language(args.udid, lang)
