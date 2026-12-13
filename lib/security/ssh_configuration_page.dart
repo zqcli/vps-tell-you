@@ -310,7 +310,7 @@ class _SshConfigurationPageState extends State<SshConfigurationPage> {
                             : credentialIcon(credential.kind),
                         iconColor: credential == null
                             ? AppTints.amber
-                            : AppTints.accent,
+                            : AppTints.neutral,
                         title:
                             credential?.name ??
                             l10n.securityCredentialNotConfigured,

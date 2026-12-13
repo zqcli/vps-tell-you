@@ -147,7 +147,7 @@ class _ProxyListPageState extends State<ProxyListPage> {
         title: l10n.r13ProxiesTitle,
         actions: [
           AppNavButton.icon(
-            Icons.add,
+            Icons.add_rounded,
             key: const ValueKey('proxy-add'),
             primary: true,
             tooltip: l10n.r13ProxyAdd,
@@ -443,7 +443,7 @@ class _ProxyFormState extends State<ProxyForm> with WidgetsBindingObserver {
               : l10n.r13ProxyAdd,
           largeTitle: false,
           leading: AppNavButton.icon(
-            Icons.close,
+            Icons.close_rounded,
             tooltip: l10n.securityCancelCredentialEdit,
             onPressed: saving ? null : cancel,
           ),
@@ -592,7 +592,7 @@ class _ProxyFormState extends State<ProxyForm> with WidgetsBindingObserver {
                 children: [
                   AppRow(
                     key: const ValueKey('proxy-delete'),
-                    icon: Icons.delete_outline,
+                    icon: Icons.delete_outline_rounded,
                     iconColor: AppTints.red,
                     title: l10n.r13ProxyDelete,
                     destructive: true,

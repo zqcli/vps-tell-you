@@ -376,12 +376,7 @@ class _CalculatorPageState extends State<CalculatorPage>
                   AppRow(
                     key: const ValueKey('calc-algorithm'),
                     title: l10n.financeAlgorithmTitle,
-                    trailing: Icon(
-                      algorithmOpen
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
-                      color: p.text3,
-                    ),
+                    trailing: AppDisclosureIcon(expanded: algorithmOpen),
                     onTap: () => setState(() => algorithmOpen = !algorithmOpen),
                   ),
                   if (algorithmOpen)

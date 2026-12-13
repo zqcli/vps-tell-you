@@ -110,7 +110,7 @@ class FinanceDetailPage extends StatelessWidget {
         },
         actions: [
           AppNavButton.icon(
-            Icons.info_outline,
+            Icons.info_outline_rounded,
             tooltip: l10n.financeCalculationRules,
             onPressed: () =>
                 showFinanceRules(context, groupScoped: groupId != null),

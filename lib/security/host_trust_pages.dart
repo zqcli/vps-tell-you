@@ -31,7 +31,7 @@ class HostTrustPage extends StatelessWidget {
         title: l10n.securityTrustedHosts,
         actions: [
           AppNavButton.icon(
-            Icons.add,
+            Icons.add_rounded,
             tooltip: l10n.securityVerifyHostKey,
             primary: true,
             onPressed: security.busy || security.needsReload
@@ -165,12 +165,7 @@ class _CompleteHostKeyRowState extends State<_CompleteHostKeyRow> {
         AppRow(
           icon: Icons.vpn_key_outlined,
           title: context.l10n.securityCompleteHostKey,
-          trailing: Icon(
-            expanded
-                ? Icons.keyboard_arrow_up_rounded
-                : Icons.keyboard_arrow_down_rounded,
-            color: p.text3,
-          ),
+          trailing: AppDisclosureIcon(expanded: expanded),
           onTap: () => setState(() => expanded = !expanded),
         ),
         if (expanded)

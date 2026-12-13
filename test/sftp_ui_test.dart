@@ -248,6 +248,14 @@ void main() {
         findsOneWidget,
       );
       for (final row in [folder, file, link]) {
+        final glyph = find.descendant(
+          of: row,
+          matching: find.byType(AppRowIcon),
+        );
+        final icon = tester.widget<Icon>(
+          find.descendant(of: glyph, matching: find.byType(Icon)),
+        );
+        expect(icon.color, tester.element(row).palette.text2);
         expect(
           find.descendant(of: row, matching: find.byType(AppIconSquare)),
           findsNothing,

@@ -165,7 +165,6 @@ class _SettingsPageState extends State<SettingsPage> {
     listenable: controller,
     builder: (context, _) {
       final l10n = context.l10n;
-      final p = context.palette;
       final appearanceValue = themeName(context, controller.themeMode);
       final languageValue = languageName(
         context,
@@ -222,7 +221,6 @@ class _SettingsPageState extends State<SettingsPage> {
               AppRow(
                 key: const ValueKey('settings-security'),
                 icon: Icons.key_outlined,
-                iconColor: p.teal,
                 title: l10n.r21SettingsSecurity,
                 chevron: true,
                 onTap: () => push((_) => SecurityPage(ledger: controller)),
@@ -230,7 +228,6 @@ class _SettingsPageState extends State<SettingsPage> {
               AppRow(
                 key: const ValueKey('settings-proxies'),
                 icon: proxyIcon,
-                iconColor: p.teal,
                 title: l10n.r13ProxiesTitle,
                 chevron: true,
                 onTap: () => push((_) => ProxyListPage(ledger: controller)),
@@ -253,7 +250,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               AppRow(
                 key: const ValueKey('language-setting'),
-                icon: Icons.language,
+                icon: Icons.language_rounded,
                 title: l10n.language,
                 subtitle: stackPreferences ? languageValue : null,
                 value: stackPreferences ? null : languageValue,
@@ -263,7 +260,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               AppRow(
                 key: const ValueKey('settings-notifications'),
-                icon: Icons.notifications_none,
+                icon: Icons.notifications_none_rounded,
                 title: l10n.r22DetailNotifications,
                 subtitle: stackNotifications ? remindersValue : null,
                 value: stackNotifications ? null : remindersValue,
@@ -293,7 +290,6 @@ class _SettingsPageState extends State<SettingsPage> {
               AppRow(
                 key: const ValueKey('settings-backup'),
                 icon: Icons.save_alt,
-                iconColor: p.primary,
                 title: l10n.ledgerBackupRestore,
                 subtitle: l10n.backupExclusionsSummary,
                 chevron: true,
@@ -308,7 +304,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               AppRow(
                 key: const ValueKey('settings-about'),
-                icon: Icons.info_outline,
+                icon: Icons.info_outline_rounded,
                 title: l10n.about,
                 value: kAppVersion,
                 chevron: true,

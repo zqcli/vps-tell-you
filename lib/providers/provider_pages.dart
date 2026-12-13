@@ -311,7 +311,7 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
               AppBanner(
                 text: l10n.providerUiUnavailable,
                 tone: AppTone.amber,
-                icon: Icons.error_outline_rounded,
+                icon: Icons.warning_amber_rounded,
               ),
           ],
         );
@@ -327,7 +327,7 @@ class _ProviderDetailsPageState extends State<ProviderDetailsPage> {
         actions: [
           if (local != null)
             AppNavButton.icon(
-              Icons.more_horiz,
+              Icons.more_horiz_rounded,
               key: const ValueKey('provider-menu'),
               tooltip: l10n.serverMoreActions,
               onPressed: editable ? () => menu(ledger, local, editable) : null,

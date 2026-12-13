@@ -421,7 +421,7 @@ class _ReminderPageState extends State<ReminderPage> {
               if (server.isDemo)
                 AppBanner(
                   tone: AppTone.amber,
-                  icon: Icons.info_outline,
+                  icon: Icons.info_outline_rounded,
                   text: l10n.demoNoNotifications,
                 ),
               if (server.archived)

@@ -83,7 +83,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
         title: l10n.uiCloudProvidersTitle,
         actions: [
           AppNavButton.icon(
-            Icons.add,
+            Icons.add_rounded,
             key: const ValueKey('provider-add'),
             primary: true,
             tooltip: l10n.providerUiAdd,
@@ -249,7 +249,7 @@ class _AllProvidersPageState extends State<AllProvidersPage> {
         onRefresh: _refreshDirectory,
         actions: [
           AppNavButton.icon(
-            Icons.add,
+            Icons.add_rounded,
             key: const ValueKey('provider-add'),
             primary: true,
             tooltip: l10n.providerUiAdd,

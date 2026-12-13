@@ -376,7 +376,7 @@ class AppPickerOption<T> {
     required this.title,
     this.subtitle,
     this.icon,
-    this.iconColor = AppTints.accent,
+    this.iconColor = AppTints.neutral,
     this.key,
   });
 
@@ -384,7 +384,7 @@ class AppPickerOption<T> {
   final String title;
   final String? subtitle;
 
-  /// Optional coloured icon square before the title.
+  /// Optional leading glyph. The check mark indicates selection.
   final IconData? icon;
   final Color iconColor;
 

@@ -359,7 +359,7 @@ class _SftpTextEditorPageState extends State<SftpTextEditorPage> {
                       onPressed: _toggleKeyboard,
                     ),
                     AppNavButton.icon(
-                      Icons.more_horiz,
+                      Icons.more_horiz_rounded,
                       key: const ValueKey('sftp-editor-more'),
                       tooltip: l10n.r4HlLanguage,
                       onPressed: _pickLanguage,

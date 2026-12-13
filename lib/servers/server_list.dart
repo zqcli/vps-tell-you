@@ -357,7 +357,7 @@ class _ServerListState extends State<ServerList> {
               filterCount > 0 ? l10n.serverFilterSelectedSuffix : '',
             ),
             icon: const Icon(Icons.tune_rounded, size: 21),
-            color: p.primary,
+            color: filterCount > 0 ? p.primary : p.text2,
             onPressed: openFilters,
           ),
         ],

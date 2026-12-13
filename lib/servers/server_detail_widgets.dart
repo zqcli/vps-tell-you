@@ -59,10 +59,7 @@ class _DetailDisclosureState extends State<DetailDisclosure> {
         expanded: expanded,
         child: AppRow.custom(
           key: widget.rowKey,
-          trailing: Icon(
-            expanded ? Icons.expand_less : Icons.expand_more,
-            color: context.palette.text2,
-          ),
+          trailing: AppDisclosureIcon(expanded: expanded),
           onTap: () => setState(() => expanded = !expanded),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 11),

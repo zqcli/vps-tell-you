@@ -336,7 +336,7 @@ class _SnippetListPageState extends State<SnippetListPage> {
           actions: [
             AppButton(
               label: l10n.snippetAdd,
-              icon: Icons.add,
+              icon: Icons.add_rounded,
               onPressed: busy ? null : () => edit(),
             ),
           ],
@@ -361,7 +361,7 @@ class _SnippetListPageState extends State<SnippetListPage> {
     largeTitle: !widget.selectForDraft,
     actions: [
       AppNavButton.icon(
-        Icons.add,
+        Icons.add_rounded,
         tooltip: context.l10n.snippetAdd,
         primary: true,
         onPressed: busy || loading || failed ? null : () => edit(),

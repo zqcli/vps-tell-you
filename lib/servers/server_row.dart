@@ -176,11 +176,7 @@ class _ServerRowState extends State<ServerRow> {
             ? l10n.serverDueToday
             : l10n.serverDueInDays(days),
     };
-    final dueColor = switch (expiryTone(days)) {
-      AppTone.red => p.red,
-      AppTone.amber => p.amber,
-      _ => p.text2,
-    };
+    final dueColor = p.tone(expiryTone(days)).$1;
     final dueLabel = Text(
       due,
       textAlign: TextAlign.end,

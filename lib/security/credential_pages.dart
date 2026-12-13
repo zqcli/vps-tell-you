@@ -137,7 +137,7 @@ class _CredentialDetailPageState extends State<CredentialDetailPage>
                     AppSection(
                       children: [
                         AppRow(
-                          icon: Icons.copy,
+                          icon: Icons.copy_outlined,
                           title: l10n.securityCopyFingerprint,
                           onTap: () =>
                               copyFingerprint(context, c.fingerprint ?? ''),

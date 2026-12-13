@@ -17,7 +17,7 @@ chips, buttons), `app_widgets` (card, pill, banner, empty state, progress), `app
 
 * **Colours**: use `final p = context.palette;` rather than hardcoded colours.
   `p.bg`, `p.surface`, text, separator, fill and `p.primary` supply the neutral
-  surfaces and blue actions. `p.teal` is a category accent; `p.green` means
+  surfaces and blue actions. Use `p.text2` for ordinary row glyphs. `p.green` means
   actual success/online, `p.amber` attention, and `p.red` overdue/error or
   destructive action. Use colour with a descriptive label, not on its own.
   `AppColors` in `app_theme.dart` is only for the PNG export renderer.
@@ -49,7 +49,7 @@ chips, buttons), `app_widgets` (card, pill, banner, empty state, progress), `app
 | Component | Usage |
 |---|---|
 | `AppSection` | `AppSection(header: 'Ledger', headerAction: AppLinkButton(label: 'Edit', onPressed: edit), footer: 'Explanatory footnote', children: [rows])` – inset hairlines, radius 14, no border. `footerWidget:` for rich footers. |
-| `AppRow` | `AppRow(icon: Icons.folder_outlined, title: 'Groups', subtitle: '…', value: '3', chevron: true, onTap: open)`; icons are small unboxed neutral glyphs. Set `iconColor: context.palette.teal` (or another palette role) for a meaningful category; existing `AppTints` roles remain supported. `leading: ProviderAvatar(...)`, `trailing: StatusPill(...)`, `destructive: true`, `center: true`, `enabled: false` and `AppRow.custom(child: …)` remain available. |
+| `AppRow` | `AppRow(icon: Icons.folder_outlined, title: 'Groups', subtitle: '…', value: '3', chevron: true, onTap: open)`; glyphs are neutral, with colour reserved for state and risk. `AppRow.custom(leading: AppRowIcon(icon: …), child: …)` keeps the same 21 px glyph, 24 px slot and separator inset. Use `AppDisclosureIcon(expanded: …)` for inline disclosure and `chevron: true` for navigation. |
 | `AppSwitchRow` | `AppSwitchRow(title: 'Notifications', value: on, onChanged: setOn)` (tap anywhere toggles). |
 | `AppFormRow` | `AppFormRow(label: 'Name', required: true, errorText: err, child: AppTextField(controller: c, hint: 'HK-01'))`; `AppFormRow.pick(label: 'Provider', value: name, placeholder: 'Unspecified', onTap: choose)`; `stacked: true` for multi-line notes. |
 | `AppPinnedSearch` + `AppLazySections` | Long searchable lists (hundreds of rows): `AppScaffold(title: …, slivers: [AppPinnedSearch(controller: q, placeholder: …, onChanged: (_) => setState(() {})), AppLazySections(sections: [AppListSection(header: 'Mine', count: n, itemBuilder: (ctx, i) => AppRow(...))])])`. The search field is pinned under the bar (autofocus off by default); sections look like `AppSection` but rows are built lazily; empty sections vanish. `AppListMessage('No matches.')` for an empty result. Matching helpers (accent/case/width-folded, CJK substring, `2 GB` ≙ `2gb`): `lib/core/search_match.dart`. Also used inside `AppScaffold.modal` for full-height pickers. |
@@ -63,7 +63,7 @@ chips, buttons), `app_widgets` (card, pill, banner, empty state, progress), `app
 |---|---|
 | `AppCard` | `AppCard(child: …, onTap: …)` free-form surface (radius 14). `margin: EdgeInsets.zero` when nested. |
 | `StatusPill` | `StatusPill('Expired 2 days', tone: AppTone.red, dot: true)`; tones `neutral, amber, red, green, blue`. |
-| `ExpiryPill` | `ExpiryPill(text, tone: expiryTone(days))` – due/expiry label: normal = plain text2 text (no pill), ≤ 30 days amber soft pill, overdue red soft pill; same height/weight. |
+| `ExpiryPill` | `ExpiryPill(text, tone: expiryTone(days))` – normal = plain text2, 0–29 days = amber, overdue = red. Projected repeat renewals stay neutral. |
 | `AppPressable` | `AppPressable(child: …)` – springy scale on press (used by `AppButton`, `AppChip`, tappable `AppCard`); no motion with Reduce Motion. |
 | `ProviderAvatar` | `ProviderAvatar(name: provider?.name, mark: 'BWG', size: 42, starred: favorite)`; neutral tile with initials (no hashed colour), grey `?` for null. `logo: FileImage(file)` shows a picture on a white tile with a hairline border (both themes; decoded at `size × devicePixelRatio`, initials if it cannot be decoded); the semantics label is the name. In screens use `ProviderLogo(ledger:, provider:)` / `ProviderLogo(ledger:, directoryId:, name:)` (lib/providers/directory_widgets.dart), which finds the cached directory logo, so a provider looks the same everywhere. |
 | `AppSearchField` | `AppSearchField(controller: q, placeholder: l10n.search, onChanged: …)`. Behaves like `UISearchBar`: a plain accent Cancel slides in while focused / non-empty (clears, `onChanged('')`, dismisses the keyboard); the Search key dismisses the keyboard and keeps the query. `AppScaffold` pages and sheets dismiss the keyboard on scroll drag and on a tap on empty space, so every search field and form behaves the same. |

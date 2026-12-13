@@ -253,11 +253,7 @@ class FinanceRenewalRow extends StatelessWidget implements AppSectionItem {
     final fx = controller.fx;
     final days = controller.today.daysUntil(event.date);
     final projected = event.date != event.server.dueDate;
-    final tone = projected || days > 7
-        ? p.text2
-        : days == 0
-        ? p.red
-        : p.amber;
+    final dueColor = projected ? p.text2 : p.tone(expiryTone(days)).$1;
     final amount = event.amount;
     final converted = convertedAmountOrNull(amount, fx, l10n: l10n);
     return AppRow.custom(
@@ -269,7 +265,7 @@ class FinanceRenewalRow extends StatelessWidget implements AppSectionItem {
       leading: AppDateBlock(
         date: event.date,
         today: controller.today,
-        color: p.text,
+        color: dueColor,
       ),
       chevron: true,
       onTap: onTap,
@@ -293,7 +289,7 @@ class FinanceRenewalRow extends StatelessWidget implements AppSectionItem {
                     : days == 0
                     ? l10n.serverDueToday
                     : l10n.serverDueInDays(days),
-                style: TextStyle(fontSize: 13, height: 1.35, color: tone),
+                style: TextStyle(fontSize: 13, height: 1.35, color: dueColor),
               ),
             ],
           );

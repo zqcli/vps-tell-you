@@ -82,7 +82,7 @@ class _SecurityPageState extends State<SecurityPage> {
         title: l10n.securityTitle,
         actions: [
           AppNavButton.icon(
-            Icons.add,
+            Icons.add_rounded,
             tooltip: l10n.securityAddCredential,
             primary: true,
             onPressed: security.busy || security.needsReload ? null : add,
@@ -236,7 +236,7 @@ Future<void> credentialMenu(
             onTap: () => Navigator.pop(sheetContext, 'references'),
           ),
           AppRow(
-            icon: Icons.delete_outline,
+            icon: Icons.delete_outline_rounded,
             iconColor: AppTints.red,
             title: l10n.securityDeleteCredential,
             subtitle: l10n.securityReviewDeleteImpact,

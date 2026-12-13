@@ -245,7 +245,7 @@ class _CredentialFormState extends State<CredentialForm>
               : l10n.securityEditCredential,
           largeTitle: false,
           leading: AppNavButton.icon(
-            Icons.close,
+            Icons.close_rounded,
             tooltip: l10n.securityCancelCredentialEdit,
             onPressed: saving ? null : cancel,
           ),

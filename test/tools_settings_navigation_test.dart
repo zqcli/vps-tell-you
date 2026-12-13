@@ -111,6 +111,40 @@ void main() {
     expect(find.byType(page), findsNothing);
   }
 
+  for (final brightness in Brightness.values) {
+    testWidgets('tools and settings share row icons in ${brightness.name}', (
+      tester,
+    ) async {
+      final p = AppPalette.of(brightness);
+      for (final page in [
+        ToolsPage(controller: ledger),
+        SettingsPage(controller: ledger),
+      ]) {
+        await mount(
+          tester,
+          page,
+          brightness: brightness,
+          size: const Size(390, 1500),
+        );
+        final rows = find.byType(AppRow);
+        expect(rows, findsNWidgets(page is ToolsPage ? 5 : 12));
+        for (final row in tester.widgetList<AppRow>(rows)) {
+          final glyph = find.descendant(
+            of: find.byWidget(row),
+            matching: find.byType(AppRowIcon),
+          );
+          final icon = tester.widget<Icon>(
+            find.descendant(of: glyph, matching: find.byType(Icon)),
+          );
+          final power = row.key == const ValueKey('tools-power');
+          expect(icon.color, power ? p.red : p.text2, reason: '${row.key}');
+          expect(icon.size, 21, reason: '${row.key}');
+          expect(row.separatorInset, 52, reason: '${row.key}');
+        }
+      }
+    });
+  }
+
   testWidgets('tools are three groups with five real routes and safety notes', (
     tester,
   ) async {

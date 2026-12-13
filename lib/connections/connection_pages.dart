@@ -284,7 +284,7 @@ class _SshConnectPageState extends State<SshConnectPage>
               label: l10n.connectionReviewConnect,
               icon: widget.powerMode
                   ? Icons.power_settings_new_rounded
-                  : Icons.terminal,
+                  : Icons.terminal_rounded,
               destructive: widget.powerMode,
               expand: true,
               onPressed: canConnect ? _connect : null,

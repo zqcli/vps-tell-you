@@ -93,7 +93,20 @@ class AppChevron extends StatelessWidget {
   );
 }
 
-/// Rounded square with a glyph (settings / tools rows).
+/// A disclosure that expands inline, distinct from a navigation chevron.
+class AppDisclosureIcon extends StatelessWidget {
+  const AppDisclosureIcon({super.key, required this.expanded});
+
+  final bool expanded;
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+    color: context.palette.text2,
+  );
+}
+
+/// Rounded square for specialised tiles. Use [AppRowIcon] for grouped rows.
 ///
 /// One calm style: soft accent tile (`primarySoft`) with an accent glyph.
 /// Pass [AppTints.red] for destructive rows and [AppTints.amber] for rows
@@ -154,8 +167,12 @@ class AppIconSquare extends StatelessWidget implements AppLeading {
 
 /// A compact line icon for grouped rows; unlike [AppIconSquare], it has no
 /// coloured tile. Legacy [AppTints] remain valid, as do actual palette colours.
-class _AppRowIcon extends StatelessWidget implements AppLeading {
-  const _AppRowIcon({required this.icon, required this.color});
+class AppRowIcon extends StatelessWidget implements AppLeading {
+  const AppRowIcon({
+    super.key,
+    required this.icon,
+    this.color = AppTints.neutral,
+  });
 
   final IconData icon;
   final Color color;
@@ -474,7 +491,7 @@ class AppRow extends StatelessWidget implements AppSectionItem {
 
   Widget? _leading() =>
       leading ??
-      (icon == null ? null : _AppRowIcon(icon: icon!, color: iconColor));
+      (icon == null ? null : AppRowIcon(icon: icon!, color: iconColor));
 
   @override
   double get separatorInset {

@@ -121,7 +121,11 @@ void main() {
                   title: 'Groups',
                   onTap: () => taps++,
                 ),
-                AppRow(icon: Icons.code, iconColor: p.teal, title: 'Snippets'),
+                AppRow(
+                  icon: Icons.key_off_outlined,
+                  iconColor: p.amber,
+                  title: 'Missing credential',
+                ),
                 const AppRow(
                   icon: Icons.delete_outline,
                   iconColor: AppTints.red,
@@ -137,7 +141,10 @@ void main() {
           tester.widget<Icon>(find.byIcon(Icons.folder_outlined)).color,
           p.text2,
         );
-        expect(tester.widget<Icon>(find.byIcon(Icons.code)).color, p.teal);
+        expect(
+          tester.widget<Icon>(find.byIcon(Icons.key_off_outlined)).color,
+          p.amber,
+        );
         expect(
           tester.widget<Icon>(find.byIcon(Icons.delete_outline)).color,
           p.red,

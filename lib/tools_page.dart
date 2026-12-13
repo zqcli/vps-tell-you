@@ -28,8 +28,7 @@ class ToolsPage extends StatelessWidget {
             _toolRow(
               context,
               key: const ValueKey('tools-ssh'),
-              icon: Icons.terminal,
-              color: p.primary,
+              icon: Icons.terminal_rounded,
               title: l10n.sshQuickConnect,
               hint: l10n.r21ToolsSshHint,
               onTap: () =>
@@ -39,7 +38,6 @@ class ToolsPage extends StatelessWidget {
               context,
               key: const ValueKey('tools-tcp'),
               icon: Icons.cable_outlined,
-              color: p.primary,
               title: l10n.tcpConnectionTest,
               hint: l10n.uiTabsTcpTile,
               onTap: () =>
@@ -54,7 +52,6 @@ class ToolsPage extends StatelessWidget {
               context,
               key: const ValueKey('tools-snippets'),
               icon: Icons.code,
-              color: p.teal,
               title: l10n.commandSnippets,
               subtitle: l10n.r21ToolsSnippetsHint,
               onTap: () => _open(
@@ -66,7 +63,6 @@ class ToolsPage extends StatelessWidget {
               context,
               key: const ValueKey('tools-calculator'),
               icon: Icons.calculate_outlined,
-              color: p.teal,
               title: l10n.remainingValueCalculator,
               hint: l10n.r21ToolsCalculatorHint,
               onTap: () =>
@@ -81,8 +77,7 @@ class ToolsPage extends StatelessWidget {
             _toolRow(
               context,
               key: const ValueKey('tools-power'),
-              icon: Icons.power_settings_new,
-              color: p.red,
+              icon: Icons.power_settings_new_rounded,
               title: l10n.powerControl,
               subtitle: l10n.r21ToolsPowerHint,
               destructive: true,
@@ -117,7 +112,6 @@ class ToolsPage extends StatelessWidget {
     BuildContext context, {
     required Key key,
     required IconData icon,
-    required Color color,
     required String title,
     String? hint,
     String? subtitle,
@@ -127,7 +121,10 @@ class ToolsPage extends StatelessWidget {
     final p = context.palette;
     return AppRow.custom(
       key: key,
-      leading: SizedBox(width: 30, child: Icon(icon, size: 24, color: color)),
+      leading: AppRowIcon(
+        icon: icon,
+        color: destructive ? AppTints.red : AppTints.neutral,
+      ),
       chevron: true,
       onTap: onTap,
       child: Semantics(

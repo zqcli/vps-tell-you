@@ -198,7 +198,7 @@ class ServerDetail extends StatelessWidget {
       key: ValueKey(saved ? 'server-saved-address-copy' : 'server-copy-host'),
       tooltip: l10n.serverCopyHost,
       icon: const Icon(Icons.copy_outlined, size: 19),
-      color: p.text,
+      color: p.text2,
       onPressed: () => _copyHost(context, host),
     );
     Widget address(String host, bool saved) => Padding(
@@ -405,7 +405,7 @@ class ServerDetail extends StatelessWidget {
         ),
         AppRow(
           key: const ValueKey('server-quick-tcp'),
-          icon: Icons.monitor_heart_outlined,
+          icon: Icons.cable_outlined,
           title: l10n.serverTcpTest,
           enabled: !blocked,
           chevron: !blocked,

@@ -118,7 +118,7 @@ class GroupsPage extends StatelessWidget {
         largeTitle: false,
         actions: [
           AppNavButton.icon(
-            Icons.add,
+            Icons.add_rounded,
             tooltip: l10n.addGroup,
             primary: true,
             onPressed: controller.canMutate ? () => edit(context) : null,
@@ -159,8 +159,8 @@ class GroupsPage extends StatelessWidget {
                           ? () => openMenu(context, g)
                           : null,
                       icon: Icon(
-                        Icons.more_horiz,
-                        color: context.palette.text3,
+                        Icons.more_horiz_rounded,
+                        color: context.palette.text2,
                       ),
                     ),
                   ),

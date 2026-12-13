@@ -26,7 +26,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.text2,
     required this.text3,
     required this.separator,
-    required this.teal,
     required this.green,
     required this.greenSoft,
     required this.amber,
@@ -81,16 +80,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// Hairline separator colour (use with 0.5 logical px thickness).
   final Color separator;
 
-  /// Category accent for connection and utility glyphs, not a success state.
-  final Color teal;
-
   /// Success / verified.
   final Color green;
 
   /// Background for green pills.
   final Color greenSoft;
 
-  /// Warning text colour (≤30 days, missing data).
+  /// Warning text colour (due in 0–29 days, missing data).
   final Color amber;
 
   /// Background for amber pills and banners.
@@ -135,7 +131,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     text2: const Color(0xFF516378),
     text3: const Color(0xFF5E6B7B),
     separator: const Color(0xFFD7E0E9),
-    teal: const Color(0xFF237772),
     green: const Color(0xFF167A45),
     greenSoft: const Color(0xFFE3F5EA),
     amber: const Color(0xFF925006),
@@ -169,7 +164,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
       text2: const Color(0xFFAFC1D5),
       text3: const Color(0xFFA0B0C3),
       separator: const Color(0xFF374958),
-      teal: const Color(0xFF83C7C1),
       green: const Color(0xFF3DD08A),
       greenSoft: soft(const Color(0xFF3DD08A), .14),
       amber: const Color(0xFFEFB568),
@@ -212,7 +206,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? text2,
     Color? text3,
     Color? separator,
-    Color? teal,
     Color? green,
     Color? greenSoft,
     Color? amber,
@@ -238,7 +231,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
     text2: text2 ?? this.text2,
     text3: text3 ?? this.text3,
     separator: separator ?? this.separator,
-    teal: teal ?? this.teal,
     green: green ?? this.green,
     greenSoft: greenSoft ?? this.greenSoft,
     amber: amber ?? this.amber,
@@ -270,7 +262,6 @@ class AppPalette extends ThemeExtension<AppPalette> {
       text2: l(text2, other.text2),
       text3: l(text3, other.text3),
       separator: l(separator, other.separator),
-      teal: l(teal, other.teal),
       green: l(green, other.green),
       greenSoft: l(greenSoft, other.greenSoft),
       amber: l(amber, other.amber),

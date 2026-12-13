@@ -709,14 +709,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
       ],
       // Long names stop at three lines; the action sheet shows the full one.
       child: AppRow.custom(
-        leading: SizedBox(
-          width: 24,
-          child: Icon(
-            _icon(e),
-            size: 21,
-            color: e.isDir ? context.palette.primary : context.palette.text2,
-          ),
-        ),
+        leading: AppRowIcon(icon: _icon(e)),
         chevron: e.isDir,
         onTap: () => _tap(e),
         onLongPress: () => _showActions(e),

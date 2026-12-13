@@ -200,7 +200,7 @@ class _ErrorDetailsViewState extends State<ErrorDetailsView> {
           child: AppButton(
             key: const ValueKey('error-details-copy'),
             label: _copied ? l10n.r14ErrorCopied : l10n.r14ErrorCopy,
-            icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
+            icon: _copied ? Icons.check_rounded : Icons.copy_outlined,
             kind: AppButtonKind.tonal,
             expand: true,
             onPressed: _copy,

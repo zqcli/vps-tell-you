@@ -35,14 +35,13 @@ void main() {
         expectAA('amber', p.amber, p.surface);
         expectAA('red', p.red, p.surface);
         expectAA('green', p.green, p.surface);
-        expectAA('teal category', p.teal, p.surface);
+        expectAA('row icon on press', p.text2, p.surface2);
         expectAA('accent', p.primary, p.surface);
       });
 
       test('text2 and text on the page background', () {
         expectAA('text', p.text, p.bg);
         expectAA('text2', p.text2, p.bg);
-        expectAA('teal category', p.teal, p.bg);
         expectAA('text3', p.text3, p.bg);
         expectAA('accent', p.primary, p.bg);
         expectAA('red', p.red, p.bg);

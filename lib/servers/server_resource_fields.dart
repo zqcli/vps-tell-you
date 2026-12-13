@@ -642,10 +642,7 @@ class _ServerFormSectionState extends State<ServerFormSection> {
             key: widget.toggleKey,
             title: widget.title,
             onTap: _toggle,
-            trailing: Icon(
-              expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-              color: context.palette.text2,
-            ),
+            trailing: AppDisclosureIcon(expanded: expanded),
           ),
         ),
         // Keep the validated FormField states when AppSection inserts dividers.

@@ -290,7 +290,6 @@ class _CalculationResultPageState extends State<CalculationResultPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final p = context.palette;
     final share = shareData;
     return AppScaffold(
       largeTitle: false,
@@ -346,12 +345,7 @@ class _CalculationResultPageState extends State<CalculationResultPage> {
           children: [
             AppRow(
               title: l10n.financeQuoteTitle,
-              trailing: Icon(
-                quoteOpen
-                    ? Icons.expand_less_rounded
-                    : Icons.expand_more_rounded,
-                color: p.text3,
-              ),
+              trailing: AppDisclosureIcon(expanded: quoteOpen),
               onTap: () => setState(() => quoteOpen = !quoteOpen),
             ),
           ],

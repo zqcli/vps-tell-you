@@ -221,6 +221,9 @@ void main() {
     tester,
   ) async {
     await mount(tester);
+    final filter = find.byKey(const ValueKey('server-filter'));
+    final palette = tester.element(filter).palette;
+    expect(tester.widget<IconButton>(filter).color, palette.text2);
     await tester.tap(find.byIcon(Icons.tune_rounded));
     await tester.pumpAndSettle();
     await tester.tap(find.text('已过期').last);
@@ -233,6 +236,7 @@ void main() {
     await tester.tap(find.text('显示 1 台'));
     await tester.pumpAndSettle();
     expect(ledger.listState.dueFilter, DueFilter.overdue);
+    expect(tester.widget<IconButton>(filter).color, palette.primary);
     expect(ledger.listState.sort, ServerSort.favorites);
     await tester.tap(find.byKey(const ValueKey('server-sort')));
     await tester.pumpAndSettle();

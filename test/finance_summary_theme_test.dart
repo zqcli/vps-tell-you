@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/app.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
-import 'package:vps_tell_you/core/ui/ui.dart' show AppSection;
+import 'package:vps_tell_you/core/ui/ui.dart' show AppDateBlock, AppSection;
 import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/finance/finance_cards.dart';
@@ -397,7 +397,12 @@ void main() {
         expect(total.total.covered, 3);
         expect(find.byKey(const ValueKey('finance-incomplete')), findsNothing);
         for (final id in ['first', 'second', 'third']) {
-          expect(find.byKey(ValueKey('finance-renewal-$id')), findsOneWidget);
+          final row = find.byKey(ValueKey('finance-renewal-$id'));
+          expect(row, findsOneWidget);
+          final date = tester.widget<AppDateBlock>(
+            find.descendant(of: row, matching: find.byType(AppDateBlock)),
+          );
+          expect(date.color, AppPalette.of(brightness).amber);
         }
         await capture(tester, '$language-${brightness.name}-complete');
         expect(tester.takeException(), isNull);
@@ -562,6 +567,14 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(l10n.r22CostNoMonthly), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text(l10n.serverDueToday).first).style!.color,
+        AppPalette.light.amber,
+      );
+      expect(
+        tester.widget<Text>(find.text(l10n.r22CostProjected)).style!.color,
+        AppPalette.light.text2,
+      );
       Future<void> tap(String key) async {
         final target = find.byKey(ValueKey(key));
         await reveal(tester, target);

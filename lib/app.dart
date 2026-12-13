@@ -249,10 +249,12 @@ class _LedgerAppState extends State<LedgerApp> with WidgetsBindingObserver {
                       : Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
-                              Icons.storage_outlined,
-                              size: 48,
-                              color: AppColors.blue,
+                            Builder(
+                              builder: (context) => Icon(
+                                Icons.storage_outlined,
+                                size: 48,
+                                color: context.palette.red,
+                              ),
                             ),
                             const SizedBox(height: 20),
                             Text(
