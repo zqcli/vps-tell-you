@@ -134,7 +134,6 @@ Future<void> main() async {
     testWidgets(name, (tester) async {
       await tester.pumpWidget(
         LedgerApp(
-          enableRenewalWidget: false,
           openStore: () => LedgerStore.open(
             factory: mobile.databaseFactory,
             path: _ledgerPath,

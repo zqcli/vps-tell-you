@@ -79,11 +79,10 @@ void main() {
 
   Future<void> mount(
     WidgetTester tester, {
-    double height = 1200,
     String language = 'en',
     LedgerController? controller,
   }) async {
-    await tester.binding.setSurfaceSize(Size(390, height));
+    await tester.binding.setSurfaceSize(const Size(390, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
@@ -208,41 +207,6 @@ void main() {
       expect(month, findsOneWidget);
       expect(later, findsNothing);
       expect(week, findsNothing);
-    },
-  );
-
-  testWidgets(
-    'external agenda request clears search, scope and scroll even on repeated opens',
-    (tester) async {
-      ledger.records = [
-        for (var i = 0; i < 50; i++) server('host-$i', 1, group: 'z'),
-      ];
-      await mount(tester, height: 700);
-      await tester.enterText(key('server-search'), 'host');
-      ledger.listState.applyPanel('z', DueFilter.next30);
-      await tester.pumpAndSettle();
-      final position = tester
-          .state<ScrollableState>(find.byType(Scrollable).first)
-          .position;
-      for (var i = 0; i < 2; i++) {
-        position.jumpTo(400);
-        await tester.pumpAndSettle();
-        expect(position.pixels, greaterThan(0));
-        ledger.listState.openAgenda();
-        await tester.pumpAndSettle();
-        expect(position.pixels, 0);
-        expect(ledger.listState.filter, ServerFilter.pending);
-        expect(ledger.listState.dueFilter, DueFilter.all);
-        expect(ledger.listState.groupFilter, isNull);
-        expect(
-          tester
-              .widget<EditableText>(find.byType(EditableText))
-              .controller
-              .text,
-          isEmpty,
-        );
-        expect(key('search-cancel'), findsNothing);
-      }
     },
   );
 

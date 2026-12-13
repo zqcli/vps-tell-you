@@ -2,7 +2,7 @@
 
 > 面向使用者的介绍见根目录 [README](../README.md)（[English](../README.en.md)）。本文记录当前 0.9.0 集成候选的代码结构、数据规则与验证要求。
 
-VPS Tell You 是本地优先的个人 VPS 台账，Flutter 原生应用。当前集成候选为 **0.9.0+7（未发布）**；数据库仍为 schema v14，备份写入 v2 并兼容读取 v1/v2，无新增依赖。界面规范见 [MOBILE_UI_REDESIGN](MOBILE_UI_REDESIGN.md)，更新记录见 [CHANGELOG](../CHANGELOG.md)。Android / iOS 是产品平台，Linux 用于开发与自动验证。
+VPS Tell You 是本地优先的个人 VPS 台账，Flutter 原生应用。当前集成候选为 **0.9.0+8（未发布）**；数据库仍为 schema v14，备份写入 v2 并兼容读取 v1/v2，无新增依赖。界面规范见 [MOBILE_UI_REDESIGN](MOBILE_UI_REDESIGN.md)，更新记录见 [CHANGELOG](../CHANGELOG.md)。Android / iOS 是产品平台，Linux 用于开发与自动验证。
 
 ## 当前可以做什么
 
@@ -91,14 +91,14 @@ flutter run -d <simulator-id>
 - `lib/core`：主题色板与 `lib/core/ui` 设计组件（用法见 `lib/core/ui/README.md`）、纯 Dart 日期 / Money 值类型
 - `lib/data`：同一 LedgerStore / 数据库按服务器、财务、安全元数据、片段、设置、备份和迁移拆分实现；schema v14、事务边界与平台打开方式保持
 - `lib/servers`：`LedgerController` 发布台账快照，`ServerListState` 保存筛选与折叠选择，`server_list_index.dart` 计算查询结果、计数和到期分段，列表行只展示匹配信息；另含表单、详情、分组与归档管理
-- `lib/finance`：财务 / FX、付款、计算器、白名单 PNG 导出。费用概览、明细与小组件通过 `FinanceTotal.usesRate` 判断合计是否用到汇率；异步写入完成后由 `completeFinanceRoute` 关闭发起操作的页面
+- `lib/finance`：财务 / FX、付款、计算器、白名单 PNG 导出。费用概览与明细通过 `FinanceTotal.usesRate` 判断合计是否用到汇率；异步写入完成后由 `completeFinanceRoute` 关闭发起操作的页面
 - `lib/security`：凭据元数据与原生存储、密钥校验、设备认证、SSH 配置、已保存代理（`proxy_models.dart` / `proxy_pages.dart`）、完整主机信任
 - `lib/connections`：SSH 服务 / xterm、临时连接、单目标 TCP、片段 / 待发送区与电源确认
 - `lib/providers`：提供商目录（`ProviderDirectory`：HTTP 来源、缓存、检查更新）、`ProviderLogo`、提供商页面与选择流程；`provider_search.dart` 统一目录去重、双语别名匹配及排序
 - `catalog/`、`tool/build_catalog.py`：提供商目录数据与生成 / 校验脚本
 - `lib/settings`：分组、归档、币种与手动汇率、提醒纯逻辑 / 原生调度、权限、外观与备份
 - `lib/l10n`：官方 ARB / gen-l10n、简体中文与英文、稳定语言偏好和显示时本地化消息
-- `lib/app.dart`：启动、恢复及通知导航；`lib/home_shell.dart` 管理四个标签页和小组件导航。截图巡览的临时台账关闭小组件桥接，避免覆盖已安装应用的共享快照
+- `lib/app.dart`：启动、恢复及通知导航；`lib/home_shell.dart` 管理四个标签页
 
 只有一个本地数据库，无后端或额外状态/路由框架；仅使用 Flutter 官方 gen-l10n 生成本地化访问代码。依赖来自 pub.dev 维护者，直接版本固定，传递版本保存于 `pubspec.lock`。
 
@@ -163,8 +163,6 @@ fixture 只绑定 loopback 临时端口，从不执行 shell / exec；依赖缺�
 
 ## 到期提醒与外观
 
-iPhone 主屏幕组件使用 `ios/Renewals` 的 WidgetKit 扩展。`lib/finance/renewal_widget.dart` 生成连续七天的本地快照，按本地日界切换，最后一天结束后提示打开应用。小号显示过期与未来七天的台数；中号附最近三笔、未来 30 天预计合计，资料或汇率不完整时隐藏合计。仅将日期、金额、台数、语言及假设续费标记写入受保护的 App Group 缓存。`vpstellyou://widget/due` 和 `vpstellyou://widget/costs` 只定位对应标签，不关闭草稿、不触发付款或连接。
-
 每台规则默认提前 7 / 3 / 1 天、09:00；可选 30 / 14 / 7 / 3 / 1 / 当天，显式保存才生效。未知日期、非预付、已归档、关闭或演示记录不排程。“到期不再使用”仍保留取消续费核对提醒，不会取消厂商续费、归档服务器或改变付款记录。
 
 日期按日历计算，再使用实际设备 IANA 时区生成时刻。夏令时缺失时间向后顺延，跨午夜的短跳变仍处理；重复时间使用时区库的一次确定性选择，错过后不补第二次，整天被跳过的日期省略。通知用绝对到期日期，避免系统延迟后“今天 / N 天后”失真。
@@ -195,7 +193,6 @@ flutter build apk --release --target-platform android-arm64,android-x64
 
 ## iOS 提审构建说明（原生资产 / 隐私清单 / 插件）
 
-- **WidgetKit 签名**：Runner 与 `com.zqcli.vpstellyou.renewals` 扩展使用同一团队，两个标识均需启用 App Groups 并关联 `group.com.zqcli.vpstellyou`，更新开发或分发描述文件。手动导出需同时映射两个 Bundle ID。检查 `Runner.app/PlugIns/Renewals.appex` 与主包版本、构建号一致；未签名构建不能验证团队权限和真机桌面行为。
 - **Bundle ID**：0.6.0 起 iOS 的 Bundle ID 为 `com.zqcli.vpstellyou`（付费团队，测试目标为 `….RunnerTests`），旧的 `com.vpstellyou.vpsTellYou`（个人团队侧载版）已弃用。因此 App Store 版是一个**全新的 App**：iOS 沙盒按 Bundle ID 隔离，不会从此前侧载的版本迁移台账，请先在旧版导出 JSON 备份再在新版导入。Android / Linux 应用 ID 不变。团队 ID 不写入工程，签名时通过命令行传入（如 `DEVELOPMENT_TEAM=<ID>`）。
 - **SQLite 原生资产**：`pubspec.yaml` 的 `hooks: user_defines: sqlite3: source: system`（`sqlite3` 3.5.2 的 build hook 选项，仅支持全局、不能按 OS 区分）让 hook 不再打包自带的 SQLite。`sqflite_common_ffi` 只服务 Linux / Windows 桌面适配（`lib/data/open_ledger.dart`）与测试；iOS / Android 用 sqflite 平台插件。此前 iOS 包内的 `Frameworks/sqlite3.framework` 导入 `statfs/stat` 且无隐私清单，现在不再产生。代价：Linux release bundle 不再自带 SQLite，运行时需 `libsqlite3.so`（Debian/Ubuntu 的 `libsqlite3-dev`，CI 已安装）；macOS 测试宿主使用系统 `libsqlite3.dylib`。验证：`flutter build ios --release --no-codesign` 后 `ls build/ios/iphoneos/Runner.app/Frameworks` 只有 `App`、`Flutter`、`objective_c` 三个框架。
 

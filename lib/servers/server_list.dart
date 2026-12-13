@@ -35,7 +35,6 @@ class ServerList extends StatefulWidget {
 class _ServerListState extends State<ServerList> {
   late final TextEditingController search;
   final _searchFocus = FocusNode();
-  late int _agendaRequest;
   _GroupedIndex? _groupedIndex;
   LedgerController get c => widget.controller;
   double _beforeSearch = 0;
@@ -98,7 +97,6 @@ class _ServerListState extends State<ServerList> {
   void initState() {
     super.initState();
     search = TextEditingController(text: c.listState.search);
-    _agendaRequest = c.listState.agendaRequest;
     c.listState.addListener(_syncSearch);
   }
 
@@ -109,7 +107,6 @@ class _ServerListState extends State<ServerList> {
       _groupedIndex = null;
       oldWidget.controller.listState.removeListener(_syncSearch);
       c.listState.addListener(_syncSearch);
-      _agendaRequest = c.listState.agendaRequest;
       _syncSearch();
     }
   }
@@ -117,15 +114,6 @@ class _ServerListState extends State<ServerList> {
   void _syncSearch() {
     final state = c.listState;
     if (search.text != state.search) search.text = state.search;
-    if (_agendaRequest == state.agendaRequest) return;
-    _agendaRequest = state.agendaRequest;
-    _searchFocus.unfocus();
-    _beforeSearch = 0;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final scroll = PrimaryScrollController.maybeOf(context);
-      if (scroll != null && scroll.hasClients) scroll.jumpTo(0);
-    });
   }
 
   @override

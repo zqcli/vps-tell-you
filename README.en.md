@@ -59,7 +59,6 @@ As the number of VPS grows, the details scatter: which provider, when it expires
 ### Costs, renewals and reminders
 
 - Switch between a renewal list and calendar. Tap a day for its subtotal, swipe right on an actual renewal to record a payment, and compare the old and new due dates
-- The iPhone Home Screen widget shows overdue and next-seven-day counts. Medium adds up to three upcoming entries and the 30-day estimate. Tap counts for Due or the estimate for Costs. Open the app to refresh the local snapshot
 
 - Cost overview: subtotals in original currencies, known / unknown coverage, provider and group breakdowns, 30-day and six-month forecasts
 - Record a payment and renew 1–3 cycles, with duplicate-submit protection and safe undo; it only keeps records and never pays a provider

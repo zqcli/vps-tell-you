@@ -13,7 +13,6 @@ VPS Tell You is a free, open-source app for keeping track of your own VPS server
 ## What is stored on your device
 
 - **The ledger.** Servers, providers, groups, payments, notes, manual exchange rates and settings are stored in a local SQLite database in the app’s private storage. Exchange rates are values you enter; the app does not fetch live rates.
-- **iPhone widgets.** The app and its renewal widget share a file-protected local cache of language, dates, counts, estimated amounts and projected-renewal flags. It excludes server names, addresses, notes, login details and record IDs. People who see your Home Screen may see dates and amounts if you add the widget. The cache supplies up to seven daily views and is not part of JSON exports.
 - **SSH settings.** Host, port, username and the proxy you choose are stored in the same database.
 - **Secrets.** SSH passwords, private keys, key passphrases and proxy passwords are stored in the iOS Keychain. They are set to be available only while the device is unlocked, only on this device, and are not synced through iCloud Keychain. They are never written to the ledger database, backups or logs.
 - **Face ID, Touch ID and passcode.** Device verification only controls whether the app shows a saved password on screen. iOS performs the check and tells the app whether it succeeded; the app never receives biometric data. The verification does not gate connections: when you connect, the app reads the saved credential from the Keychain directly.

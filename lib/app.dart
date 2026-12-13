@@ -27,12 +27,8 @@ class LedgerApp extends StatefulWidget {
     this.reminderPlatform,
     this.directory,
     this.deviceLocales,
-    this.enableRenewalWidget = true,
   });
   final Future<LedgerStore> Function() openStore;
-
-  /// A disposable ledger must never publish to the installed app's widget.
-  final bool enableRenewalWidget;
   final ReminderPlatform? reminderPlatform;
 
   /// The provider directory. `main` passes the real, downloading one; without
@@ -242,10 +238,7 @@ class _LedgerAppState extends State<LedgerApp> with WidgetsBindingObserver {
       ),
     ),
     home: controller != null
-        ? HomeShell(
-            controller: controller!,
-            enableRenewalWidget: widget.enableRenewalWidget,
-          )
+        ? HomeShell(controller: controller!)
         : Scaffold(
             body: SafeArea(
               child: Center(

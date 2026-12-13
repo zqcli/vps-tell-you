@@ -7,11 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		AA0011000000000000000011 /* RenewalChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0011000000000000000001 /* RenewalChannel.swift */; };
-		AA0011000000000000000012 /* RenewalSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0011000000000000000002 /* RenewalSnapshot.swift */; };
-		AA0011000000000000000013 /* RenewalSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0011000000000000000002 /* RenewalSnapshot.swift */; };
-		AA0011000000000000000014 /* RenewalsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0011000000000000000003 /* RenewalsWidget.swift */; };
-		AA0011000000000000000015 /* Renewals.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = AA0011000000000000000004 /* Renewals.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AABBCCDD0000000000002001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AABBCCDD0000000000002002 /* PrivacyInfo.xcprivacy */; };
 		AABBCCDD0000000000001001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = AABBCCDD0000000000001002 /* InfoPlist.strings */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
@@ -27,13 +22,6 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		AA0011000000000000000021 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = AA0011000000000000000020;
-			remoteInfo = Renewals;
-		};
 		331C8085294A63A400263BE5 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
@@ -44,15 +32,6 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		AA0011000000000000000022 /* Embed App Extensions */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 13;
-			files = (AA0011000000000000000015 /* Renewals.appex in Embed App Extensions */, );
-			name = "Embed App Extensions";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		9705A1C41CF9048500538489 /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -66,13 +45,6 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		AA0011000000000000000001 /* RenewalChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenewalChannel.swift; sourceTree = "<group>"; };
-		AA0011000000000000000002 /* RenewalSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenewalSnapshot.swift; sourceTree = "<group>"; };
-		AA0011000000000000000003 /* RenewalsWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenewalsWidget.swift; sourceTree = "<group>"; };
-		AA0011000000000000000004 /* Renewals.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Renewals.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		AA0011000000000000000005 /* Renewals.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Renewals.xcconfig; sourceTree = "<group>"; };
-		AA0011000000000000000006 /* Renewals.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Renewals.entitlements; sourceTree = "<group>"; };
-		AA0011000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AABBCCDD0000000000001003 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		AABBCCDD0000000000001004 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
@@ -108,18 +80,6 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		AA0011000000000000000023 /* Renewals */ = {
-			isa = PBXGroup;
-			children = (
-				AA0011000000000000000002 /* RenewalSnapshot.swift */,
-				AA0011000000000000000003 /* RenewalsWidget.swift */,
-				AA0011000000000000000005 /* Renewals.xcconfig */,
-				AA0011000000000000000006 /* Renewals.entitlements */,
-				AA0011000000000000000007 /* Info.plist */,
-			);
-			path = Renewals;
-			sourceTree = "<group>";
-		};
 		331C8082294A63A400263BE5 /* RunnerTests */ = {
 			isa = PBXGroup;
 			children = (
@@ -145,7 +105,6 @@
 			children = (
 				9740EEB11CF90186004384FC /* Flutter */,
 				97C146F01CF9000F007C117D /* Runner */,
-				AA0011000000000000000023 /* Renewals */,
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 			);
@@ -155,7 +114,6 @@
 			isa = PBXGroup;
 			children = (
 				97C146EE1CF9000F007C117D /* Runner.app */,
-				AA0011000000000000000004 /* Renewals.appex */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 			);
 			name = Products;
@@ -174,7 +132,6 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
-				AA0011000000000000000001 /* RenewalChannel.swift */,
 				A13B0002B6D14C2A00A11111 /* BackgroundTimeChannel.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
@@ -184,17 +141,6 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		AA0011000000000000000020 /* Renewals */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = AA0011000000000000000030 /* Build configuration list for PBXNativeTarget "Renewals" */;
-			buildPhases = (AA0011000000000000000024 /* Sources */, );
-			buildRules = ();
-			dependencies = ();
-			name = Renewals;
-			productName = Renewals;
-			productReference = AA0011000000000000000004 /* Renewals.appex */;
-			productType = "com.apple.product-type.app-extension";
-		};
 		331C8080294A63A400263BE5 /* RunnerTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 331C8087294A63A400263BE5 /* Build configuration list for PBXNativeTarget "RunnerTests" */;
@@ -221,13 +167,11 @@
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
-				AA0011000000000000000022 /* Embed App Extensions */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				AA0011000000000000000025 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -247,16 +191,12 @@
 				LastUpgradeCheck = 1510;
 				ORGANIZATIONNAME = "";
 				TargetAttributes = {
-					AA0011000000000000000020 = {
-						SystemCapabilities = {com.apple.ApplicationGroups.iOS = {enabled = 1; }; };
-					};
 					331C8080294A63A400263BE5 = {
 						CreatedOnToolsVersion = 14.0;
 						TestTargetID = 97C146ED1CF9000F007C117D;
 					};
 					97C146ED1CF9000F007C117D = {
 						CreatedOnToolsVersion = 7.3.1;
-						SystemCapabilities = {com.apple.ApplicationGroups.iOS = {enabled = 1; }; };
 						LastSwiftMigration = 1100;
 					};
 				};
@@ -279,7 +219,6 @@
 			projectRoot = "";
 			targets = (
 				97C146ED1CF9000F007C117D /* Runner */,
-				AA0011000000000000000020 /* Renewals */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 			);
 		};
@@ -343,15 +282,6 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		AA0011000000000000000024 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				AA0011000000000000000013 /* RenewalSnapshot.swift in Sources */,
-				AA0011000000000000000014 /* RenewalsWidget.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		331C807D294A63A400263BE5 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -365,8 +295,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
-				AA0011000000000000000011 /* RenewalChannel.swift in Sources */,
-				AA0011000000000000000012 /* RenewalSnapshot.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				A13B0001B6D14C2A00A11111 /* BackgroundTimeChannel.swift in Sources */,
@@ -376,11 +304,6 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		AA0011000000000000000025 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = AA0011000000000000000020 /* Renewals */;
-			targetProxy = AA0011000000000000000021 /* PBXContainerItemProxy */;
-		};
 		331C8086294A63A400263BE5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
@@ -417,24 +340,6 @@
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
-		AA0011000000000000000031 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = AA0011000000000000000005 /* Renewals.xcconfig */;
-			buildSettings = {SWIFT_OPTIMIZATION_LEVEL = "-Onone"; };
-			name = Debug;
-		};
-		AA0011000000000000000032 /* Release */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = AA0011000000000000000005 /* Renewals.xcconfig */;
-			buildSettings = {};
-			name = Release;
-		};
-		AA0011000000000000000033 /* Profile */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = AA0011000000000000000005 /* Renewals.xcconfig */;
-			buildSettings = {};
-			name = Profile;
-		};
 		249021D3217E4FDB00AE95B9 /* Profile */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -718,16 +623,6 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		AA0011000000000000000030 /* Build configuration list for PBXNativeTarget "Renewals" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				AA0011000000000000000031 /* Debug */,
-				AA0011000000000000000032 /* Release */,
-				AA0011000000000000000033 /* Profile */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		331C8087294A63A400263BE5 /* Build configuration list for PBXNativeTarget "RunnerTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

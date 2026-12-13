@@ -1,9 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'core/ui/ui.dart';
 import 'finance/finance_page.dart';
-import 'finance/renewal_widget.dart';
 import 'l10n/locale_preference.dart';
 import 'servers/ledger_controller.dart';
 import 'servers/server_list.dart';
@@ -17,13 +15,8 @@ import 'tools_page.dart';
 /// ([AppTabPages]). Tapping the selected tab scrolls its page to the top.
 /// Pushed pages are full-screen routes above the shell.
 class HomeShell extends StatefulWidget {
-  const HomeShell({
-    super.key,
-    required this.controller,
-    this.enableRenewalWidget = true,
-  });
+  const HomeShell({super.key, required this.controller});
   final LedgerController controller;
-  final bool enableRenewalWidget;
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
@@ -32,73 +25,6 @@ class _HomeShellState extends State<HomeShell> {
   int tab = 0;
   final _pagesKey = GlobalKey<AppTabPagesState>();
   final _costsKey = GlobalKey<FinancePageState>();
-  RenewalWidgetBridge? _widgetBridge;
-  String? _pendingWidget;
-
-  @override
-  void initState() {
-    super.initState();
-    _bindWidget();
-  }
-
-  void _bindWidget() {
-    if (widget.enableRenewalWidget &&
-        !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.iOS) {
-      _widgetBridge = RenewalWidgetBridge(widget.controller, _openWidget);
-    }
-  }
-
-  @override
-  void didUpdateWidget(HomeShell oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller ||
-        oldWidget.enableRenewalWidget != widget.enableRenewalWidget) {
-      _widgetBridge?.dispose();
-      _widgetBridge = null;
-      _pendingWidget = null;
-      _bindWidget();
-    }
-  }
-
-  void _openWidget(String target) {
-    // Do not pop an editor, authentication prompt or payment draft to service
-    // a URL. Apply the latest request once the user returns to the shell.
-    if (ModalRoute.isCurrentOf(context) != true) {
-      _pendingWidget = target;
-      return;
-    }
-    _pendingWidget = null;
-    if (target == 'due') {
-      widget.controller.listState.openAgenda();
-      _select(0);
-    } else {
-      _allCosts();
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_pendingWidget == null || ModalRoute.isCurrentOf(context) != true) {
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _pendingWidget != null) _openWidget(_pendingWidget!);
-    });
-  }
-
-  @override
-  void dispose() {
-    _widgetBridge?.dispose();
-    super.dispose();
-  }
-
-  void _allCosts() {
-    _costsKey.currentState?.showAllGroups();
-    if (tab != 1) _select(1);
-    _pagesKey.currentState?.scrollToTop(1);
-  }
 
   void _select(int index) {
     if (index == tab) {
@@ -109,7 +35,16 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _page(int index) => switch (index) {
-    0 => ServerList(controller: widget.controller, onOpenCosts: _allCosts),
+    0 => ServerList(
+      controller: widget.controller,
+      onOpenCosts: () {
+        // The home metric always covers the entire ledger. Ordinary tab
+        // switches, in contrast, should keep the last group and position.
+        _costsKey.currentState?.showAllGroups();
+        if (tab != 1) _select(1);
+        _pagesKey.currentState?.scrollToTop(1);
+      },
+    ),
     1 => FinancePage(key: _costsKey, controller: widget.controller),
     2 => ToolsPage(controller: widget.controller),
     _ => SettingsPage(controller: widget.controller),
