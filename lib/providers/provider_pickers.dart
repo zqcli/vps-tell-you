@@ -162,8 +162,14 @@ class _ProviderPickerPageState extends State<ProviderPickerPage> {
           mine.isEmpty &&
           catalog.isEmpty &&
           !showDraft;
-      return AppScaffold.modal(
+      return AppScaffold(
         title: l10n.r8PickProvider,
+        largeTitle: false,
+        leading: AppNavButton.icon(
+          Icons.close_rounded,
+          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+          onPressed: () => Navigator.maybePop(context),
+        ),
         slivers: [
           SliverToBoxAdapter(child: ProviderNotices(ledger)),
           AppPinnedSearch(

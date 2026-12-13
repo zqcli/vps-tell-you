@@ -10,6 +10,7 @@ import '../core/value_types.dart';
 import '../data/ledger_store.dart';
 import '../servers/ledger_controller.dart';
 import '../servers/refresh_failure_notice.dart';
+import '../servers/server_picker.dart';
 import '../servers/server_record.dart';
 import 'finance_math.dart';
 import 'finance_models.dart';
@@ -34,12 +35,15 @@ class _PaymentFormState extends State<PaymentForm>
   int count = 1;
   bool confirmed = false, saving = false;
   bool amountEdited = false;
+  late final String initialCurrency;
+  late final Map<String, String> initialFields;
   bool get account => widget.server == null;
   @override
   void initState() {
     super.initState();
     final s = widget.server;
     currency = s?.currency ?? widget.controller.fx.displayCurrency;
+    initialCurrency = currency;
     fields = {
       'amount': TextEditingController(text: s?.money?.decimal),
       'date': TextEditingController(text: widget.controller.today.toString()),
@@ -50,6 +54,7 @@ class _PaymentFormState extends State<PaymentForm>
       'account': TextEditingController(),
       'note': TextEditingController(),
     };
+    initialFields = fields.map((key, field) => MapEntry(key, field.text));
     for (final entry in fields.entries) {
       final controller = entry.value;
       var previous = controller.text;
@@ -70,48 +75,37 @@ class _PaymentFormState extends State<PaymentForm>
     super.dispose();
   }
 
-  Widget field(
-    String id,
-    String label, {
-    String? hint,
-    int lines = 1,
-    bool optional = false,
-  }) => FinanceFieldRow(
-    key: ValueKey('pay-$id'),
-    controller: fields[id]!,
-    label: label,
-    hint: hint,
-    enabled: !saving,
-    stacked: id == 'note' && account,
-    maxLines: lines,
-    maxLength: id == 'note'
-        ? 1000
-        : id == 'account'
-        ? 80
-        : null,
-    keyboardType: id == 'amount'
-        ? const TextInputType.numberWithOptions(decimal: true)
-        : TextInputType.text,
-    check: (raw) {
-      final value = raw.trim();
-      if (id == 'note') return null;
-      if (optional && value.isEmpty) return null;
-      if (id == 'account') {
-        return value.isEmpty ? context.l10n.financeAccountNameError : null;
-      }
-      if (id == 'amount') {
-        return Money.parseMinor(value) == null
-            ? context.l10n.financePaidAmountError
-            : null;
-      }
-      final date = LedgerDate.tryParse(value);
-      if (date == null) return context.l10n.financeDateError;
-      if (id == 'date' && date.compareTo(widget.controller.today) > 0) {
-        return context.l10n.financePaymentFutureError;
-      }
-      return null;
-    },
-  );
+  Widget field(String id, String label, {String? hint, int lines = 1}) =>
+      FinanceFieldRow(
+        key: ValueKey('pay-$id'),
+        controller: fields[id]!,
+        label: label,
+        hint: hint,
+        enabled: !saving,
+        stacked: id == 'note' && account,
+        maxLines: lines,
+        maxLength: id == 'note'
+            ? 1000
+            : id == 'account'
+            ? 80
+            : null,
+        keyboardType: id == 'amount'
+            ? const TextInputType.numberWithOptions(decimal: true)
+            : TextInputType.text,
+        check: (raw) {
+          final value = raw.trim();
+          if (id == 'note') return null;
+          if (id == 'account') {
+            return value.isEmpty ? context.l10n.financeAccountNameError : null;
+          }
+          if (id == 'amount') {
+            return Money.parseMinor(value) == null
+                ? context.l10n.financePaidAmountError
+                : null;
+          }
+          return null;
+        },
+      );
 
   Future<void> chooseCurrency() async {
     final picked = await showAppPicker<String>(
@@ -301,8 +295,31 @@ class _PaymentFormState extends State<PaymentForm>
             : '${Money(currency, minor).formatted} $currency';
         final price = server?.money;
         final paid = fields['date']!.text.trim();
-        return PopScope(
-          canPop: !saving,
+        Widget dateRow(String id, String label) => FinanceDateRow.picker(
+          context: context,
+          key: ValueKey('pay-$id'),
+          label: label,
+          controller: fields[id]!,
+          today: widget.controller.today,
+          enabled: !saving,
+          optional: id != 'date',
+          check: (value) {
+            if (id != 'date' && value.isEmpty) return null;
+            final date = LedgerDate.tryParse(value);
+            if (date == null) return l10n.financeDateError;
+            if (id == 'date' && date.compareTo(widget.controller.today) > 0) {
+              return l10n.financePaymentFutureError;
+            }
+            return null;
+          },
+        );
+        return FinanceDraftFrame(
+          saving: saving,
+          changed: () =>
+              confirmed ||
+              count != 1 ||
+              currency != initialCurrency ||
+              fields.entries.any((e) => e.value.text != initialFields[e.key]),
           child: FinanceModalFrame(
             child: Form(
               key: formKey,
@@ -408,39 +425,20 @@ class _PaymentFormState extends State<PaymentForm>
                             ),
                           ] else
                             totalField(l10n),
-                          field(
-                            'date',
-                            l10n.financePaidDate,
-                            hint: 'YYYY-MM-DD',
-                          ),
+                          dateRow('date', l10n.financePaidDate),
                           if (!account) field('note', l10n.financeOptionalNote),
                         ],
                       ),
                       if (account) ...[
                         AppSection(
                           children: [
-                            field(
-                              'from',
-                              l10n.financeBillStart,
-                              hint: 'YYYY-MM-DD',
-                              optional: true,
-                            ),
-                            field(
-                              'until',
-                              l10n.financeBillEnd,
-                              hint: 'YYYY-MM-DD',
-                              optional: true,
-                            ),
+                            dateRow('from', l10n.financeBillStart),
+                            dateRow('until', l10n.financeBillEnd),
                           ],
                         ),
                         AppSection(
                           children: [
-                            field(
-                              'note',
-                              l10n.financeOptionalNote,
-                              lines: 3,
-                              optional: true,
-                            ),
+                            field('note', l10n.financeOptionalNote, lines: 3),
                           ],
                         ),
                       ],
@@ -613,27 +611,21 @@ class _PaymentListPageState extends State<PaymentListPage> {
 
   Future<void> chooseTarget() async {
     final c = widget.controller;
-    final picked = await showAppPicker<String>(
+    final l10n = context.l10n;
+    final picked = await showServerPicker(
       context,
-      title: context.l10n.financePaymentTarget,
+      title: l10n.financePaymentTarget,
       selected: serverId ?? '',
-      options: [
-        AppPickerOption(
-          key: const ValueKey('payment-target-all'),
-          value: '',
-          title: context.l10n.financeAllPayments,
-        ),
-        for (final s in c.records.where(_inScope))
-          AppPickerOption(
-            subtitle: c.groupName(s.groupId, l10n: context.l10n),
-            key: ValueKey('payment-target-${s.id}'),
-            value: s.id,
-            title: context.l10n.financeArchivedName(
-              s.name,
-              s.archived ? 'yes' : 'no',
-            ),
-          ),
-      ],
+      servers: c.records.where(_inScope).toList(),
+      first: AppPickerOption(
+        key: const ValueKey('payment-target-all'),
+        value: '',
+        title: l10n.financeAllPayments,
+      ),
+      serverTitle: (s) =>
+          l10n.financeArchivedName(s.name, s.archived ? 'yes' : 'no'),
+      serverSubtitle: (s) => c.groupName(s.groupId, l10n: l10n),
+      serverKey: (s) => ValueKey('payment-target-${s.id}'),
     );
     if (picked != null && mounted) {
       setState(() => serverId = _target(picked)?.id);
@@ -669,18 +661,78 @@ class _PaymentListPageState extends State<PaymentListPage> {
                     child: RefreshFailureNotice(controller: c),
                   ),
                 AppSection(
+                  topSpacing: 4,
+                  header: l10n.financePaymentTarget,
+                  headerAction: Semantics(
+                    label: l10n.financePaidDate,
+                    child: AppChoiceMenu<PaymentPeriod>(
+                      key: const ValueKey('payment-period'),
+                      label: period.label(l10n),
+                      value: period,
+                      options: {
+                        for (final option in PaymentPeriod.values)
+                          option: option.label(l10n),
+                      },
+                      itemKey: (option) =>
+                          ValueKey('payment-period-${option.name}'),
+                      onChanged: (value) => setState(() => period = value),
+                    ),
+                  ),
+                  footer: [
+                    if (period.days != null)
+                      l10n.financePaymentPeriodRange(
+                        c.today.addDays(1 - period.days!).toString(),
+                        c.today.toString(),
+                      ),
+                    if (rows.isNotEmpty)
+                      l10n.financeValidPaymentsNote(_projection.validCount),
+                    if (widget.groupId != null)
+                      l10n.financePaymentGroupNote(
+                        c.groupName(widget.groupId, l10n: l10n),
+                      ),
+                  ].join('\n'),
                   children: [
-                    AppFormRow.pick(
+                    AppRow(
                       key: const ValueKey('payment-target'),
-                      label: l10n.financePaymentTarget,
-                      value: target == null
+                      title: target == null
                           ? l10n.financeAllPayments
                           : l10n.financeArchivedName(
                               target.name,
                               target.archived ? 'yes' : 'no',
                             ),
+                      chevron: true,
                       onTap: chooseTarget,
                     ),
+                    Semantics(
+                      toggled: showVoided,
+                      child: AppSwitchRow(
+                        key: const ValueKey('payment-voided'),
+                        title: l10n.financeShowVoided,
+                        value: showVoided,
+                        onChanged: (value) =>
+                            setState(() => showVoided = value),
+                      ),
+                    ),
+                    if (_projection.validCount > 0)
+                      AppRow.custom(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.financeRecordedPaidTotal,
+                                style: secondary,
+                              ),
+                              FinanceTotalView(
+                                total: total,
+                                fx: c.fx,
+                                compact: true,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 if (target != null)
@@ -689,64 +741,13 @@ class _PaymentListPageState extends State<PaymentListPage> {
                     controller: c,
                     server: target,
                   ),
-                AppChipRow(
-                  children: [
-                    for (final option in PaymentPeriod.values)
-                      AppChip(
-                        key: ValueKey('payment-period-${option.name}'),
-                        label: option.label(l10n),
-                        selected: period == option,
-                        onTap: () => setState(() => period = option),
-                      ),
-                  ],
-                ),
-                AppChipRow(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                  children: [
-                    AppChip(
-                      key: const ValueKey('payment-voided'),
-                      label: l10n.financeShowVoided,
-                      selected: showVoided,
-                      onTap: () => setState(() => showVoided = !showVoided),
-                    ),
-                  ],
-                ),
-                AppSection(
-                  header: l10n.financeRecordedPaidTotal,
-                  footer: [
-                    if (period.days != null)
-                      l10n.financePaymentPeriodRange(
-                        c.today.addDays(1 - period.days!).toString(),
-                        c.today.toString(),
-                      ),
-                    l10n.financeValidPaymentsNote(_projection.validCount),
-                    if (widget.groupId != null)
-                      l10n.financePaymentGroupNote(
-                        c.groupName(widget.groupId, l10n: l10n),
-                      ),
-                  ].join('\n'),
-                  children: [
-                    AppRow.custom(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        child: _projection.validCount == 0
-                            ? Text(
-                                l10n.financeNoPayments,
-                                style: TextStyle(fontSize: 15, color: p.text2),
-                              )
-                            : FinanceTotalView(total: total, fx: c.fx),
-                      ),
-                    ),
-                  ],
-                ),
               ],
             ),
           ),
           AppLazySections(
             sections: [
               AppListSection(
-                header: l10n.financePaymentDetails,
-                topSpacing: 22,
+                topSpacing: 16,
                 count: rows.isEmpty ? 1 : rows.length,
                 itemKey: (i) => rows.isEmpty
                     ? const ValueKey('payment-empty')
@@ -778,41 +779,38 @@ class _PaymentListPageState extends State<PaymentListPage> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 12,
+                            runSpacing: 3,
                             children: [
-                              Flexible(
-                                child: Text(
-                                  pay.targetName,
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    color: p.text,
-                                  ),
+                              Text(
+                                pay.targetName,
+                                style: TextStyle(fontSize: 16, color: p.text),
+                              ),
+                              Text(
+                                '${pay.amount.formatted} ${pay.amount.currency}',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  color: pay.voided ? p.text2 : p.text,
+                                  fontFeatures: kTabularFigures,
                                 ),
                               ),
-                              if (pay.voided) ...[
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: StatusPill(
-                                    l10n.uiFinanceVoidedPill,
-                                    tone: AppTone.red,
-                                  ),
-                                ),
-                              ],
                             ],
                           ),
                           const SizedBox(height: 3),
-                          Text(
-                            '${pay.amount.formatted} ${pay.amount.currency}',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: p.text,
-                              fontFeatures: kTabularFigures,
+                          if (pay.voided)
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: StatusPill(
+                                l10n.uiFinanceVoidedPill,
+                                tone: AppTone.red,
+                              ),
                             ),
-                          ),
                           Text(
                             l10n.financePaymentSummary(
                               pay.paidDate.toString(),
@@ -832,7 +830,6 @@ class _PaymentListPageState extends State<PaymentListPage> {
                                 ),
                               ),
                             ),
-                            Text(l10n.financeArchivedPayment, style: secondary),
                           ],
                         ],
                       ),

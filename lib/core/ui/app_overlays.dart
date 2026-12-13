@@ -4,6 +4,8 @@ import 'package:flutter/cupertino.dart'
         CupertinoActionSheetAction,
         CupertinoAlertDialog,
         CupertinoDialogAction,
+        CupertinoMenuAnchor,
+        CupertinoMenuItem,
         showCupertinoDialog,
         showCupertinoModalPopup;
 import 'package:flutter/material.dart';
@@ -202,6 +204,73 @@ class _AppSheetFrame extends StatelessWidget {
                     : child,
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A short, mutually exclusive choice anchored to its current value.
+class AppChoiceMenu<T extends Enum> extends StatelessWidget {
+  const AppChoiceMenu({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    required this.itemKey,
+    this.icon = Icons.unfold_more_rounded,
+  });
+
+  final String label;
+  final T value;
+  final Map<T, String> options;
+  final ValueChanged<T> onChanged;
+  final Key Function(T) itemKey;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return CupertinoMenuAnchor(
+      consumeOutsideTaps: true,
+      menuChildren: [
+        for (final entry in options.entries)
+          CupertinoMenuItem(
+            key: itemKey(entry.key),
+            leading: value == entry.key
+                ? Icon(Icons.check_rounded, color: p.primary, size: 20)
+                : null,
+            onPressed: () {
+              if (value != entry.key) onChanged(entry.key);
+            },
+            child: Semantics(
+              selected: value == entry.key,
+              child: Text(entry.value),
+            ),
+          ),
+      ],
+      builder: (context, menu, _) => Semantics(
+        button: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => menu.isOpen ? menu.close() : menu.open(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(fontSize: 13, color: p.text2),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(icon, size: 18, color: p.text2),
+              ],
+            ),
           ),
         ),
       ),
@@ -433,6 +502,7 @@ Future<T?> showAppPicker<T>(
               in optionsBuilder?.call(sheetContext.l10n) ?? options!)
             AppRow(
               key: option.key,
+              selected: option.value == selected,
               icon: option.icon,
               iconColor: option.iconColor,
               title: option.title,

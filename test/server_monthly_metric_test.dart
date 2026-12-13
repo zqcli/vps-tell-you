@@ -207,8 +207,8 @@ void main() {
             }
 
             await tap('finance-filter');
-            await tap('finance-scope');
             await tap('finance-group-none');
+            await tap('finance-filter-apply');
             final scope = find.descendant(
               of: find.byKey(const ValueKey('metric-monthly')),
               matching: find.textContaining(l10n.financeUngrouped),

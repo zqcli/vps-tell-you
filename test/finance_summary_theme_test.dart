@@ -14,6 +14,7 @@ import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/finance/finance_cards.dart';
 import 'package:vps_tell_you/finance/finance_detail_pages.dart';
+import 'package:vps_tell_you/finance/finance_models.dart';
 import 'package:vps_tell_you/finance/finance_widgets.dart';
 import 'package:vps_tell_you/finance/fx_page.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
@@ -1172,6 +1173,86 @@ void main() {
     },
   );
 
+  testWidgets('one sheet stages currency and a long list of groups', (
+    tester,
+  ) async {
+    for (var i = 0; i < 40; i++) {
+      await store.saveGroup('Group $i');
+    }
+    const rateDate = LedgerDate(2026, 10, 1);
+    await store.saveFx(const FxSettings(usdToCny: '7.1', rateDate: rateDate));
+    await ledger.refresh();
+    final last = ledger.groups.last;
+    await mount(
+      tester,
+      language: 'en',
+      brightness: Brightness.dark,
+      width: 320,
+      scale: 1.3,
+    );
+
+    Finder keyed(String key) => find.byKey(ValueKey(key));
+    Future<void> tap(Finder target) async {
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    final filter = keyed('finance-filter');
+    final apply = keyed('finance-filter-apply');
+    final usd = find.descendant(
+      of: keyed('finance-currency'),
+      matching: find.text('USD'),
+    );
+    final lastRow = keyed('finance-group-${last.id}');
+    final scoped = find.descendant(
+      of: summary,
+      matching: find.textContaining(last.name),
+    );
+    await tap(filter);
+    await tap(usd);
+    expect(lastRow, findsNothing);
+    await tester.scrollUntilVisible(
+      lastRow,
+      250,
+      scrollable: find.descendant(
+        of: keyed('finance-filter-list'),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tap(lastRow);
+    expect(ledger.fx.displayCurrency, 'CNY');
+    await tap(apply);
+    expect(scoped, findsOneWidget);
+    final fx = await store.fxSettings();
+    expect(fx.displayCurrency, 'USD');
+    expect(fx.usdToCny, '7.1');
+    expect(fx.eurToCny, isNull);
+    expect(fx.rateDate, rateDate);
+
+    await tap(filter);
+    expect(
+      find.descendant(of: lastRow, matching: find.byIcon(Icons.check_rounded)),
+      findsOneWidget,
+    );
+    await tap(keyed('finance-group-all'));
+    await tap(
+      find.descendant(
+        of: keyed('finance-currency'),
+        matching: find.text('EUR'),
+      ),
+    );
+    await tap(keyed('app-sheet-close'));
+    expect(scoped, findsOneWidget);
+    expect(ledger.fx.displayCurrency, 'USD');
+    expect((await store.fxSettings()).displayCurrency, 'USD');
+    await tap(filter);
+    await tap(keyed('finance-group-all'));
+    await tap(apply);
+    expect(scoped, findsNothing);
+    expect(ledger.fx.displayCurrency, 'USD');
+  });
+
   testWidgets('uncertain renewal eligibility follows the selected group', (
     tester,
   ) async {
@@ -1202,9 +1283,9 @@ void main() {
     Future<void> selectGroup(String id) async {
       await tester.tap(find.byKey(const ValueKey('finance-filter')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('finance-scope')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey('finance-group-$id')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('finance-filter-apply')));
       await tester.pumpAndSettle();
       await reveal(tester, renewals);
     }

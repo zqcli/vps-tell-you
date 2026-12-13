@@ -18,9 +18,8 @@ import 'server_add.dart';
 import 'server_archive.dart';
 
 /// A ledger row with swipe-to-reveal actions and a long-press action menu.
-/// Swiping towards the leading edge reveals SSH and favourite on the trailing
-/// side; swiping towards the trailing edge reveals Duplicate on the leading
-/// side. Archive is only in the menu (it needs a confirmation).
+/// The leading side offers address copy and duplication in the directory,
+/// or payment entry in Due. Archive always needs a separate confirmation.
 class ServerRow extends StatefulWidget {
   const ServerRow({
     super.key,
@@ -39,6 +38,7 @@ class _ServerRowState extends State<ServerRow> {
   ServerRecord get s => widget.record;
   LedgerController get c => widget.controller;
   bool get canSsh => !s.isDemo && !s.archived;
+  bool get canRecordPayment => c.canMutate && canRenew(s);
 
   /// A demo row must not seed real data, and nothing is written read-only.
   bool get canDuplicate => c.canMutate && !s.isDemo && !s.archived;
@@ -92,8 +92,6 @@ class _ServerRowState extends State<ServerRow> {
 
   Future<void> openMenu() {
     final l10n = context.l10n;
-    final canRecordPayment =
-        c.canMutate && s.billing == BillingKind.prepaid && canRenew(s);
     return showAppActionMenu<void>(
       context,
       title: s.primaryAddress.isEmpty
@@ -318,26 +316,52 @@ class _ServerRowState extends State<ServerRow> {
       leadingKey: const ValueKey('server-swipe-leading'),
       trailingKey: const ValueKey('server-swipe-trailing'),
       leading: [
-        AppSwipeAction(
-          color: p.text2,
-          icon: Icons.copy_rounded,
-          label: l10n.r14ServerDuplicate,
-          onTap: canDuplicate ? duplicate : null,
-        ),
+        if (widget.agenda && canRecordPayment)
+          AppSwipeAction(
+            key: ValueKey('server-swipe-payment-${s.id}'),
+            color: p.primary,
+            icon: Icons.receipt_long_outlined,
+            label: l10n.r24RecordPaid,
+            semanticLabel: l10n.serverRecordPayment,
+            onTap: recordPayment,
+          ),
+        if (s.primaryAddress.isNotEmpty)
+          AppSwipeAction(
+            key: ValueKey('server-swipe-address-${s.id}'),
+            color: widget.agenda ? p.text2 : p.primary,
+            icon: Icons.copy_outlined,
+            label: l10n.serverCopyHost,
+            onTap: copyHost,
+          ),
+        if (!widget.agenda && canDuplicate)
+          AppSwipeAction(
+            key: ValueKey('server-swipe-duplicate-${s.id}'),
+            color: p.text2,
+            icon: Icons.library_add_outlined,
+            label: l10n.r14ServerDuplicate,
+            onTap: duplicate,
+          ),
       ],
       trailing: [
-        AppSwipeAction(
-          color: p.primary,
-          icon: Icons.terminal_rounded,
-          label: 'SSH',
-          onTap: canSsh ? openSsh : null,
-        ),
-        AppSwipeAction(
-          color: p.amberSolid,
-          icon: s.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
-          label: s.favorite ? l10n.serverRemoveFavorite : l10n.serverFavorites,
-          onTap: c.canMutate ? () => toggleFavorite(haptic: false) : null,
-        ),
+        if (canSsh)
+          AppSwipeAction(
+            key: ValueKey('server-swipe-ssh-${s.id}'),
+            color: p.primary,
+            icon: Icons.terminal_rounded,
+            label: 'SSH',
+            onTap: openSsh,
+          ),
+        if (c.canMutate)
+          AppSwipeAction(
+            key: ValueKey('server-swipe-favorite-${s.id}'),
+            color: p.amberSolid,
+            icon: s.favorite ? Icons.star_rounded : Icons.star_outline_rounded,
+            label: s.favorite ? l10n.r24Unstar : l10n.serverFavorites,
+            semanticLabel: s.favorite
+                ? l10n.serverRemoveFavorite
+                : l10n.serverSetFavorite,
+            onTap: () => toggleFavorite(haptic: false),
+          ),
       ],
       child: InkWell(
         key: ValueKey('server-${s.id}'),

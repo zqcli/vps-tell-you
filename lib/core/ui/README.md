@@ -83,6 +83,8 @@ chips, buttons), `app_widgets` (card, pill, banner, empty state, progress), `app
 | Function | Usage |
 |---|---|
 | `showAppSheet<T>` | `showAppSheet<T>(context, title: 'Filter', builder: (ctx) => AppSection(children: [...]))` – grabber, title, ✕, scrollable, keyboard-aware. `Navigator.pop(ctx, value)` returns. |
+| `AppChoiceMenu<T extends Enum>` | Anchored, single-choice menu for short lists (sort order, payment window). Show the current value in the trigger and a checkmark in the menu. |
+| `AppSwipeRow` | Reveal `leading` or `trailing` actions without triggering them. Keep a tap or menu alternative. Give each action a stable key and a full `semanticLabel` when using a short label. |
 | `showAppPicker<T>` | `await showAppPicker<int>(context, title: 'Cycle', selected: cycle, options: [AppPickerOption(value: 1, title: 'Monthly')], footnote: '…')` → value or `null` (use a sentinel such as `''` for a "None" option). |
 | `showAppActionMenu<T>` | `showAppActionMenu<void>(context, title: server.name, actions: [AppMenuAction(label: 'Copy address', onPressed: copy), AppMenuAction(label: 'Archive', destructive: true, onPressed: archive)])` – callbacks run after the sheet closed; returns the chosen `value`. |
 | `showAppConfirm` | `if (await showAppConfirm(context, title: …, message: …, action: …, dangerous: true))` – same signature/return as `confirmAction`. Dangerous → action sheet with red button; otherwise Cupertino alert. Full message always shown. |

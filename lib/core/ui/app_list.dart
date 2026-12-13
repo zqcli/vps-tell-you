@@ -283,7 +283,6 @@ class AppHeaderRow extends StatelessWidget {
 /// ```dart
 /// AppSection(
 ///   header: l10n.ledger,
-///   footer: l10n.groupsHelp,
 ///   children: [
 ///     AppRow(icon: Icons.folder_outlined,
 ///         title: 'Groups', value: '3', chevron: true, onTap: openGroups),
@@ -413,6 +412,7 @@ class AppRow extends StatelessWidget implements AppSectionItem {
     required this.title,
     this.subtitle,
     this.subtitleMaxLines,
+    this.selected,
     this.value,
     this.valueMaxLines = 1,
     this.trailing,
@@ -441,6 +441,7 @@ class AppRow extends StatelessWidget implements AppSectionItem {
        title = '',
        subtitle = null,
        subtitleMaxLines = null,
+       selected = null,
        value = null,
        valueMaxLines = 1,
        destructive = false,
@@ -459,6 +460,9 @@ class AppRow extends StatelessWidget implements AppSectionItem {
   final String title;
   final String? subtitle;
   final int? subtitleMaxLines;
+
+  /// Picker rows expose the checkmark to assistive technologies.
+  final bool? selected;
 
   /// Secondary text aligned to the right (current setting value).
   final String? value;
@@ -599,7 +603,7 @@ class AppRow extends StatelessWidget implements AppSectionItem {
         ),
       ),
     );
-    return Opacity(
+    final row = Opacity(
       opacity: enabled ? 1 : .45,
       child: Material(
         type: MaterialType.transparency,
@@ -610,6 +614,7 @@ class AppRow extends StatelessWidget implements AppSectionItem {
         ),
       ),
     );
+    return selected == null ? row : Semantics(selected: selected, child: row);
   }
 }
 

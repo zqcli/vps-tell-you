@@ -928,9 +928,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addGroup => 'Add Group';
 
   @override
-  String get groupsHelp => 'Organize servers by purpose.';
-
-  @override
   String get noGroupsHelp =>
       'No custom groups yet. Tap + at the top right to create one.';
 
@@ -1114,9 +1111,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get financeFxBasis =>
       'CNY is the base. Totals exclude currencies without a rate.';
-
-  @override
-  String get financeSaveFx => 'Save Reference Rates';
 
   @override
   String get financeReferenceTitle => 'Use Server Details';
@@ -1389,13 +1383,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get financeRecordedPaidTotal => 'Total recorded payments';
 
   @override
-  String get financeNoPayments => '— No payment records yet';
-
-  @override
   String get financePaymentDetails => 'Payment breakdown';
-
-  @override
-  String get financeArchivedPayment => 'Past payments kept';
 
   @override
   String get financeNoPaymentsInRange =>
@@ -1778,22 +1766,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get r3FinancePeriodWeek => 'Last week';
+  String get r3FinancePeriodWeek => 'Last 7 days';
 
   @override
-  String get r3FinancePeriodMonth => 'Last month';
+  String get r3FinancePeriodMonth => 'Last 30 days';
 
   @override
-  String get r3FinancePeriodQuarter => 'Last 3 months';
+  String get r3FinancePeriodQuarter => 'Last 90 days';
 
   @override
-  String get r3FinancePeriodHalfYear => 'Last 6 months';
+  String get r3FinancePeriodHalfYear => 'Last 180 days';
 
   @override
-  String get r3FinancePeriodYear => 'Last year';
+  String get r3FinancePeriodYear => 'Last 365 days';
 
   @override
-  String get r3FinancePeriodAll => 'All';
+  String get r3FinancePeriodAll => 'All time';
 
   @override
   String r3FinanceRecentSub(int count) {
@@ -1978,11 +1966,6 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 server',
     );
     return '$label · $_temp0';
-  }
-
-  @override
-  String uiFinanceDisplayChip(String currency) {
-    return 'Show $currency';
   }
 
   @override
@@ -5711,6 +5694,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get r14ServerDuplicate => 'Duplicate';
+
+  @override
+  String get r24RecordPaid => 'Log Payment';
+
+  @override
+  String get r24Unstar => 'Unfavorite';
+
+  @override
+  String get r24DiscardFinance => 'Discard unsaved changes?';
 
   @override
   String r14ServerCopyName(String name) {

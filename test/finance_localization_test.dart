@@ -454,9 +454,8 @@ void main() {
       await tester.enterText(rate, '7.12345678');
       final date = find.byKey(const ValueKey('fx-date'));
       await reveal(tester, date);
-      await tester.enterText(date, 'invalid-date');
-      await reveal(tester, find.text('保存参考汇率'));
-      await tester.tap(find.text('保存参考汇率'));
+      await pickDate(tester, date, DateTime(2026, 10, 8));
+      await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
       await tester.pumpWidget(app(page));
       await tester.pumpAndSettle();

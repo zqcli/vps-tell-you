@@ -28,10 +28,11 @@ void main() {
   Future<void> mount(
     WidgetTester tester, {
     double scale = 1,
+    double width = 390,
     bool select = false,
     void Function(CommandSnippet?)? onResult,
   }) async {
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = Size(width, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -130,6 +131,41 @@ void main() {
     },
   );
 
+  testWidgets('management swipe requires a tap and confirmed deletion', (
+    tester,
+  ) async {
+    const content = 'first\r\nsecond\x1b';
+    await store.saveSnippet(
+      const CommandSnippet(id: 'fixture', name: 'Fixture', content: content),
+      isNew: true,
+    );
+    await mount(tester, width: 320, scale: 2);
+    final row = find.byKey(const Key('snippet-fixture'));
+    Future<void> swipe() async {
+      await tester.drag(row, const Offset(-280, 0));
+      await tester.pumpAndSettle();
+    }
+
+    await swipe();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(SnippetEditorPage), findsNothing);
+    await tester.tap(find.byKey(const Key('snippet-swipe-edit-fixture')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnippetEditorPage), findsOneWidget);
+    await tap(tester, '取消');
+    await swipe();
+    await tester.tap(find.byKey(const Key('snippet-swipe-delete-fixture')));
+    await tester.pumpAndSettle();
+    expect(find.text('删除片段'), findsOneWidget);
+    await tap(tester, '取消');
+    expect((await store.snippets()).single.content, content);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(inSheet(escapedCommandPreview(content)), findsOneWidget);
+    expect(find.text('仅插入待发送草稿'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'picker preview cancel returns nothing; explicit insert returns original DTO only',
     (tester) async {
@@ -149,6 +185,11 @@ void main() {
         },
       );
       expect(find.text('先预览，再插入草稿，不会自动发送。'), findsOneWidget);
+      await tester.drag(find.text('Fixture'), const Offset(-240, 0));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppSwipeRow), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(returned, isFalse);
       await tap(tester, 'Fixture');
       expect(inSheet(escapedCommandPreview(content)), findsOneWidget);
       expect(returned, isFalse);

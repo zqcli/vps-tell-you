@@ -254,9 +254,10 @@ class _SnippetListPageState extends State<SnippetListPage> {
   Widget _row(BuildContext context, CommandSnippet snippet) {
     final palette = context.palette;
     final l10n = context.l10n;
-    return AppRow.custom(
-      key: ValueKey('snippet-${snippet.id}'),
-      onTap: () => preview(snippet),
+    final key = ValueKey('snippet-${snippet.id}');
+    final row = AppRow.custom(
+      key: widget.selectForDraft ? key : null,
+      onTap: busy ? null : () => preview(snippet),
       trailing: IconButton(
         tooltip: l10n.uiConnMoreActions,
         onPressed: busy ? null : () => _menu(snippet),
@@ -291,6 +292,28 @@ class _SnippetListPageState extends State<SnippetListPage> {
           ],
         ),
       ),
+    );
+    if (widget.selectForDraft) return row;
+    return AppSwipeRow(
+      key: key,
+      separatorInset: row.separatorInset,
+      trailing: [
+        AppSwipeAction(
+          key: ValueKey('snippet-swipe-edit-${snippet.id}'),
+          color: palette.primary,
+          icon: Icons.edit_outlined,
+          label: l10n.serverEdit,
+          onTap: busy ? null : () => edit(snippet),
+        ),
+        AppSwipeAction(
+          key: ValueKey('snippet-swipe-delete-${snippet.id}'),
+          color: palette.red,
+          icon: Icons.delete_outline_rounded,
+          label: l10n.connectionDelete,
+          onTap: busy ? null : () => remove(snippet),
+        ),
+      ],
+      child: row,
     );
   }
 

@@ -316,7 +316,7 @@ void main() {
           locale: locale,
           size: size.value,
         );
-        // Filter sheet, then the sort sheet.
+        // Filter sheet, then the anchored sort menu.
         final filter = find.byKey(const ValueKey('server-filter'));
         await tester.ensureVisible(filter);
         await tester.pumpAndSettle();
@@ -334,7 +334,7 @@ void main() {
         await tester.tap(sort);
         await tester.pumpAndSettle();
         await record(tester, 'sheet-sort', tag);
-        await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
+        await tester.tapAt(const Offset(2, 2));
         await tester.pumpAndSettle();
         // Row action menu and the archive confirmation + toast.
         final row = find.byKey(ValueKey('server-${ledger.visible.first.id}'));

@@ -123,33 +123,6 @@ class _ServerListState extends State<ServerList> {
     c.listState.applyPanel(result.group, result.due);
   }
 
-  Future<void> openSort() async {
-    final picked = await showAppSheet<ServerSort>(
-      context,
-      title: context.l10n.serverSort,
-      builder: (sheetContext) {
-        final p = sheetContext.palette;
-        return AppSection(
-          topSpacing: 4,
-          children: [
-            for (final sort in ServerSort.values)
-              AppRow(
-                key: ValueKey('server-sort:${sort.name}'),
-                title: _sortLabel(sheetContext.l10n, sort),
-                trailing: sort == c.listState.sort
-                    ? Icon(Icons.check_rounded, size: 22, color: p.primary)
-                    : null,
-                onTap: () => Navigator.pop(sheetContext, sort),
-              ),
-          ],
-        );
-      },
-    );
-    if (mounted && picked != null) {
-      c.listState.updateFilters(order: picked);
-    }
-  }
-
   void selectCategory(ServerFilter category) {
     c.listState.updateFilters(category: category);
   }
@@ -295,28 +268,16 @@ class _ServerListState extends State<ServerList> {
     };
     final sortButton = Tooltip(
       message: l10n.serverSort,
-      child: InkWell(
+      child: AppChoiceMenu<ServerSort>(
         key: const ValueKey('server-sort'),
-        borderRadius: BorderRadius.circular(8),
-        onTap: openSort,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  sortLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 13, color: p.text2),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(Icons.swap_vert_rounded, size: 18, color: p.text2),
-            ],
-          ),
-        ),
+        label: sortLabel,
+        icon: Icons.swap_vert_rounded,
+        value: c.listState.sort,
+        options: {
+          for (final sort in ServerSort.values) sort: _sortLabel(l10n, sort),
+        },
+        itemKey: (sort) => ValueKey('server-sort:${sort.name}'),
+        onChanged: (sort) => c.listState.updateFilters(order: sort),
       ),
     );
     final categories = {
@@ -452,23 +413,17 @@ class _ServerListState extends State<ServerList> {
             final category = segment(
               segmentWidth > box.maxWidth ? (big ? 3 : 2) : 1,
             );
-            if (stack) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  category,
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: sortButton,
-                  ),
-                ],
-              );
-            }
-            return Row(
+            // Keep the menu anchor mounted when a locale change wraps the row.
+            return Flex(
+              direction: stack ? Axis.vertical : Axis.horizontal,
               children: [
-                SizedBox(width: segmentWidth, child: category),
-                const SizedBox(width: 8),
-                Expanded(
+                SizedBox(
+                  width: stack ? box.maxWidth : segmentWidth,
+                  child: category,
+                ),
+                SizedBox(width: stack ? 0 : 8, height: 0),
+                SizedBox(
+                  width: stack ? box.maxWidth : box.maxWidth - segmentWidth - 8,
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: sortButton,

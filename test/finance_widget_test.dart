@@ -164,7 +164,11 @@ void main() {
       expect(find.text('已向厂商付款并核对以下信息'), findsOneWidget);
       expect(find.text('仅本地记账，非厂商回执。不会扣款或更改自动续费设置。'), findsOneWidget);
       expect(find.textContaining('标价合计'), findsNothing);
-      await fill(tester, 'pay-date', '2026-09-24');
+      await pickDate(
+        tester,
+        find.byKey(const ValueKey('pay-date')),
+        DateTime(2026, 9, 24),
+      );
       await reveal(tester, find.byKey(const ValueKey('save-payment')));
       await tester.tap(find.byKey(const ValueKey('save-payment')));
       await tester.pumpAndSettle();
@@ -172,6 +176,19 @@ void main() {
       await reveal(tester, find.byKey(const ValueKey('pay-date')));
       expect(find.text('付款日期不能晚于今天'), findsOneWidget);
       await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('继续编辑'));
+      await tester.pumpAndSettle();
+      expect(find.text('2026-09-24'), findsOneWidget);
+      await pickDate(
+        tester,
+        find.byKey(const ValueKey('pay-date')),
+        DateTime(2026, 9, 22),
+      );
+      expect(find.text('付款日期不能晚于今天'), findsNothing);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('放弃更改'));
       await tester.pumpAndSettle();
       expect(controller.payments, isEmpty);
       await tester.tap(find.text('Open'));
@@ -307,11 +324,12 @@ void main() {
       await tapRow(tester, pay('currency'));
       await tapRow(tester, find.text('EUR'));
       expect(checked(), isFalse);
-      for (final item in {'date': '2026-09-21', 'note': 'discount'}.entries) {
-        await tapRow(tester, pay('confirm'));
-        await fill(tester, 'pay-${item.key}', item.value);
-        expect(checked(), isFalse);
-      }
+      await tapRow(tester, pay('confirm'));
+      await pickDate(tester, pay('date'), DateTime(2026, 9, 21));
+      expect(checked(), isFalse);
+      await tapRow(tester, pay('confirm'));
+      await fill(tester, 'pay-note', 'discount');
+      expect(checked(), isFalse);
       await tapRow(tester, pay('confirm'));
       await cycles(tester, 2);
       expect(checked(), isFalse);
@@ -359,6 +377,55 @@ void main() {
       );
       await controller.refresh();
       return payment;
+    }
+
+    for (final key in ['pay-amount', 'edit-amount', 'fx-usd']) {
+      testWidgets(
+        '$key: pulling the real sheet and system back protect the draft',
+        (tester) async {
+          final page = switch (key) {
+            'pay-amount' => PaymentForm(controller: controller, server: server),
+            'edit-amount' => PaymentEditForm(
+              controller: controller,
+              payment: await record(),
+            ),
+            _ => FxPage(controller: controller),
+          };
+          await mount(
+            tester,
+            Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () =>
+                      showAppModal<bool>(context, builder: (_) => page),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('Open'));
+          await tester.pumpAndSettle();
+          await fill(tester, key, '7.35');
+          await tester.dragFrom(const Offset(190, 90), const Offset(0, 550));
+          await tester.pumpAndSettle();
+          expect(find.text('放弃未保存的更改？'), findsOneWidget);
+          await tester.tap(find.text('继续编辑'));
+          await tester.pumpAndSettle();
+          expect(find.text('7.35'), findsOneWidget);
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('放弃更改'));
+          await tester.pumpAndSettle();
+          expect(find.byType(FinanceDraftFrame), findsNothing);
+          expect(controller.fx.usdToCny, isNull);
+          final saved = await store.payments();
+          if (key == 'edit-amount') {
+            expect(saved.single.amount.minor, 3650);
+          } else {
+            expect(saved, isEmpty);
+          }
+        },
+      );
     }
 
     testWidgets(
@@ -857,11 +924,11 @@ void main() {
         (PaymentPeriod.year, [3, 20, 60, 200], '¥283.00'),
         (PaymentPeriod.all, [3, 20, 60, 200, 400], '¥683.00'),
       ]) {
-        final chip = find.byKey(ValueKey('payment-period-${step.$1.name}'));
-        await tester.ensureVisible(chip);
-        await tester.pumpAndSettle();
-        await tester.tap(chip);
-        await tester.pumpAndSettle();
+        await tapRow(tester, find.byKey(const ValueKey('payment-period')));
+        await tapRow(
+          tester,
+          find.byKey(ValueKey('payment-period-${step.$1.name}')),
+        );
         await expectRows(tester, step.$2);
         expect(total(tester), step.$3, reason: step.$1.name);
       }
@@ -883,6 +950,7 @@ void main() {
       await expectRows(tester, [3, 20, 60, 200, 400]);
       // Deleted records are listed but never counted.
       expect(total(tester), '¥680.00');
+      await tapRow(tester, find.byKey(const ValueKey('payment-period')));
       await tester.tap(find.byKey(const ValueKey('payment-period-week')));
       await tester.pumpAndSettle();
       await expectRows(tester, [3]);
@@ -896,16 +964,15 @@ void main() {
       final groupId = server.groupId!;
       await mount(tester, FinancePage(controller: controller));
 
-      Future<void> openFilter(String action) async {
+      Future<void> openFilter() async {
         await tester.tap(find.byKey(const ValueKey('finance-filter')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(ValueKey(action)));
         await tester.pumpAndSettle();
       }
 
-      await openFilter('finance-scope');
+      await openFilter();
       await tester.tap(find.byKey(ValueKey('finance-group-$groupId')));
       await tester.pumpAndSettle();
+      await tapRow(tester, find.byKey(const ValueKey('finance-filter-apply')));
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('metric-monthly')),
@@ -913,12 +980,14 @@ void main() {
         ),
         findsOneWidget,
       );
-      await openFilter('finance-currency');
+      await openFilter();
+      await tester.tap(find.text('USD'));
       await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
       await tester.pumpAndSettle();
       expect(controller.fx.displayCurrency, 'CNY');
-      await openFilter('finance-currency');
-      await tester.tap(find.byKey(const ValueKey('finance-currency-USD')));
+      await openFilter();
+      await tester.tap(find.text('USD'));
+      await tapRow(tester, find.byKey(const ValueKey('finance-filter-apply')));
       await tester.pumpAndSettle();
       expect(controller.fx.displayCurrency, 'USD');
       expect((await store.fxSettings()).displayCurrency, 'USD');
@@ -1066,10 +1135,10 @@ void main() {
       );
       await tester.tap(entry);
       await tester.pumpAndSettle();
-      final selected = tester.widget<AppChip>(
-        find.byKey(const ValueKey('payment-period-month')),
+      final selected = tester.widget<AppChoiceMenu<PaymentPeriod>>(
+        find.byKey(const ValueKey('payment-period')),
       );
-      expect(selected.selected, isTrue);
+      expect(selected.value, PaymentPeriod.month);
     });
 
     testWidgets(
@@ -1200,12 +1269,13 @@ void main() {
       await fill(tester, 'fx-usd', '7');
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('放弃更改'));
+      await tester.pumpAndSettle();
       expect(controller.fx.usdToCny, isNull);
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       await fill(tester, 'fx-usd', '7');
-      await reveal(tester, find.text('保存参考汇率'));
-      await tester.tap(find.text('保存参考汇率'));
+      await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
       expect(controller.fx.usdToCny, '7');
       expect(controller.byId(server.id)!.amountMinor, 3650);

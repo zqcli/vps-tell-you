@@ -348,9 +348,9 @@ void main() {
     await mount(tester);
     await tester.tap(find.byKey(const ValueKey('finance-filter')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('finance-scope')));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('finance-group-$groupId')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('finance-filter-apply')));
     await tester.pumpAndSettle();
     await reveal(tester, entry);
     final financeState = tester.state(find.byType(FinancePage));

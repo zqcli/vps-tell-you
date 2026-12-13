@@ -110,91 +110,120 @@ class FinancePageState extends State<FinancePage> {
     ),
   );
 
-  Future<void> pickScope() async {
+  Future<void> showScopeAndCurrency() async {
     final c = widget.controller;
-    final l10n = context.l10n;
-    final picked = await showAppPicker<String>(
-      context,
-      title: l10n.financeScope,
-      selected: _groupId ?? '*',
-      options: [
-        AppPickerOption(
-          key: const ValueKey('finance-group-all'),
-          value: '*',
-          title: l10n.financeAllGroups,
-          icon: Icons.folder_outlined,
-        ),
-        AppPickerOption(
-          key: const ValueKey('finance-group-none'),
-          value: '',
-          title: l10n.financeUngrouped,
-          icon: Icons.folder_off_outlined,
-        ),
-        for (final g in c.groups)
-          AppPickerOption(
-            key: ValueKey('finance-group-${g.id}'),
-            value: g.id,
-            title: g.name,
-            icon: Icons.folder_outlined,
-          ),
-      ],
-    );
-    if (picked != null && mounted) {
-      setState(() => _groupId = picked == '*' ? null : picked);
-    }
-  }
+    final initialCurrency = c.fx.displayCurrency;
+    var currency = initialCurrency;
+    var groupId = _groupId;
+    // Keep the current group in view on opening, without moving rows on tap.
+    final groups = [...c.groups];
+    final current = groups.indexWhere((g) => g.id == groupId);
+    if (current > 0) groups.insert(0, groups.removeAt(current));
 
-  Future<void> pickCurrency() async {
-    final c = widget.controller;
+    final applied = await showAppSheet<bool>(
+      context,
+      title: context.l10n.r21FinanceScopeCurrency,
+      scrollable: false,
+      builder: (_) => StatefulBuilder(
+        builder: (context, update) {
+          final l10n = context.l10n;
+          Widget groupRow(String? id, String label) {
+            final key = id == '' ? 'none' : id ?? 'all';
+            final selected = id == groupId;
+            return Semantics(
+              selected: selected,
+              inMutuallyExclusiveGroup: true,
+              child: AppRow(
+                key: ValueKey('finance-group-$key'),
+                title: label,
+                trailing: selected
+                    ? Icon(Icons.check_rounded, color: context.palette.primary)
+                    : null,
+                onTap: () => update(() => groupId = id),
+              ),
+            );
+          }
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: CustomScrollView(
+                  key: const ValueKey('finance-filter-list'),
+                  shrinkWrap: true,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Semantics(
+                        label: l10n.financeDisplayCurrency,
+                        child: AppSegmented<String>(
+                          key: const ValueKey('finance-currency'),
+                          options: {
+                            for (final code in Money.currencies) code: code,
+                          },
+                          value: currency,
+                          onChanged: (value) => update(() => currency = value),
+                        ),
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: FinanceNote(l10n.uiFinanceCurrencyNote),
+                    ),
+                    AppLazySections(
+                      sections: [
+                        AppListSection(
+                          header: l10n.financeScope,
+                          topSpacing: 16,
+                          count: groups.length + 2,
+                          itemBuilder: (_, index) {
+                            if (index == 0) {
+                              return groupRow(null, l10n.financeAllGroups);
+                            }
+                            if (index == 1) {
+                              return groupRow('', l10n.financeUngrouped);
+                            }
+                            final group = groups[index - 2];
+                            return groupRow(group.id, group.name);
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                child: AppButton(
+                  key: const ValueKey('finance-filter-apply'),
+                  label: l10n.uiFormDone,
+                  expand: true,
+                  onPressed: () => Navigator.pop(context, true),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (applied != true || !mounted) return;
     final fx = c.fx;
-    final picked = await showAppPicker<String>(
-      context,
-      title: context.l10n.financeDisplayCurrency,
-      selected: fx.displayCurrency,
-      footnote: context.l10n.uiFinanceCurrencyNote,
-      options: [
-        for (final code in Money.currencies)
-          AppPickerOption(
-            key: ValueKey('finance-currency-$code'),
-            value: code,
-            title: '${currencySymbol(code)}  $code',
+    if (currency != initialCurrency && currency != fx.displayCurrency) {
+      try {
+        await c.saveFx(
+          FxSettings(
+            displayCurrency: currency,
+            usdToCny: fx.usdToCny,
+            eurToCny: fx.eurToCny,
+            rateDate: fx.rateDate,
           ),
-      ],
-    );
-    if (picked == null || picked == fx.displayCurrency || !mounted) return;
-    try {
-      await c.saveFx(
-        FxSettings(
-          displayCurrency: picked,
-          usdToCny: fx.usdToCny,
-          eurToCny: fx.eurToCny,
-          rateDate: fx.rateDate,
-        ),
-      );
-    } catch (error) {
-      if (mounted) showFailure(context, error);
+        );
+      } catch (error) {
+        if (mounted) showFailure(context, error);
+        return;
+      }
     }
+    if (mounted && groupId != _groupId) setState(() => _groupId = groupId);
   }
-
-  Future<void> showScopeAndCurrency(String scopeLabel) =>
-      showAppActionMenu<void>(
-        context,
-        title: context.l10n.r21FinanceScopeCurrency,
-        actions: [
-          AppMenuAction(
-            key: const ValueKey('finance-scope'),
-            label: '${context.l10n.financeScope} · $scopeLabel',
-            onPressed: pickScope,
-          ),
-          AppMenuAction(
-            key: const ValueKey('finance-currency'),
-            label: context.l10n.uiFinanceDisplayChip(
-              widget.controller.fx.displayCurrency,
-            ),
-            onPressed: pickCurrency,
-          ),
-        ],
-      );
 
   Future<void> showMore() => showAppActionMenu<void>(
     context,
@@ -241,7 +270,7 @@ class FinancePageState extends State<FinancePage> {
             key: const ValueKey('finance-filter'),
             tooltip: l10n.r21FinanceScopeCurrency,
             color: groupId == null ? null : context.palette.primary,
-            onPressed: () => showScopeAndCurrency(scopeLabel),
+            onPressed: showScopeAndCurrency,
           ),
           AppNavButton.icon(
             Icons.more_horiz_rounded,

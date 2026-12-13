@@ -13,6 +13,7 @@ import '../security/security_pages.dart';
 import '../security/security_widgets.dart' show credentialKind;
 import '../security/ssh_configuration_page.dart';
 import '../servers/ledger_controller.dart';
+import '../servers/server_picker.dart';
 import 'connection_form.dart';
 import 'error_details_ui.dart';
 import 'ssh_service.dart';
@@ -162,19 +163,25 @@ class _SshConnectPageState extends State<SshConnectPage>
 
   Future<void> _pickServer() async {
     final l10n = context.l10n;
-    final id = await showAppPicker<String>(
+    // Match configFor's first entry without rescanning the list for each row.
+    final sshHosts = <String, String>{};
+    for (final config in widget.ledger.security.sshConfigurations) {
+      sshHosts.putIfAbsent(config.serverId, () => config.host);
+    }
+    final id = await showServerPicker(
       context,
       title: l10n.connectionTargetServer,
       selected: _serverId ?? '',
-      options: [
-        AppPickerOption(value: '', title: l10n.connectionTemporaryTarget),
-        for (final item in widget.ledger.active)
-          AppPickerOption(
-            value: item.id,
-            title:
-                '${item.name}${item.isDemo ? l10n.connectionDemoSuffix : ''}',
-          ),
-      ],
+      servers: widget.ledger.active,
+      sshHosts: sshHosts,
+      first: AppPickerOption(
+        key: const ValueKey('connect-target-temporary'),
+        value: '',
+        title: l10n.connectionTemporaryTarget,
+      ),
+      serverTitle: (s) =>
+          '${s.name}${s.isDemo ? l10n.connectionDemoSuffix : ''}',
+      serverKey: (s) => ValueKey('connect-target-${s.id}'),
     );
     if (id == null || !mounted) {
       return;

@@ -843,9 +843,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addGroup => '新增分组';
 
   @override
-  String get groupsHelp => '按用途整理服务器。';
-
-  @override
   String get noGroupsHelp => '还没有自定义分组，点右上角 + 新建。';
 
   @override
@@ -1018,9 +1015,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get financeFxBasis => '以 CNY 为基准。缺少汇率的币种不计入合计。';
-
-  @override
-  String get financeSaveFx => '保存参考汇率';
 
   @override
   String get financeReferenceTitle => '引用服务器资料';
@@ -1265,13 +1259,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeRecordedPaidTotal => '已记录实付合计';
 
   @override
-  String get financeNoPayments => '— 尚无付款记录';
-
-  @override
   String get financePaymentDetails => '付款明细';
-
-  @override
-  String get financeArchivedPayment => '历史实付已保留';
 
   @override
   String get financeNoPaymentsInRange => '此范围暂无付款记录。可从服务器详情记录已完成的续费付款。';
@@ -1608,22 +1596,22 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get r3FinancePeriodWeek => '近一周';
+  String get r3FinancePeriodWeek => '近 7 天';
 
   @override
-  String get r3FinancePeriodMonth => '近一个月';
+  String get r3FinancePeriodMonth => '近 30 天';
 
   @override
-  String get r3FinancePeriodQuarter => '近三个月';
+  String get r3FinancePeriodQuarter => '近 90 天';
 
   @override
-  String get r3FinancePeriodHalfYear => '近六个月';
+  String get r3FinancePeriodHalfYear => '近 180 天';
 
   @override
-  String get r3FinancePeriodYear => '近一年';
+  String get r3FinancePeriodYear => '近 365 天';
 
   @override
-  String get r3FinancePeriodAll => '全部';
+  String get r3FinancePeriodAll => '全部时间';
 
   @override
   String r3FinanceRecentSub(int count) {
@@ -1764,11 +1752,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String financeSliceLabel(String label, int count) {
     return '$label · $count 台';
-  }
-
-  @override
-  String uiFinanceDisplayChip(String currency) {
-    return '显示 $currency';
   }
 
   @override
@@ -5046,7 +5029,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r13TcpSourceProxy => '本机经代理发起的 TCP 连接测试';
 
   @override
-  String get r14ServerDuplicate => '复制';
+  String get r14ServerDuplicate => '建副本';
+
+  @override
+  String get r24RecordPaid => '记一笔';
+
+  @override
+  String get r24Unstar => '取消常用';
+
+  @override
+  String get r24DiscardFinance => '放弃未保存的更改？';
 
   @override
   String r14ServerCopyName(String name) {

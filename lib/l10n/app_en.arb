@@ -327,7 +327,6 @@
   "deleteGroupHelp": "All servers in this group, including archived ones, move to Ungrouped. Server details and payment history are kept, and remote servers aren’t touched.",
   "deleteGroup": "Delete Group",
   "addGroup": "Add Group",
-  "groupsHelp": "Organize servers by purpose.",
   "noGroupsHelp": "No custom groups yet. Tap + at the top right to create one.",
   "unarchivedServerCount": "Unarchived servers: {p0}",
   "actionsForGroup": "Actions for {p0}",
@@ -384,7 +383,6 @@
   "financeRateDate": "Reference rate date",
   "financePastDateError": "Enter a valid date that is no later than today",
   "financeFxBasis": "CNY is the base. Totals exclude currencies without a rate.",
-  "financeSaveFx": "Save Reference Rates",
   "financeReferenceTitle": "Use Server Details",
   "financeReferenceNote": "Copies renewal details without changing the server.",
   "financeNoPrepaid": "No prepaid servers are available. You can calculate an independent estimate.",
@@ -465,9 +463,7 @@
   "financeAllPayments": "All payment records",
   "financeShowVoided": "Show deleted",
   "financeRecordedPaidTotal": "Total recorded payments",
-  "financeNoPayments": "— No payment records yet",
   "financePaymentDetails": "Payment breakdown",
-  "financeArchivedPayment": "Past payments kept",
   "financeNoPaymentsInRange": "No payments in this range. Record completed renewal payments from a server’s details.",
   "financePaymentDetail": "Payment Details",
   "financePaymentUnavailable": "This record is unavailable. Go back and reload.",
@@ -757,12 +753,12 @@
       }
     }
   },
-  "r3FinancePeriodWeek": "Last week",
-  "r3FinancePeriodMonth": "Last month",
-  "r3FinancePeriodQuarter": "Last 3 months",
-  "r3FinancePeriodHalfYear": "Last 6 months",
-  "r3FinancePeriodYear": "Last year",
-  "r3FinancePeriodAll": "All",
+  "r3FinancePeriodWeek": "Last 7 days",
+  "r3FinancePeriodMonth": "Last 30 days",
+  "r3FinancePeriodQuarter": "Last 90 days",
+  "r3FinancePeriodHalfYear": "Last 180 days",
+  "r3FinancePeriodYear": "Last 365 days",
+  "r3FinancePeriodAll": "All time",
   "r3FinanceRecentSub": "Last 30 days · {count, plural, one{1 payment} other{{count} payments}}",
   "@r3FinanceRecentSub": {
     "placeholders": {
@@ -936,14 +932,6 @@
       },
       "count": {
         "type": "int"
-      }
-    }
-  },
-  "uiFinanceDisplayChip": "Show {currency}",
-  "@uiFinanceDisplayChip": {
-    "placeholders": {
-      "currency": {
-        "type": "String"
       }
     }
   },
@@ -3197,6 +3185,9 @@
   "r13TcpProxiedNote": "The proxy reached the target. Direct access from this device is unverified.",
   "r13TcpSourceProxy": "TCP connection test from this device through a proxy",
   "r14ServerDuplicate": "Duplicate",
+  "r24RecordPaid": "Log Payment",
+  "r24Unstar": "Unfavorite",
+  "r24DiscardFinance": "Discard unsaved changes?",
   "r14ServerCopyName": "{name} copy",
   "@r14ServerCopyName": {
     "placeholders": {

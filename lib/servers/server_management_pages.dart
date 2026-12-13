@@ -38,34 +38,26 @@ class GroupsPage extends StatelessWidget {
     }
   }
 
-  Future<void> menu(
-    BuildContext context,
-    ServerGroup group,
-    String action,
-  ) async {
-    if (action == 'rename') {
-      return edit(context, group);
-    }
-    if (action == 'delete') {
-      final ok = await showAppConfirm(
-        context,
-        title: LocalizedText(
-          (l10n) => l10n.deleteGroupQuestion((group.name).toString()),
-        ),
-        message: LocalizedText((l10n) => l10n.deleteGroupHelp),
-        action: LocalizedText((l10n) => l10n.deleteGroup),
-        dangerous: true,
-      );
-      if (!ok) {
-        return;
-      }
-    }
+  Future<void> _delete(BuildContext context, ServerGroup group) async {
+    final ok = await showAppConfirm(
+      context,
+      title: LocalizedText((l10n) => l10n.deleteGroupQuestion(group.name)),
+      message: LocalizedText((l10n) => l10n.deleteGroupHelp),
+      action: LocalizedText((l10n) => l10n.deleteGroup),
+      dangerous: true,
+    );
+    if (!ok) return;
     try {
-      if (action == 'delete') {
-        await controller.deleteGroup(group.id);
-      } else {
-        await controller.moveGroup(group.id, action == 'up' ? -1 : 1);
-      }
+      await controller.deleteGroup(group.id);
+    } catch (error) {
+      if (context.mounted) showFailure(context, error);
+    }
+  }
+
+  Future<void> _move(BuildContext context, ServerGroup group, int delta) async {
+    if (!controller.canMutate || delta == 0) return;
+    try {
+      await controller.moveGroup(group.id, delta);
     } catch (error) {
       if (context.mounted) {
         showFailure(context, error);
@@ -82,24 +74,62 @@ class GroupsPage extends StatelessWidget {
       actions: [
         AppMenuAction(
           label: l10n.rename,
-          onPressed: () => menu(context, group, 'rename'),
+          onPressed: () => edit(context, group),
         ),
         if (index != 0)
           AppMenuAction(
             label: l10n.moveUp,
-            onPressed: () => menu(context, group, 'up'),
+            onPressed: () => _move(context, group, -1),
           ),
         if (index != controller.groups.length - 1)
           AppMenuAction(
             label: l10n.moveDown,
-            onPressed: () => menu(context, group, 'down'),
+            onPressed: () => _move(context, group, 1),
           ),
         AppMenuAction(
           label: l10n.deleteGroup,
           destructive: true,
-          onPressed: () => menu(context, group, 'delete'),
+          onPressed: () => _delete(context, group),
         ),
       ],
+    );
+  }
+
+  Widget _groupRow(BuildContext context, ServerGroup group, int count) {
+    final l10n = context.l10n;
+    final enabled = controller.canMutate;
+    final row = AppRow(
+      icon: Icons.folder_outlined,
+      title: group.name,
+      subtitle: l10n.unarchivedServerCount(count.toString()),
+      enabled: enabled,
+      onTap: () => edit(context, group),
+      trailing: IconButton(
+        tooltip: l10n.actionsForGroup(group.name),
+        visualDensity: VisualDensity.compact,
+        onPressed: enabled ? () => openMenu(context, group) : null,
+        icon: Icon(Icons.more_horiz_rounded, color: context.palette.text2),
+      ),
+    );
+    if (!enabled) return row;
+    return AppSwipeRow(
+      trailing: [
+        AppSwipeAction(
+          key: ValueKey('group-rename-${group.id}'),
+          color: context.palette.primary,
+          icon: Icons.edit_outlined,
+          label: l10n.rename,
+          onTap: () => edit(context, group),
+        ),
+        AppSwipeAction(
+          key: ValueKey('group-delete-${group.id}'),
+          color: context.palette.red,
+          icon: Icons.delete_outline_rounded,
+          label: l10n.deleteGroup,
+          onTap: () => _delete(context, group),
+        ),
+      ],
+      child: row,
     );
   }
 
@@ -112,7 +142,26 @@ class GroupsPage extends StatelessWidget {
       for (final s in controller.active) {
         counts[s.groupId] = (counts[s.groupId] ?? 0) + 1;
       }
-      int count(String? id) => counts[id] ?? 0;
+      final groups = controller.groups;
+      final reorder = controller.canMutate && groups.length > 1;
+      Widget groupRow(BuildContext context, int index) {
+        final group = groups[index];
+        final key = ValueKey('group-${group.id}');
+        final row = AppGroupedRow(
+          key: reorder ? null : key,
+          first: index == 0,
+          last: index == groups.length - 1,
+          inset: 52,
+          child: _groupRow(context, group, counts[group.id] ?? 0),
+        );
+        if (!reorder) return row;
+        return ReorderableDelayedDragStartListener(
+          key: key,
+          index: index,
+          child: row,
+        );
+      }
+
       return AppScaffold(
         title: l10n.manageGroups,
         largeTitle: false,
@@ -124,56 +173,44 @@ class GroupsPage extends StatelessWidget {
             onPressed: controller.canMutate ? () => edit(context) : null,
           ),
         ],
-        children: [
-          if (controller.refreshFailed) _refreshNotice(controller),
-          if (controller.groups.isEmpty)
-            AppEmptyState(
-              compact: true,
-              icon: Icons.folder_outlined,
-              message: l10n.noGroupsHelp,
-              actions: [
-                AppButton(
-                  label: l10n.addGroup,
-                  icon: Icons.add_rounded,
-                  onPressed: controller.canMutate ? () => edit(context) : null,
-                ),
-              ],
+        slivers: [
+          if (controller.refreshFailed)
+            SliverToBoxAdapter(child: _refreshNotice(controller)),
+          if (groups.isEmpty)
+            SliverToBoxAdapter(
+              child: AppEmptyState(
+                compact: true,
+                icon: Icons.folder_outlined,
+                message: l10n.noGroupsHelp,
+              ),
             )
           else
-            AppSection(
-              footer: l10n.groupsHelp,
+            SliverPadding(
+              padding: const EdgeInsets.only(top: 16),
+              sliver: !reorder
+                  ? SliverList.builder(
+                      itemCount: groups.length,
+                      itemBuilder: groupRow,
+                    )
+                  : SliverReorderableList(
+                      itemCount: groups.length,
+                      onReorderItem: (from, to) =>
+                          _move(context, groups[from], to - from),
+                      itemBuilder: groupRow,
+                    ),
+            ),
+          SliverToBoxAdapter(
+            child: AppSection(
               children: [
-                for (final g in controller.groups)
-                  AppRow(
-                    icon: Icons.folder_outlined,
-                    title: g.name,
-                    subtitle: l10n.unarchivedServerCount(
-                      count(g.id).toString(),
-                    ),
-                    enabled: controller.canMutate,
-                    onTap: () => openMenu(context, g),
-                    trailing: IconButton(
-                      tooltip: l10n.actionsForGroup(g.name),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: controller.canMutate
-                          ? () => openMenu(context, g)
-                          : null,
-                      icon: Icon(
-                        Icons.more_horiz_rounded,
-                        color: context.palette.text2,
-                      ),
-                    ),
+                AppRow(
+                  icon: Icons.folder_off_outlined,
+                  title: l10n.ungrouped,
+                  subtitle: l10n.ungroupedCountHelp(
+                    (counts[null] ?? 0).toString(),
                   ),
+                ),
               ],
             ),
-          AppSection(
-            children: [
-              AppRow(
-                icon: Icons.folder_off_outlined,
-                title: l10n.ungrouped,
-                subtitle: l10n.ungroupedCountHelp(count(null).toString()),
-              ),
-            ],
           ),
         ],
       );
@@ -212,7 +249,9 @@ class ArchivePage extends StatelessWidget {
             sections: [
               AppListSection(
                 topSpacing: 16,
-                footer: controller.archived.isEmpty ? null : l10n.archiveHelp,
+                footer: controller.archived.isEmpty
+                    ? null
+                    : '${l10n.serverArchived}\n${l10n.archiveHelp}',
                 count: controller.archived.isEmpty
                     ? 1
                     : controller.archived.length,
@@ -224,7 +263,7 @@ class ArchivePage extends StatelessWidget {
                     return AppEmptyState(
                       icon: Icons.inventory_2_outlined,
                       title: l10n.noArchivedRecords,
-                      message: l10n.archiveHelp,
+                      message: l10n.appLocalDataHelp,
                     );
                   }
                   final s = controller.archived[i];

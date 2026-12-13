@@ -10,8 +10,8 @@
 | S02 | 搜索名称、地址/IPv6、提供商及其他字段，与筛选交集 | `servers/ledger_controller.dart`, `servers/server_list_state.dart`; `ipv6_search_test.dart`, `server_address_ui_test.dart` |
 | S03, S04, S05 | 全部/常用/到期、分组/状态草稿、四种排序和两种不同清除语义 | `servers/server_list.dart`, `servers/server_list_state.dart`; `server_list_ui_test.dart`, `server_category_accessibility_test.dart`, `segmented_accessibility_test.dart`, `ledger_test.dart` |
 | S06 | 统计分别打开过期、未来 `[0,30)` 筛选和费用 tab；部分月费用注明已知部分 | `servers/server_list.dart`, `home_shell.dart`; `server_list_ui_test.dart`, `server_monthly_metric_test.dart`, `server_overdue_metric_test.dart`, `ui_components_test.dart`, `layout_audit_test.dart`（点击、边界、双语朗读语义与按需图像审计） |
-| S08, S09, S10 | 行手势/菜单、复制地址或服务器、归档及限时撤销 | `servers/server_row.dart`, `servers/server_duplicate.dart`, `servers/server_archive.dart`; `server_duplicate_test.dart`, `server_list_ui_test.dart` |
-| S11 | 设置 → 分组管理；删除分组不删除服务器 | `settings/settings_page.dart`, `servers/server_management_pages.dart`; `tools_settings_navigation_test.dart`, `widget_test.dart`, `ledger_test.dart` |
+| S08, S09, S10 | 目录复制地址或建副本、到期直接记账、长按菜单、归档及限时撤销 | `servers/server_row.dart`, `servers/server_duplicate.dart`, `servers/server_archive.dart`; `server_duplicate_test.dart`, `server_list_ui_test.dart` |
+| S11 | 设置 → 分组管理，点按改名、长按拖动排序；删除分组不删除服务器 | `settings/settings_page.dart`, `servers/server_management_pages.dart`; `tools_settings_navigation_test.dart`, `widget_test.dart`, `ledger_test.dart` |
 | S12, S13, S14 | 新建/编辑基本资料、硬件地址、计费与账期保护 | `servers/server_form.dart`, `servers/server_resource_fields.dart`; `server_resource_fields_test.dart`, `billing_due_auto_test.dart`, `finance_store_test.dart` |
 | S15, S16 | 详情身份/完整资料、备注、原币账期和估值 | `servers/server_detail.dart`, `servers/hardware_information_card.dart`; `server_address_ui_test.dart`, `server_basic_info_layout_test.dart`, `server_connection_layout_test.dart`, `hardware_information_card_test.dart`, `hardware_edit_refresh_test.dart`, `finance_widget_test.dart`, `layout_audit_test.dart` |
 | S17, S18 | 详情付款＋/记录/计算器、提醒、SSH/SFTP、配置与其他连接操作 | `servers/server_detail.dart`, `settings/reminder_page.dart`; `server_duplicate_test.dart`, `finance_calculator_entry_test.dart`, `sftp_entry_test.dart`, `reminder_widget_test.dart` |
@@ -26,7 +26,7 @@
 | F03, F04, F05 | 金额附近覆盖与不完整/缺汇率警告、指标及 30 天明细 | `finance/finance_page.dart`, `finance/finance_widgets.dart`, `finance/finance_detail_pages.dart`; `finance_widget_test.dart`, `finance_summary_theme_test.dart`, `finance_approx_rule_test.dart`, `finance_math_test.dart` |
 | F06, F07 | 提供商/分组分布、六个月预测与月份明细 | `finance/finance_page.dart`, `finance/finance_cards.dart`; `finance_widget_test.dart`, `finance_summary_theme_test.dart`, `finance_snapshot_test.dart` |
 | F08, F09, F10 | 近 30 天实付、手动汇率与计算规则 | `finance/finance_page.dart`, `finance/fx_page.dart`, `finance/payment_pages.dart`; `finance_widget_test.dart`, `finance_approx_rule_test.dart`, `finance_math_test.dart` |
-| B01, B02, B03 | 服务器登记续费、付款列表的入口范围/筛选与记录详情 | `finance/payment_pages.dart`, `finance/payment_detail_page.dart`; `finance_widget_test.dart`, `finance_store_test.dart` |
+| B01, B02, B03 | 服务器登记续费、日期滚轮与草稿退出、付款列表范围/筛选与记录详情 | `finance/payment_pages.dart`, `finance/payment_detail_page.dart`, `servers/server_picker.dart`; `finance_widget_test.dart`, `finance_store_test.dart`, `app_date_sheet_test.dart`, `payment_list_ux_test.dart`, `server_picker_test.dart` |
 | B04, B05, B06 | 付款编辑、删除/可选账期回滚与孤立尾期修复 | `finance/payment_detail_page.dart`, `finance/payment_pages.dart`; `finance_widget_test.dart`, `finance_store_test.dart` |
 | B07 | 历史独立账户账单可查看/编辑/删除；不新增未经确认的创建入口 | `finance/payment_pages.dart`, `finance/payment_detail_page.dart`; `finance_widget_test.dart`, `finance_store_test.dart` |
 | C01, C02, C03 | 工具/费用/详情 → 独立或引用试算、结果/返回/复制 | `finance/calculator_page.dart`, `finance/calculation_result_page.dart`; `finance_calculator_entry_test.dart`, `finance_widget_test.dart` |

@@ -46,6 +46,29 @@ class _DateSheetState extends State<_DateSheet> {
     widget.initial.day,
   );
 
+  int _scrolling = 0;
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification is ScrollStartNotification) {
+      setState(() => _scrolling++);
+    } else if (notification is ScrollEndNotification) {
+      // The picker starts correcting invalid dates in a post-frame callback.
+      // Keep Done disabled until that correction has had a chance to start.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _scrolling--);
+      });
+    }
+    return false;
+  }
+
+  void _confirm() {
+    if (_scrolling != 0) return;
+    Navigator.pop(
+      context,
+      LedgerDate(_value.year, _value.month, _value.day).toString(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -63,12 +86,15 @@ class _DateSheetState extends State<_DateSheet> {
                 dateTimePickerTextStyle: TextStyle(fontSize: 21, color: p.text),
               ),
             ),
-            child: CupertinoDatePicker(
-              mode: CupertinoDatePickerMode.date,
-              initialDateTime: _value,
-              minimumYear: 1,
-              maximumYear: 9999,
-              onDateTimeChanged: (value) => _value = value,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _onScroll,
+              child: CupertinoDatePicker(
+                mode: CupertinoDatePickerMode.date,
+                initialDateTime: _value,
+                minimumYear: 1,
+                maximumYear: 9999,
+                onDateTimeChanged: (value) => _value = value,
+              ),
             ),
           ),
         ),
@@ -91,14 +117,7 @@ class _DateSheetState extends State<_DateSheet> {
                 child: AppButton(
                   key: const ValueKey('date-sheet-done'),
                   label: l10n.uiFormDone,
-                  onPressed: () => Navigator.pop(
-                    context,
-                    LedgerDate(
-                      _value.year,
-                      _value.month,
-                      _value.day,
-                    ).toString(),
-                  ),
+                  onPressed: _scrolling == 0 ? _confirm : null,
                 ),
               ),
             ],

@@ -1604,12 +1604,6 @@ abstract class AppLocalizations {
   /// **'新增分组'**
   String get addGroup;
 
-  /// No description provided for @groupsHelp.
-  ///
-  /// In zh, this message translates to:
-  /// **'按用途整理服务器。'**
-  String get groupsHelp;
-
   /// No description provided for @noGroupsHelp.
   ///
   /// In zh, this message translates to:
@@ -1945,12 +1939,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'以 CNY 为基准。缺少汇率的币种不计入合计。'**
   String get financeFxBasis;
-
-  /// No description provided for @financeSaveFx.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存参考汇率'**
-  String get financeSaveFx;
 
   /// No description provided for @financeReferenceTitle.
   ///
@@ -2432,23 +2420,11 @@ abstract class AppLocalizations {
   /// **'已记录实付合计'**
   String get financeRecordedPaidTotal;
 
-  /// No description provided for @financeNoPayments.
-  ///
-  /// In zh, this message translates to:
-  /// **'— 尚无付款记录'**
-  String get financeNoPayments;
-
   /// No description provided for @financePaymentDetails.
   ///
   /// In zh, this message translates to:
   /// **'付款明细'**
   String get financePaymentDetails;
-
-  /// No description provided for @financeArchivedPayment.
-  ///
-  /// In zh, this message translates to:
-  /// **'历史实付已保留'**
-  String get financeArchivedPayment;
 
   /// No description provided for @financeNoPaymentsInRange.
   ///
@@ -2992,37 +2968,37 @@ abstract class AppLocalizations {
   /// No description provided for @r3FinancePeriodWeek.
   ///
   /// In zh, this message translates to:
-  /// **'近一周'**
+  /// **'近 7 天'**
   String get r3FinancePeriodWeek;
 
   /// No description provided for @r3FinancePeriodMonth.
   ///
   /// In zh, this message translates to:
-  /// **'近一个月'**
+  /// **'近 30 天'**
   String get r3FinancePeriodMonth;
 
   /// No description provided for @r3FinancePeriodQuarter.
   ///
   /// In zh, this message translates to:
-  /// **'近三个月'**
+  /// **'近 90 天'**
   String get r3FinancePeriodQuarter;
 
   /// No description provided for @r3FinancePeriodHalfYear.
   ///
   /// In zh, this message translates to:
-  /// **'近六个月'**
+  /// **'近 180 天'**
   String get r3FinancePeriodHalfYear;
 
   /// No description provided for @r3FinancePeriodYear.
   ///
   /// In zh, this message translates to:
-  /// **'近一年'**
+  /// **'近 365 天'**
   String get r3FinancePeriodYear;
 
   /// No description provided for @r3FinancePeriodAll.
   ///
   /// In zh, this message translates to:
-  /// **'全部'**
+  /// **'全部时间'**
   String get r3FinancePeriodAll;
 
   /// No description provided for @r3FinanceRecentSub.
@@ -3222,12 +3198,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{label} · {count} 台'**
   String financeSliceLabel(String label, int count);
-
-  /// No description provided for @uiFinanceDisplayChip.
-  ///
-  /// In zh, this message translates to:
-  /// **'显示 {currency}'**
-  String uiFinanceDisplayChip(String currency);
 
   /// No description provided for @uiFinanceCurrencyNote.
   ///
@@ -9289,8 +9259,26 @@ abstract class AppLocalizations {
   /// No description provided for @r14ServerDuplicate.
   ///
   /// In zh, this message translates to:
-  /// **'复制'**
+  /// **'建副本'**
   String get r14ServerDuplicate;
+
+  /// No description provided for @r24RecordPaid.
+  ///
+  /// In zh, this message translates to:
+  /// **'记一笔'**
+  String get r24RecordPaid;
+
+  /// No description provided for @r24Unstar.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消常用'**
+  String get r24Unstar;
+
+  /// No description provided for @r24DiscardFinance.
+  ///
+  /// In zh, this message translates to:
+  /// **'放弃未保存的更改？'**
+  String get r24DiscardFinance;
 
   /// No description provided for @r14ServerCopyName.
   ///

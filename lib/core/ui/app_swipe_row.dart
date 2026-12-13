@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 
 import '../app_palette.dart';
@@ -36,6 +37,7 @@ class AppSwipeAction {
     required this.color,
     required this.icon,
     required this.label,
+    this.semanticLabel,
     required this.onTap,
   });
 
@@ -44,6 +46,7 @@ class AppSwipeAction {
   final Color color;
   final IconData icon;
   final String label;
+  final String? semanticLabel;
 
   /// `null` dims the button and makes it inert.
   final VoidCallback? onTap;
@@ -79,8 +82,22 @@ class AppSwipeRow extends StatefulWidget implements AppSectionItem {
 }
 
 class _AppSwipeRowState extends State<AppSwipeRow> {
-  static const _buttonWidth = 76.0;
+  double _buttonWidth = 76;
   static _AppSwipeRowState? _open;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Leave room to close the row even with two actions at large text sizes.
+    final scale = (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(
+      1.0,
+      1.35,
+    );
+    _buttonWidth = 76 * scale;
+    if (!_dragging && _extent != 0) {
+      _extent = _trailingSide ? _trailingWidth : -_leadingWidth;
+    }
+  }
 
   /// Signed distance the content is pushed: positive towards the leading edge
   /// (revealing the trailing buttons), negative towards the trailing edge.
@@ -117,6 +134,25 @@ class _AppSwipeRowState extends State<AppSwipeRow> {
   }
 
   void _close() => _setExtent(0);
+
+  @override
+  void didUpdateWidget(AppSwipeRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_extent == 0) return;
+    final before = _trailingSide ? oldWidget.trailing : oldWidget.leading;
+    final after = _trailingSide ? widget.trailing : widget.leading;
+    // Never leave a different action underneath a finger after a refresh.
+    if (before.length != after.length ||
+        after.asMap().entries.any(
+          (e) =>
+              before[e.key].key != e.value.key ||
+              (before[e.key].onTap == null) != (e.value.onTap == null),
+        )) {
+      _extent = 0;
+      _visible = false;
+      if (_open == this) _open = null;
+    }
+  }
 
   /// Where a released drag settles: fully open on that side, or closed.
   double get _settled => _extent > _trailingWidth * .45
@@ -159,8 +195,10 @@ class _AppSwipeRowState extends State<AppSwipeRow> {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       action.label,
+                      semanticsLabel: action.semanticLabel,
                       maxLines: 1,
-                      textScaler: TextScaler.noScaling,
+                      textScaler: MediaQuery.textScalerOf(context)
+                          .clamp(maxScaleFactor: 1.35),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -208,64 +246,91 @@ class _AppSwipeRowState extends State<AppSwipeRow> {
   Widget build(BuildContext context) {
     // Positive logical extent moves the content towards the leading edge.
     final sign = Directionality.of(context) == TextDirection.rtl ? 1.0 : -1.0;
-    final lower = widget.leading.isEmpty ? 0.0 : -_leadingWidth - 30;
-    final upper = widget.trailing.isEmpty ? 0.0 : _trailingWidth + 30;
-    return ClipRect(
-      child: Stack(
-        children: [
-          _actionsLayer(
-            alignment: AlignmentDirectional.centerEnd,
-            side: true,
-            key: widget.trailingKey,
-            actions: widget.trailing,
-          ),
-          _actionsLayer(
-            alignment: AlignmentDirectional.centerStart,
-            side: false,
-            key: widget.leadingKey,
-            actions: widget.leading,
-          ),
-          GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onHorizontalDragStart: (_) => _setExtent(_extent, drag: true),
-            onHorizontalDragUpdate: (details) => _setExtent(
-              (_extent + details.delta.dx * sign).clamp(lower, upper),
-              drag: true,
+    final lower = -_leadingWidth;
+    final upper = _trailingWidth;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final actions = [...widget.leading, ...widget.trailing];
+    if (actions.every((a) => a.onTap == null)) return widget.child;
+    return TapRegion(
+      enabled: _extent != 0,
+      onTapOutside: (_) => _close(),
+      child: ClipRect(
+        child: Stack(
+          children: [
+            _actionsLayer(
+              alignment: AlignmentDirectional.centerEnd,
+              side: true,
+              key: widget.trailingKey,
+              actions: widget.trailing,
             ),
-            onHorizontalDragEnd: (_) => _setExtent(_settled),
-            onHorizontalDragCancel: () => _setExtent(_settled),
-            child: AnimatedContainer(
-              duration: _dragging
-                  ? Duration.zero
-                  : const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              onEnd: () {
-                if (_extent == 0 && _visible && mounted) {
-                  setState(() => _visible = false);
+            _actionsLayer(
+              alignment: AlignmentDirectional.centerStart,
+              side: false,
+              key: widget.leadingKey,
+              actions: widget.leading,
+            ),
+            GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: (_) => _setExtent(_extent, drag: true),
+              onHorizontalDragUpdate: (details) => _setExtent(
+                (_extent + details.delta.dx * sign).clamp(lower, upper),
+                drag: true,
+              ),
+              onHorizontalDragEnd: (details) {
+                final velocity = (details.primaryVelocity ?? 0) * sign;
+                if (velocity.abs() < 500) {
+                  _setExtent(_settled);
+                } else if (velocity * _extent <= 0) {
+                  _close();
+                } else {
+                  _setExtent(velocity > 0 ? upper : lower);
                 }
               },
-              transform: Matrix4.translationValues(_extent * sign, 0, 0),
-              child: Material(
-                color: context.palette.surface,
-                child: IgnorePointer(
-                  ignoring: _extent != 0,
-                  child: widget.child,
+              onHorizontalDragCancel: _close,
+              child: AnimatedContainer(
+                duration: _dragging || reduced
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                onEnd: () {
+                  if (_extent == 0 && _visible && mounted) {
+                    setState(() => _visible = false);
+                  }
+                },
+                transform: Matrix4.translationValues(_extent * sign, 0, 0),
+                child: Material(
+                  color: context.palette.surface,
+                  child: IgnorePointer(
+                    ignoring: _extent != 0,
+                    child: Semantics(
+                      customSemanticsActions: _extent != 0
+                          ? null
+                          : {
+                              for (final action in actions)
+                                if (action.onTap != null)
+                                  CustomSemanticsAction(
+                                    label: action.semanticLabel ?? action.label,
+                                  ): action.onTap!,
+                            },
+                      child: widget.child,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-          if (_extent != 0)
-            PositionedDirectional(
-              top: 0,
-              bottom: 0,
-              start: _extent < 0 ? _leadingWidth : 0,
-              end: _extent > 0 ? _trailingWidth : 0,
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: _close,
+            if (_extent != 0)
+              PositionedDirectional(
+                top: 0,
+                bottom: 0,
+                start: _extent < 0 ? _leadingWidth : 0,
+                end: _extent > 0 ? _trailingWidth : 0,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: _close,
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

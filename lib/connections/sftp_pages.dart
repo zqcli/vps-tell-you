@@ -678,6 +678,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
 
   Widget _row(SftpEntry e) {
     final l10n = context.l10n;
+    final enabled = isLive && !_loading && _working == 0;
     final detail = [
       if (!e.isDir && e.size != null) formatBytes(e.size!),
       if (e.mtime != null) formatModified(e.mtime!),
@@ -691,28 +692,37 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
     return AppSwipeRow(
       key: ValueKey('sftp-entry-${e.name}'),
       separatorInset: 52,
+      leading: [
+        AppSwipeAction(
+          key: ValueKey('sftp-swipe-copy-${e.name}'),
+          color: context.palette.primary,
+          icon: Icons.copy_outlined,
+          label: l10n.r3SftpCopyPath,
+          onTap: enabled ? () => _copyPath(e) : null,
+        ),
+      ],
       trailing: [
         AppSwipeAction(
           key: ValueKey('sftp-swipe-rename-${e.name}'),
           color: context.palette.primary,
-          icon: Icons.drive_file_rename_outline_rounded,
+          icon: Icons.edit_outlined,
           label: l10n.rename,
-          onTap: () => _rename(e),
+          onTap: enabled ? () => _rename(e) : null,
         ),
         AppSwipeAction(
           key: ValueKey('sftp-swipe-delete-${e.name}'),
           color: context.palette.red,
           icon: Icons.delete_outline_rounded,
           label: l10n.r3SftpDelete,
-          onTap: () => _delete(e),
+          onTap: enabled ? () => _delete(e) : null,
         ),
       ],
       // Long names stop at three lines; the action sheet shows the full one.
       child: AppRow.custom(
         leading: AppRowIcon(icon: _icon(e)),
         chevron: e.isDir,
-        onTap: () => _tap(e),
-        onLongPress: () => _showActions(e),
+        onTap: enabled ? () => _tap(e) : null,
+        onLongPress: enabled ? () => _showActions(e) : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Column(
@@ -815,7 +825,9 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
             padding: EdgeInsets.only(top: 10),
             child: Center(child: CupertinoActivityIndicator()),
           ),
-        if (rows.isNotEmpty) AppSection(topSpacing: 12, children: rows),
+        // A same-named entry in another folder must not inherit open actions.
+        if (rows.isNotEmpty)
+          AppSection(key: ValueKey(_path), topSpacing: 12, children: rows),
         if (visible.isEmpty)
           AppEmptyState(
             compact: true,

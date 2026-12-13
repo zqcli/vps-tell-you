@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/locale_preference.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../core/ui/ui.dart';
+import '../core/value_types.dart';
 import 'finance_models.dart';
 
 /// Short explanatory text under a group or card (12.5 px, secondary colour).
@@ -31,6 +32,80 @@ class FinanceModalFrame extends StatelessWidget {
   Widget build(BuildContext context) => ColoredBox(
     color: context.palette.bg,
     child: SafeArea(bottom: false, child: child),
+  );
+}
+
+/// Keep an edited payment or rate sheet open until discard is confirmed.
+class FinanceDraftFrame extends StatefulWidget {
+  const FinanceDraftFrame({
+    super.key,
+    required this.saving,
+    required this.changed,
+    required this.child,
+  });
+
+  final bool saving;
+  final bool Function() changed;
+  final Widget child;
+
+  @override
+  State<FinanceDraftFrame> createState() => _FinanceDraftFrameState();
+}
+
+class _FinanceDraftFrameState extends State<FinanceDraftFrame> {
+  final scroll = ScrollController();
+  bool confirming = false;
+
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> cancel() async {
+    if (widget.saving ||
+        confirming ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    if (widget.changed()) {
+      confirming = true;
+      final l10n = context.l10n;
+      final discard = await showAppActionMenu<bool>(
+        context,
+        title: l10n.r24DiscardFinance,
+        cancelLabel: l10n.r22FormContinue,
+        actions: [
+          AppMenuAction(
+            label: l10n.r22FormDiscard,
+            destructive: true,
+            value: true,
+          ),
+        ],
+      );
+      confirming = false;
+      if (discard != true || !mounted || widget.saving) return;
+    }
+    if (Navigator.canPop(context)) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) cancel();
+    },
+    // Like ServerForm, own the scroll controller: the sheet's controller
+    // otherwise pops directly on drag, bypassing PopScope.
+    child: PrimaryScrollController(
+      controller: scroll,
+      child: Listener(
+        onPointerUp: (_) {
+          if (scroll.hasClients && scroll.offset < -90) cancel();
+        },
+        child: widget.child,
+      ),
+    ),
   );
 }
 
@@ -84,12 +159,39 @@ class FinanceFieldRow extends FormField<String> {
 /// [controller] holds the ISO date (empty = unknown); the owner changes it
 /// from [onTap]. The row redraws whenever the controller changes.
 class FinanceDateRow extends FormField<String> {
+  factory FinanceDateRow.picker({
+    required BuildContext context,
+    required Key key,
+    required String label,
+    required TextEditingController controller,
+    required LedgerDate today,
+    required bool enabled,
+    bool optional = false,
+    String? Function(String)? check,
+  }) => FinanceDateRow(
+    key: key,
+    label: label,
+    controller: controller,
+    check: check,
+    onTap: !enabled
+        ? null
+        : () async {
+            final selected = await showAppDateSheet(
+              context,
+              title: label,
+              initial: LedgerDate.tryParse(controller.text) ?? today,
+              allowUnknown: optional,
+            );
+            if (context.mounted && selected != null) controller.text = selected;
+          },
+  );
+
   FinanceDateRow({
     super.key,
     required this.controller,
     required this.label,
     String? Function(String text)? check,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
   }) : super(
          validator: check == null ? null : (_) => check(controller.text),
          builder: (state) => ValueListenableBuilder<TextEditingValue>(
@@ -99,7 +201,8 @@ class FinanceDateRow extends FormField<String> {
              final text = value.text.trim();
              return AppFormRow(
                label: label,
-               errorText: state.errorText,
+               // A corrected wheel selection clears a previous validation error.
+               errorText: state.hasError ? check?.call(text) : null,
                onTap: onTap,
                child: Row(
                  mainAxisSize: MainAxisSize.min,
@@ -312,7 +415,8 @@ class FinanceTotalView extends StatelessWidget {
             fontFeatures: kTabularFigures,
           ),
         ),
-        if (!_unknownEmpty) ...[
+        // The compact payment summary already lists the valid record count.
+        if (!_unknownEmpty && (!compact || total.covered != total.total)) ...[
           const SizedBox(height: 5),
           Text(
             context.l10n.financeCoverage(
@@ -336,7 +440,9 @@ class FinanceTotalView extends StatelessWidget {
             context.l10n.financeMissingFxExcluded,
             style: secondary.copyWith(color: p.amber),
           ),
-        if (total.originals.isNotEmpty)
+        if (total.originals.isNotEmpty &&
+            (!compact ||
+                total.originals.keys.any((code) => code != total.currency)))
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(

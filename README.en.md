@@ -37,7 +37,8 @@ As the number of VPS grows, the details scatter: which provider, when it expires
 - Record name, IPv4 / IPv6 / hostname, purpose, specs and notes; search, groups, favorites, due-date filters and sorting
 - Names, logos and descriptions of 88 cloud and VPS providers, searchable when you add a server; you can still create your own
 - Archived servers can be restored; IPv4, IPv6 and hostname are independent and optional
-- Swipe a server row right, or long-press it, and choose Duplicate to get a new form prefilled with the provider, group, hardware and price (addresses, dates, payments and SSH settings are not copied, and nothing is saved until you tap Save); swiping left gives SSH / Favorite, and Archive is in the long-press menu (still with its confirmation)
+- Swipe right in All or Favorites to copy an address or duplicate a server, or in Due to open a payment draft. Swipe left for SSH or favorites. Long-press for more actions, including Archive with confirmation
+- Duplicate prefills the provider, group, hardware and price. Addresses, dates, payments and SSH settings are not copied. Nothing is saved until you tap Save
 - Simplified Chinese and English interface; light, dark or follow the system; on iOS 26 and later a restrained “Liquid Glass” look (tab bar, navigation buttons, search field and sheet buttons), while other systems keep the frosted look
 - The server list builds only the rows on screen, so thousands of servers open quickly
 

@@ -164,39 +164,44 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('right swipe shows only Duplicate, left swipe SSH + favourite', (
-    tester,
-  ) async {
-    await mount(tester);
-    expect(leading(), findsNothing);
-    expect(trailing(), findsNothing);
-    await swipe(tester, 200);
-    expect(leading(), findsOneWidget);
-    expect(trailing(), findsNothing);
-    expect(
-      find.descendant(of: leading(), matching: find.text('复制')),
-      findsOneWidget,
-    );
-    await tester.tapAt(tester.getCenter(row()));
-    await tester.pumpAndSettle();
-    expect(leading(), findsNothing);
-    await swipe(tester, -200);
-    expect(trailing(), findsOneWidget);
-    expect(leading(), findsNothing);
-    expect(
-      find.descendant(of: trailing(), matching: find.text('SSH')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: trailing(), matching: find.text('取消常用')),
-      findsOneWidget,
-    );
-    expect(find.text('归档'), findsNothing);
-    // Tapping the row closes it instead of opening the detail page.
-    await tester.tapAt(tester.getCenter(row()));
-    await tester.pumpAndSettle();
-    expect(trailing(), findsNothing);
-  });
+  testWidgets(
+    'right swipe separates address copy from duplication, left swipe SSH + favourite',
+    (tester) async {
+      await mount(tester);
+      expect(leading(), findsNothing);
+      expect(trailing(), findsNothing);
+      await swipe(tester, 200);
+      expect(leading(), findsOneWidget);
+      expect(trailing(), findsNothing);
+      expect(
+        find.descendant(of: leading(), matching: find.text('建副本')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: leading(), matching: find.text('复制地址')),
+        findsOneWidget,
+      );
+      await tester.tapAt(tester.getCenter(row()));
+      await tester.pumpAndSettle();
+      expect(leading(), findsNothing);
+      await swipe(tester, -200);
+      expect(trailing(), findsOneWidget);
+      expect(leading(), findsNothing);
+      expect(
+        find.descendant(of: trailing(), matching: find.text('SSH')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: trailing(), matching: find.text('取消常用')),
+        findsOneWidget,
+      );
+      expect(find.text('归档'), findsNothing);
+      // Tapping the row closes it instead of opening the detail page.
+      await tester.tapAt(tester.getCenter(row()));
+      await tester.pumpAndSettle();
+      expect(trailing(), findsNothing);
+    },
+  );
 
   testWidgets('only one row stays open and the swipe mirrors in RTL', (
     tester,
@@ -223,6 +228,31 @@ void main() {
     expect(leading(), findsNothing);
     expect(trailing(), findsOneWidget);
   });
+
+  testWidgets(
+    'Due opens an unsaved payment draft; outside taps close actions',
+    (tester) async {
+      await mount(tester);
+      await tester.tap(find.text('到期'));
+      await tester.pumpAndSettle();
+      await swipe(tester, 200);
+      final record = find.byKey(const ValueKey('server-swipe-payment-src'));
+      expect(record.hitTestable(), findsOneWidget);
+      expect(find.text('建副本'), findsNothing);
+      await tester.tapAt(const Offset(1, 1));
+      await tester.pumpAndSettle();
+      expect(record, findsNothing);
+      await swipe(tester, 200);
+      await tester.tap(record);
+      await tester.pumpAndSettle();
+      expect(find.byType(PaymentForm), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PaymentForm), findsNothing);
+      expect(await store.payments(), hasLength(1));
+      expect(ledger.byId('src')!.dueDate, const LedgerDate(2026, 7, 1));
+    },
+  );
 
   testWidgets('right-to-left: dragging left reveals the leading Duplicate', (
     tester,
@@ -257,7 +287,7 @@ void main() {
     await mount(tester);
     await tester.longPress(row());
     await tester.pumpAndSettle();
-    expect(find.text('复制'), findsOneWidget);
+    expect(find.text('建副本'), findsOneWidget);
     expect(find.text('归档'), findsOneWidget);
   });
 
@@ -281,9 +311,9 @@ void main() {
     expect(find.text('复制地址').hitTestable(), findsOneWidget);
     expect(find.text('用于剩余价值试算').hitTestable(), findsOneWidget);
     expect(find.text('取消常用'), findsOneWidget);
-    expect(find.text('复制'), findsOneWidget);
+    expect(find.text('建副本'), findsOneWidget);
     expect(find.text('归档本地记录'), findsOneWidget);
-    await tester.tap(find.text('复制'));
+    await tester.tap(find.text('建副本'));
     await tester.pumpAndSettle();
     expect(fieldText(tester, 'field-name'), 'Tokyo-1 副本');
     await expand(tester, 'notes');
@@ -394,7 +424,9 @@ void main() {
   ) async {
     await mount(tester);
     await swipe(tester, 200);
-    await tester.tap(find.descendant(of: leading(), matching: find.text('复制')));
+    await tester.tap(
+      find.descendant(of: leading(), matching: find.text('建副本')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('添加服务器'), findsOneWidget);
     expect(fieldText(tester, 'field-name'), 'Tokyo-1 副本');
@@ -460,7 +492,7 @@ void main() {
     await mount(tester);
     await tester.longPress(row());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('复制'));
+    await tester.tap(find.text('建副本'));
     await tester.pumpAndSettle();
     expect(find.text('添加服务器'), findsOneWidget);
     await tester.tap(find.text('取消'));
@@ -476,7 +508,7 @@ void main() {
     await mount(tester);
     await tester.longPress(row());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('复制'));
+    await tester.tap(find.text('建副本'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('field-start')));
     await tester.pumpAndSettle();
@@ -505,7 +537,7 @@ void main() {
     final demo = ledger.byId('demo1')!;
     await tester.longPress(find.byKey(ValueKey('server-${demo.id}')));
     await tester.pumpAndSettle();
-    expect(find.text('复制'), findsNothing);
+    expect(find.text('建副本'), findsNothing);
     expect(find.text('归档'), findsOneWidget);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
@@ -514,8 +546,8 @@ void main() {
       const Offset(200, 0),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: leading(), matching: find.text('复制')));
-    await tester.pumpAndSettle();
+    expect(leading(), findsNothing);
+    expect(find.text('建副本'), findsNothing);
     expect(find.text('添加服务器'), findsNothing);
   });
 
@@ -527,13 +559,12 @@ void main() {
       await swipe(tester, -200);
       expect(trailing(), findsOneWidget);
       expect(tester.getRect(trailing()).right, lessThanOrEqualTo(320.5));
-      for (final label in [
-        'SSH',
-        locale == 'zh' ? '取消常用' : 'Remove from Favorites',
-      ]) {
+      final actionWidth = tester.getSize(trailing()).width / 2;
+      expect(actionWidth, inInclusiveRange(90, 110));
+      for (final label in ['SSH', locale == 'zh' ? '取消常用' : 'Unfavorite']) {
         expect(
           tester.getRect(find.text(label)).width,
-          lessThanOrEqualTo(76),
+          lessThanOrEqualTo(actionWidth),
           reason: label,
         );
       }
@@ -541,8 +572,8 @@ void main() {
       expect(leading(), findsOneWidget);
       expect(tester.getRect(leading()).left, greaterThanOrEqualTo(-.5));
       expect(
-        tester.getRect(find.text(locale == 'zh' ? '复制' : 'Duplicate')).width,
-        lessThanOrEqualTo(76),
+        tester.getRect(find.text(locale == 'zh' ? '建副本' : 'Duplicate')).width,
+        lessThanOrEqualTo(actionWidth),
       );
       expect(tester.takeException(), isNull);
     });

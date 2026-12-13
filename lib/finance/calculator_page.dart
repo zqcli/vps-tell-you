@@ -6,6 +6,7 @@ import '../core/app_theme.dart' show showFailure;
 import '../core/ui/ui.dart';
 import '../core/value_types.dart';
 import '../servers/ledger_controller.dart';
+import '../servers/server_picker.dart';
 import '../servers/server_record.dart';
 import 'finance_math.dart';
 import 'finance_models.dart';
@@ -31,7 +32,7 @@ class _CalculatorPageState extends State<CalculatorPage>
   /// again or clear it.
   late bool dueAuto;
   List<ServicePeriod>? referencedPeriods;
-  String? sourceName;
+  String? sourceName, sourceId;
   bool rebuilt = false;
   @override
   void initState() {
@@ -62,6 +63,7 @@ class _CalculatorPageState extends State<CalculatorPage>
         (from != null && from.addMonths(cycle) == s.dueDate);
     referencedPeriods = List.unmodifiable(widget.controller.periodsFor(s.id));
     sourceName = s.name;
+    sourceId = s.id;
     rebuilt = false;
   }
 
@@ -75,46 +77,44 @@ class _CalculatorPageState extends State<CalculatorPage>
   }
 
   Future<void> chooseReference() async {
-    final s = await showAppSheet<ServerRecord>(
-      context,
-      title: context.l10n.financeReferenceTitle,
-      builder: (context) {
-        final prepaid = widget.controller.active
-            .where((s) => s.billing == BillingKind.prepaid)
-            .toList();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final l10n = context.l10n;
+    final prepaid = widget.controller.active
+        .where((s) => s.billing == BillingKind.prepaid)
+        .toList();
+    if (prepaid.isEmpty) {
+      await showAppSheet<void>(
+        context,
+        title: l10n.financeReferenceTitle,
+        builder: (context) => AppSection(
+          topSpacing: 0,
+          footer: context.l10n.financeReferenceNote,
           children: [
-            AppSection(
-              topSpacing: 0,
-              footer: context.l10n.financeReferenceNote,
-              children: [
-                if (prepaid.isEmpty)
-                  AppRow.custom(
-                    child: AppEmptyState(
-                      compact: true,
-                      icon: Icons.dns_outlined,
-                      message: context.l10n.financeNoPrepaid,
-                    ),
-                  ),
-                for (final s in prepaid)
-                  AppRow(
-                    key: ValueKey('calc-reference-${s.id}'),
-                    title: s.name,
-                    subtitle: context.l10n.financeReferenceServerSubtitle(
-                      s.billingLabelFor(context.l10n),
-                      s.dueDate?.toString() ?? context.l10n.financeUnknown,
-                    ),
-                    onTap: () => Navigator.pop(context, s),
-                  ),
-              ],
+            AppRow.custom(
+              child: AppEmptyState(
+                compact: true,
+                icon: Icons.dns_outlined,
+                message: context.l10n.financeNoPrepaid,
+              ),
             ),
-            const SizedBox(height: 16),
           ],
-        );
-      },
+        ),
+      );
+      return;
+    }
+    final id = await showServerPicker(
+      context,
+      title: l10n.financeReferenceTitle,
+      selected: referencedPeriods == null ? null : sourceId,
+      servers: prepaid,
+      footnote: l10n.financeReferenceNote,
+      serverKey: (s) => ValueKey('calc-reference-${s.id}'),
+      serverSubtitle: (s) => l10n.financeReferenceServerSubtitle(
+        s.billingLabelFor(l10n),
+        s.dueDate?.toString() ?? l10n.financeUnknown,
+      ),
     );
-    if (s != null && mounted) setState(() => reference(s));
+    if (id == null || !mounted) return;
+    setState(() => reference(prepaid.firstWhere((s) => s.id == id)));
   }
 
   Future<void> chooseCycle() async {

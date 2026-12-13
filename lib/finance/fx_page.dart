@@ -19,6 +19,9 @@ class FxPage extends StatefulWidget {
 class _FxPageState extends State<FxPage> with LocaleRevalidatingForm<FxPage> {
   late final TextEditingController usd, eur, date;
   late String currency;
+  late final (String, String, String, String) original;
+  (String, String, String, String) get values =>
+      (currency, usd.text, eur.text, date.text);
   bool saving = false;
   @override
   void initState() {
@@ -30,6 +33,7 @@ class _FxPageState extends State<FxPage> with LocaleRevalidatingForm<FxPage> {
       text: (fx.rateDate ?? widget.controller.today).toString(),
     );
     currency = fx.displayCurrency;
+    original = values;
   }
 
   @override
@@ -67,8 +71,9 @@ class _FxPageState extends State<FxPage> with LocaleRevalidatingForm<FxPage> {
     builder: (context, _) {
       final l10n = context.l10n;
       final canSave = !saving && widget.controller.canMutate;
-      return PopScope(
-        canPop: !saving,
+      return FinanceDraftFrame(
+        saving: saving,
+        changed: () => values != original,
         child: FinanceModalFrame(
           child: Form(
             key: formKey,
@@ -127,11 +132,12 @@ class _FxPageState extends State<FxPage> with LocaleRevalidatingForm<FxPage> {
                           return null;
                         },
                       ),
-                    FinanceFieldRow(
+                    FinanceDateRow.picker(
+                      context: context,
                       key: const ValueKey('fx-date'),
                       controller: date,
                       label: l10n.financeRateDate,
-                      hint: 'YYYY-MM-DD',
+                      today: widget.controller.today,
                       enabled: !saving,
                       check: (v) {
                         final value = LedgerDate.tryParse(v.trim());
@@ -142,15 +148,6 @@ class _FxPageState extends State<FxPage> with LocaleRevalidatingForm<FxPage> {
                       },
                     ),
                   ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-                  child: AppButton(
-                    key: const ValueKey('save-fx'),
-                    label: saving ? l10n.financeSaving : l10n.financeSaveFx,
-                    expand: true,
-                    onPressed: canSave ? save : null,
-                  ),
                 ),
               ],
             ),

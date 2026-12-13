@@ -22,10 +22,15 @@ This comment is not shown.
 - Costs shows the monthly estimate and the next three renewals first. Tap the heading for the full list. Payment records, remaining value and the calculator are grouped below
 - Review missing details, exchange rates and due dates separately. Compare the total paid for multiple cycles with the reference price
 - Shorter instructions on server, form, tool and reminder screens keep warnings and confirmations visible
+- Swipe right in the directory to copy an address or duplicate a server, or in Due to open a payment draft. Choose sort order and payment date ranges in place
+- Search longer server lists by name or address. SSH shows both the matching address and the connection target when they differ
+- Drag groups to reorder them, swipe left to manage groups or snippets, and swipe right in SFTP to copy a path
+- Choose a group and display currency in one sheet. Pick payment and exchange rate dates with a wheel and confirm before discarding edits
 
 ### Fixed
 
 - Sorting keeps the current filters. Opening monthly costs from Servers shows all groups
+- When switching to a shorter month, the date picker now waits for the day to settle before accepting the date
 - Keep payment actions within the selected group and ask for confirmation again after changes to the amount, currency or renewal period
 - Review changed SFTP destinations before connecting and confirm before recreating deleted files. Stop unsafe replacements without deleting the original
 - Improve large-text display of home categories, IPv6 and connection details, and complete accessibility semantics for statistics and tool actions

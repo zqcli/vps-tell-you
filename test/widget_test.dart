@@ -346,6 +346,97 @@ void main() {
   );
 
   testWidgets(
+    'group tap and swipe rename; swipe delete requires confirmation',
+    (tester) async {
+      await controller.saveGroup('Alpha');
+      final id = controller.groups.single.id;
+      await mount(tester, GroupsPage(controller: controller));
+      await tester.tap(find.text('Alpha'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('group-name')), 'Beta');
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(controller.groups.single.id, id);
+
+      Future<void> swipe(String action) async {
+        await tester.drag(
+          find.byKey(ValueKey('group-$id')),
+          const Offset(-320, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.groups.single.name, 'Beta');
+        await tester.tap(find.byKey(ValueKey('group-$action-$id')));
+        await tester.pumpAndSettle();
+      }
+
+      await swipe('rename');
+      expect(find.byKey(const ValueKey('group-name')), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      await swipe('delete');
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect((await store.groups()).single.id, id);
+      await swipe('delete');
+      await tester.tap(find.text('删除分组'));
+      await tester.pumpAndSettle();
+      expect(await store.groups(), isEmpty);
+    },
+  );
+
+  testWidgets('group long press moves across two rows; menu moves one place', (
+    tester,
+  ) async {
+    for (final name in ['Alpha', 'Beta', 'Gamma']) {
+      await controller.saveGroup(name);
+    }
+    await mount(tester, GroupsPage(controller: controller));
+    final start = tester.getCenter(find.text('Alpha'));
+    final end = tester.getCenter(find.text('Gamma'));
+    final drag = await tester.startGesture(start);
+    await tester.pump(const Duration(milliseconds: 600));
+    for (var step = 1; step <= 10; step++) {
+      await drag.moveTo(Offset.lerp(start, end, step / 10)!);
+      await tester.pump(const Duration(milliseconds: 30));
+    }
+    await tester.pumpAndSettle();
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect((await store.groups()).map((g) => g.name), [
+      'Beta',
+      'Gamma',
+      'Alpha',
+    ]);
+    await tester.tap(find.byTooltip('Alpha的操作'));
+    await tester.pumpAndSettle();
+    expect(find.text('下移'), findsNothing);
+    await tester.tap(find.text('上移'));
+    await tester.pumpAndSettle();
+    expect((await store.groups()).map((g) => g.name), [
+      'Beta',
+      'Alpha',
+      'Gamma',
+    ]);
+  });
+
+  testWidgets(
+    'archive shows billing warning and visible restore through empty state',
+    (tester) async {
+      await store.loadDemo();
+      await controller.refresh();
+      final record = controller.active.first;
+      await controller.mutate(() => store.archive(record));
+      await mount(tester, ArchivePage(controller: controller));
+      expect(find.textContaining('扣费'), findsOneWidget);
+      await tester.tap(find.text('恢复记录'));
+      await tester.pumpAndSettle();
+      expect(controller.active.any((s) => s.id == record.id), isTrue);
+      expect(find.text('没有已归档记录'), findsOneWidget);
+      expect(find.textContaining('扣费'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'database open failure is recoverable, without auto-loading demo or claiming success',
     (tester) async {
       var attempts = 0;

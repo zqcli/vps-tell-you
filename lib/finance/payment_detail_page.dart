@@ -328,8 +328,15 @@ class _PaymentEditFormState extends State<PaymentEditForm> {
       final l10n = context.l10n;
       final canSave = !saving && widget.controller.canMutate;
       final isAccount = widget.payment.isAccount;
-      return PopScope(
-        canPop: !saving,
+      final original = widget.payment;
+      return FinanceDraftFrame(
+        saving: saving,
+        changed: () =>
+            amount.text != original.amount.decimal ||
+            date.text != original.paidDate.toString() ||
+            note.text != original.note ||
+            account.text != (original.accountLabel ?? '') ||
+            currency != original.amount.currency,
         child: FinanceModalFrame(
           child: Form(
             key: form,
@@ -386,11 +393,12 @@ class _PaymentEditFormState extends State<PaymentEditForm> {
                         },
                       ),
                     ),
-                    FinanceFieldRow(
+                    FinanceDateRow.picker(
+                      context: context,
                       key: const ValueKey('edit-date'),
                       controller: date,
                       label: l10n.financePaidDate,
-                      hint: 'YYYY-MM-DD',
+                      today: widget.controller.today,
                       enabled: !saving,
                       check: (v) {
                         final value = LedgerDate.tryParse(v.trim());

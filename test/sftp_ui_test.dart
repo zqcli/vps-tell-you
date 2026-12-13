@@ -507,7 +507,19 @@ void main() {
           null,
         ),
       );
+      fake.dir('/home/user/My folder');
       await open(tester);
+      await tester.drag(entry('My folder'), const Offset(250, 0));
+      await tester.pumpAndSettle();
+      expect(copied, isNull);
+      await tester.tap(entry('My folder'));
+      await tester.pumpAndSettle();
+      expect(copied, isNull);
+      expect(fake.calls, isNot(contains('list:/home/user/My folder')));
+      await tester.drag(entry('My folder'), const Offset(250, 0));
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'sftp-swipe-copy-My folder');
+      expect(copied, '/home/user/My folder');
       await tester.tap(entry('notes.txt'));
       await tester.pumpAndSettle();
       await tapKey(tester, 'sftp-action-copy');
@@ -608,6 +620,29 @@ void main() {
         expect(fake.exists('/home/user/huge/f0'), isTrue);
       },
     );
+
+    testWidgets('pending navigation disables old actions and resets swipes', (
+      tester,
+    ) async {
+      final remote = _HeldListSession()
+        ..dir('/other')
+        ..file('/other/same.txt', 'new')
+        ..file('/same.txt', 'old');
+      await open(tester, session: remote);
+      final listing = remote.heldLists['/other'] = Completer<void>();
+      await tester.tap(entry('other'));
+      await tester.pump();
+      final row = tester.widget<AppSwipeRow>(entry('same.txt'));
+      for (final action in [...row.leading, ...row.trailing]) {
+        expect(action.onTap, isNull);
+      }
+      await tester.drag(entry('same.txt'), const Offset(-200, 0));
+      await _settle(tester);
+      listing.complete();
+      await tester.pumpAndSettle();
+      expect(entry('same.txt'), findsOneWidget);
+      expect(find.byKey(const Key('sftp-swipe-delete-same.txt')), findsNothing);
+    });
 
     testWidgets('swipe reveals rename and delete', (tester) async {
       await open(tester);
@@ -1537,6 +1572,14 @@ void main() {
           await tester.pumpAndSettle();
         }
         await tester.ensureVisible(entry('notes.txt'));
+        await tester.pumpAndSettle();
+        await tester.drag(entry('notes.txt'), const Offset(150, 0));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('sftp-swipe-copy-notes.txt')).hitTestable(),
+          findsOneWidget,
+        );
+        await tester.tap(entry('notes.txt'));
         await tester.pumpAndSettle();
         await tester.tap(entry('notes.txt'));
         await tester.pumpAndSettle();

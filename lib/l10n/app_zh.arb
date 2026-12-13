@@ -444,7 +444,6 @@
   "deleteGroupHelp": "组内所有服务器（含已归档）将移到“未分组”，服务器资料和历史付款保留。不会修改远端服务器。",
   "deleteGroup": "删除分组",
   "addGroup": "新增分组",
-  "groupsHelp": "按用途整理服务器。",
   "noGroupsHelp": "还没有自定义分组，点右上角 + 新建。",
   "unarchivedServerCount": "{p0} 台未归档服务器",
   "@unarchivedServerCount": {
@@ -522,7 +521,6 @@
   "financeRateDate": "汇率参考日期",
   "financePastDateError": "请输入不晚于今天的有效日期",
   "financeFxBasis": "以 CNY 为基准。缺少汇率的币种不计入合计。",
-  "financeSaveFx": "保存参考汇率",
   "financeReferenceTitle": "引用服务器资料",
   "financeReferenceNote": "只复制续费资料，不修改服务器。",
   "financeNoPrepaid": "暂无预付费服务器，可使用独立试算。",
@@ -603,9 +601,7 @@
   "financeAllPayments": "全部付款记录",
   "financeShowVoided": "显示已删除",
   "financeRecordedPaidTotal": "已记录实付合计",
-  "financeNoPayments": "— 尚无付款记录",
   "financePaymentDetails": "付款明细",
-  "financeArchivedPayment": "历史实付已保留",
   "financeNoPaymentsInRange": "此范围暂无付款记录。可从服务器详情记录已完成的续费付款。",
   "financePaymentDetail": "付款详情",
   "financePaymentUnavailable": "记录暂不可用，请返回重新读取",
@@ -895,12 +891,12 @@
       }
     }
   },
-  "r3FinancePeriodWeek": "近一周",
-  "r3FinancePeriodMonth": "近一个月",
-  "r3FinancePeriodQuarter": "近三个月",
-  "r3FinancePeriodHalfYear": "近六个月",
-  "r3FinancePeriodYear": "近一年",
-  "r3FinancePeriodAll": "全部",
+  "r3FinancePeriodWeek": "近 7 天",
+  "r3FinancePeriodMonth": "近 30 天",
+  "r3FinancePeriodQuarter": "近 90 天",
+  "r3FinancePeriodHalfYear": "近 180 天",
+  "r3FinancePeriodYear": "近 365 天",
+  "r3FinancePeriodAll": "全部时间",
   "r3FinanceRecentSub": "近 30 天 · {count} 笔",
   "@r3FinanceRecentSub": {
     "placeholders": {
@@ -1074,14 +1070,6 @@
       },
       "count": {
         "type": "int"
-      }
-    }
-  },
-  "uiFinanceDisplayChip": "显示 {currency}",
-  "@uiFinanceDisplayChip": {
-    "placeholders": {
-      "currency": {
-        "type": "String"
       }
     }
   },
@@ -3573,7 +3561,10 @@
   "r13TcpProxyReason": "原因",
   "r13TcpProxiedNote": "代理能连到目标，不代表本机能直连。",
   "r13TcpSourceProxy": "本机经代理发起的 TCP 连接测试",
-  "r14ServerDuplicate": "复制",
+  "r14ServerDuplicate": "建副本",
+  "r24RecordPaid": "记一笔",
+  "r24Unstar": "取消常用",
+  "r24DiscardFinance": "放弃未保存的更改？",
   "r14ServerCopyName": "{name} 副本",
   "@r14ServerCopyName": {
     "placeholders": {

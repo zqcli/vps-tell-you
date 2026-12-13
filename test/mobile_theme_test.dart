@@ -499,6 +499,10 @@ void main() {
             await tester.pumpAndSettle();
             tester.view.resetViewInsets();
             await tester.pumpAndSettle();
+            expect(find.text('继续编辑'), findsOneWidget);
+            expect(ledger.payments, isEmpty);
+            await tester.tap(find.text('放弃更改'));
+            await tester.pumpAndSettle();
             expect(find.byType(PaymentForm), findsNothing);
             expect(tester.testTextInput.isVisible, isFalse);
             expect(ledger.payments, isEmpty);
