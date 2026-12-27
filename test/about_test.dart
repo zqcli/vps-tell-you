@@ -202,15 +202,17 @@ over two lines.
       expect(find.text('更新记录'), findsOneWidget);
       double top(String v) =>
           tester.getTopLeft(find.byKey(ValueKey('changelog-$v'))).dy;
+      expect(top('0.9.1'), lessThan(top('0.9.0')));
       expect(top('0.9.0'), lessThan(top('0.8.0')));
       expect(top('0.8.0'), lessThan(top('0.6.1')));
       expect(top('0.6.1'), lessThan(top('0.6.0')));
       expect(top('0.6.0'), lessThan(top('0.5.0')));
+      expect(find.text('2026-12-27'), findsOneWidget);
       expect(find.text('2026-10-16'), findsOneWidget);
       expect(find.text('未发布'), findsNWidgets(2));
       expect(
         find.descendant(
-          of: find.byKey(const ValueKey('changelog-0.9.0')),
+          of: find.byKey(const ValueKey('changelog-0.9.1')),
           matching: find.text('当前版本'),
         ),
         findsOneWidget,
@@ -219,18 +221,21 @@ over two lines.
       expect(find.text('2026-10-23'), findsOneWidget);
       expect(find.text('2026-10-20'), findsOneWidget);
       expect(find.text('当前版本'), findsOneWidget); // kAppVersion's row
-      await tester.tap(find.byKey(const ValueKey('changelog-0.5.0')));
+      await tester.tap(find.byKey(const ValueKey('changelog-0.9.1')));
       await tester.pumpAndSettle();
       expect(find.byType(ChangelogReleasePage), findsOneWidget);
       expect(find.text('新增'), findsWidgets);
-      expect(find.textContaining('服务器台账', findRichText: true), findsOneWidget);
+      expect(
+        find.textContaining('自动公开汇率', findRichText: true),
+        findsOneWidget,
+      );
       // Released versions point at their GitHub tag (last row of the page).
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('changelog-github-release')),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('v0.5.0'), findsOneWidget);
+      expect(find.text('v0.9.1'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -239,8 +244,31 @@ over two lines.
     ) async {
       await mount(tester, const ChangelogPage(), locale: 'en');
       expect(find.text('What’s New'), findsOneWidget);
+      expect(find.text('2026-12-27'), findsOneWidget);
       expect(find.text('Unreleased'), findsNWidgets(2));
       expect(find.text('2026-10-20'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('changelog-0.9.1')),
+          matching: find.text('Current'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('changelog-0.9.1')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChangelogReleasePage), findsOneWidget);
+      expect(
+        find.textContaining('Automatic public exchange rates', findRichText: true),
+        findsOneWidget,
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('changelog-github-release')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('v0.9.1'), findsOneWidget);
+      Navigator.pop(tester.element(find.byType(ChangelogReleasePage)));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('changelog-0.9.0')));
       await tester.pumpAndSettle();
       expect(find.byType(ChangelogReleasePage), findsOneWidget);
@@ -274,9 +302,11 @@ over two lines.
       await mount(tester, const AboutPage());
       expect(find.byType(AppLogo), findsOneWidget);
       expect(find.text('VPS Tell You'), findsOneWidget);
-      expect(find.text('Version 0.9.0'), findsOneWidget);
+      expect(find.text('Version 0.9.1+1'), findsOneWidget);
       expect(find.text('Know every VPS at a glance'), findsOneWidget);
       expect(find.text('What’s New'), findsOneWidget);
+      expect(find.text('0.9.1'), findsOneWidget);
+      expect(find.byType(AppIconSquare), findsNWidgets(6));
       expect(find.text('Source Code'), findsOneWidget);
       expect(find.text('github.com/zqcli/vps-tell-you'), findsOneWidget);
       expect(find.text('License'), findsOneWidget);

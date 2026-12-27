@@ -53,6 +53,10 @@ Future<PowerResult?> confirmSshPower(
       generation: generation,
       label: label,
       target: escapedCommandPreview(target.label),
+      shortTarget: target.name.trim().isEmpty
+          ? escapedCommandPreview(target.host)
+          : escapedCommandPreview(target.name.trim()),
+      command: command,
     ),
   );
   if (confirmed != true || !context.mounted || !current()) {
@@ -67,11 +71,15 @@ class _PowerTargetDialog extends StatefulWidget {
     required this.generation,
     required this.label,
     required this.target,
+    required this.shortTarget,
+    required this.command,
   });
   final SshService service;
   final int generation;
   final LocalizedMessage label;
   final String target;
+  final String shortTarget;
+  final String command;
   @override
   State<_PowerTargetDialog> createState() => _PowerTargetDialogState();
 }
@@ -92,39 +100,79 @@ class _PowerTargetDialogState extends State<_PowerTargetDialog> {
       final current =
           widget.service.connected &&
           widget.service.generation == widget.generation;
+      final l10n = context.l10n;
+      final p = context.palette;
+      final typed = _input.text.trim();
+      final matched = typed == widget.target || typed == widget.shortTarget;
       return AlertDialog(
         scrollable: true,
         title: Text(
-          context.l10n.powerFinalTitle(widget.label.messageFor(context.l10n)),
+          l10n.v2PowerSheetTitle(widget.label.messageFor(l10n)),
         ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                context.l10n.powerEnterTarget,
-                style: TextStyle(color: context.palette.text2),
-              ),
-              const SizedBox(height: 8),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: context.palette.fill,
-                  borderRadius: BorderRadius.circular(10),
+                  color: p.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.border),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 10,
                   ),
-                  child: SelectableText(
-                    widget.target,
-                    textDirection: TextDirection.ltr,
-                    style: kMonoTextStyle.copyWith(fontSize: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.v2PowerTargetServer,
+                        style: TextStyle(fontSize: 11.5, color: p.text2),
+                      ),
+                      Text(
+                        widget.shortTarget,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: p.text,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        l10n.v2PowerTargetEndpoint,
+                        style: TextStyle(fontSize: 11.5, color: p.text2),
+                      ),
+                      SelectableText(
+                        widget.target,
+                        textDirection: TextDirection.ltr,
+                        style: kMonoTextStyle.copyWith(fontSize: 13),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        l10n.v2PowerCommandPreview,
+                        style: TextStyle(fontSize: 11.5, color: p.text2),
+                      ),
+                      SelectableText(
+                        widget.command,
+                        textDirection: TextDirection.ltr,
+                        style: kMonoTextStyle.copyWith(
+                          fontSize: 12.5,
+                          color: p.red,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+              Text(
+                l10n.v2PowerConfirmNameHint(widget.shortTarget),
+                style: TextStyle(fontSize: 13, color: p.text2),
+              ),
+              const SizedBox(height: 6),
               TextField(
                 key: const ValueKey('power-confirm-target'),
                 controller: _input,
@@ -132,17 +180,15 @@ class _PowerTargetDialogState extends State<_PowerTargetDialog> {
                 enableSuggestions: false,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  labelText: context.l10n.powerTargetFormat,
+                  hintText: widget.shortTarget,
                 ),
               ),
               if (!current)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
-                    context.l10n.powerConfirmationInvalidated,
-                    style: context.footnoteStyle.copyWith(
-                      color: context.palette.red,
-                    ),
+                    l10n.powerConfirmationInvalidated,
+                    style: context.footnoteStyle.copyWith(color: p.red),
                   ),
                 ),
             ],
@@ -151,24 +197,22 @@ class _PowerTargetDialogState extends State<_PowerTargetDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(context.l10n.cancel),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             key: const ValueKey('power-confirm-submit'),
             style: FilledButton.styleFrom(
-              backgroundColor: context.palette.red,
-              foregroundColor: swipeForegroundFor(context.palette.red),
+              backgroundColor: p.red,
+              foregroundColor: swipeForegroundFor(p.red),
             ),
-            onPressed: current && !_submitted && _input.text == widget.target
+            onPressed: current && !_submitted && matched
                 ? () {
                     setState(() => _submitted = true);
                     Navigator.pop(context, true);
                   }
                 : null,
             child: Text(
-              context.l10n.powerExecuteOnce(
-                widget.label.messageFor(context.l10n),
-              ),
+              l10n.powerExecuteOnce(widget.label.messageFor(l10n)),
             ),
           ),
         ],

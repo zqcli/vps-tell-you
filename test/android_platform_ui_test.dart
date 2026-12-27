@@ -53,7 +53,10 @@ void main() {
     expect(find.byType(HomeShell), findsOneWidget);
 
     // Filter sheet.
-    await tester.tap(find.byIcon(Icons.tune_rounded));
+    final group = find.byKey(const ValueKey('server-filter-group'));
+    await tester.ensureVisible(group);
+    await tester.pumpAndSettle();
+    await tester.tap(group);
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     await tester.binding.handlePopRoute();

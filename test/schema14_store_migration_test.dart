@@ -6,11 +6,13 @@ import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/servers/server_record.dart';
 
 import 'support/legacy_ledger_fixture.dart';
+import 'support/provider_fixture.dart' show removeV15Schema;
 
 /// Turns a fresh (v14) database into what the v13 app left on disk: no
 /// `proxies` table and no `ssh_configurations.proxy_id`.
 Future<void> _makeV13(Database db) async {
   await db.execute('PRAGMA foreign_keys=OFF');
+  await removeV15Schema(db);
   await db.execute('DROP INDEX ssh_proxy');
   await db.execute('ALTER TABLE ssh_configurations RENAME TO ssh_new');
   await db.execute('''CREATE TABLE ssh_configurations (
@@ -106,7 +108,7 @@ void main() {
       path: path,
     );
     db = await openRawLedger(path);
-    expect(await db!.getVersion(), 14);
+    expect(await db!.getVersion(), 15);
     expect(await _columns(db!, 'proxies'), {
       'id',
       'name',

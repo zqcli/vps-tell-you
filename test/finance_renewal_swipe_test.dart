@@ -103,17 +103,18 @@ void main() {
     'scoped preview saves the real term and View record survives sheet disposal',
     (tester) async {
       await mount(tester, FinancePage(controller: ledger));
-      await tap(tester, key('finance-filter'));
+      await tap(tester, key('finance-group-pill'));
       await tap(tester, key('finance-group-$group'));
-      await tap(tester, key('finance-filter-apply'));
-      await swipe(tester, key('finance-renewal-monthly-$next'));
+      await tap(tester, find.text('Calendar'));
+      await tap(tester, key('calendar-month-1'));
+      await swipe(tester, key('calendar-event-monthly-$next'));
       expect(action(next), findsNothing);
-      await swipe(tester, key('finance-renewal-monthly'));
+      await tap(tester, key('calendar-month-0'));
+      await swipe(tester, key('calendar-event-monthly-$due'));
       await tap(tester, action(due));
       final form = tester.widget<PaymentForm>(find.byType(PaymentForm));
       expect(form.groupId, group);
       expect(form.server, same(server));
-      await tap(tester, key('pay-confirm'));
       await tap(tester, key('save-payment'));
       expect(find.byType(PaymentForm, skipOffstage: false), findsNothing);
       final saved = ledger.payments.single;
@@ -209,7 +210,6 @@ void main() {
         tester.widget<PaymentForm>(find.byType(PaymentForm)).server,
         same(server),
       );
-      await tap(tester, key('pay-confirm'));
       await store.setFavorite(server, true);
       await ledger.refresh();
       await tester.pumpAndSettle();
@@ -305,7 +305,6 @@ void main() {
       final form = tester.widget<PaymentForm>(find.byType(PaymentForm));
       expect(form.groupId, '');
       expect(form.server, same(ungrouped));
-      await tap(tester, key('pay-confirm'));
       await tap(tester, key('save-payment'));
       final saved = ledger.payments.single;
       await store.archive(ledger.records.single);

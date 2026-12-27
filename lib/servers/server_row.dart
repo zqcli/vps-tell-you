@@ -5,10 +5,11 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../connections/connection_pages.dart';
+import '../connections/direct_ssh.dart';
 import '../core/app_theme.dart' show showFailure;
 import '../core/ui/ui.dart';
 import '../finance/finance_math.dart';
+import '../finance/finance_widgets.dart';
 import '../finance/payment_pages.dart';
 import '../providers/directory_widgets.dart';
 import 'ledger_controller.dart';
@@ -54,8 +55,7 @@ class _ServerRowState extends State<ServerRow> {
   }
 
   void openSsh() {
-    final page = SshConnectPage(ledger: c, initialServerId: s.id);
-    Navigator.push<void>(context, MaterialPageRoute(builder: (_) => page));
+    launchSshForServer(context, ledger: c, server: s);
   }
 
   /// [haptic] is false for the swipe button, which already gave feedback.
@@ -189,20 +189,43 @@ class _ServerRowState extends State<ServerRow> {
 
   String _billingLabel(BuildContext context) {
     final l10n = context.l10n;
-    if (s.billing == BillingKind.prepaid && s.cycleMonths == 1) {
-      return '${s.billingAmountFor(l10n)}${l10n.r25RowMonthly}';
-    }
-    return s.billingLabelFor(l10n);
+    final money = displayServerMoney(
+      s,
+      c.fx,
+      c.currencyDisplayMode,
+      l10n,
+      includeCurrencyCodeInNonZh: true,
+    );
+    if (s.billing == BillingKind.unknown) return l10n.billingCostUnknown;
+    return formatServerBillingCycle(s, money.primary, l10n);
   }
 
   Widget _price(BuildContext context) {
     final p = context.palette;
-    final text = s.billing == BillingKind.unknown
-        ? '—'
-        : _billingLabel(context);
+    final l10n = context.l10n;
+    if (s.billing == BillingKind.unknown) {
+      return Text(
+        '—',
+        textAlign: TextAlign.end,
+        style: TextStyle(
+          fontSize: widget.agenda ? 13 : 15,
+          fontWeight: widget.agenda ? FontWeight.w400 : FontWeight.w600,
+          color: widget.agenda ? p.text2 : p.text,
+          fontFeatures: kTabularFigures,
+        ),
+      );
+    }
+    final display = displayServerMoney(
+      s,
+      c.fx,
+      c.currencyDisplayMode,
+      l10n,
+      includeCurrencyCodeInNonZh: true,
+    );
+    final text = formatServerBillingCycle(s, display.primary, l10n);
     if (widget.agenda) {
       return Text(
-        text,
+        display.secondary == null ? text : '$text (${display.secondary})',
         textAlign: TextAlign.end,
         style: TextStyle(
           fontSize: 13,
@@ -218,7 +241,7 @@ class _ServerRowState extends State<ServerRow> {
       color: p.text,
       fontFeatures: kTabularFigures,
     );
-    return Text.rich(
+    final primaryWidget = Text.rich(
       TextSpan(
         style: main,
         children: [
@@ -235,6 +258,23 @@ class _ServerRowState extends State<ServerRow> {
         ],
       ),
       textAlign: TextAlign.end,
+    );
+    if (display.secondary == null) return primaryWidget;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        primaryWidget,
+        Text(
+          display.secondary!,
+          textAlign: TextAlign.end,
+          style: TextStyle(
+            fontSize: 11.5,
+            color: p.text3,
+            fontFeatures: kTabularFigures,
+          ),
+        ),
+      ],
     );
   }
 
@@ -316,20 +356,21 @@ class _ServerRowState extends State<ServerRow> {
       _ => widget.agenda ? l10n.r25RowInDays(days) : l10n.serverDueInDays(days),
     };
     final dueColor = p.tone(expiryTone(days)).$1;
-    final dueLabel = Text(
-      due,
-      textAlign: TextAlign.end,
-      style: TextStyle(
-        fontSize: widget.agenda ? 15 : 13,
-        fontWeight: widget.agenda
-            ? (days != null && days >= 0 && days < 7
-                  ? FontWeight.w600
-                  : FontWeight.w500)
-            : FontWeight.w400,
-        color: dueColor,
-        fontFeatures: kTabularFigures,
-      ),
-    );
+    final dueTone = expiryTone(days);
+    final Widget dueLabel = widget.agenda
+        ? Text(
+            due,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: days != null && days >= 0 && days < 7
+                  ? FontWeight.w700
+                  : FontWeight.w600,
+              color: dueColor,
+              fontFeatures: kTabularFigures,
+            ),
+          )
+        : ExpiryPill(due, tone: dueTone);
     final big = MediaQuery.textScalerOf(context).scale(14) > 20;
     final provider = c.providerFor(s);
     final price = _price(context);
@@ -399,6 +440,7 @@ class _ServerRowState extends State<ServerRow> {
         ],
       ],
     );
+    final visibleTags = s.tags.take(3).toList();
     final avatar = widget.agenda
         ? AppDateBlock(date: s.dueDate!, today: c.today, color: dueColor)
         : ProviderLogo(
@@ -419,6 +461,16 @@ class _ServerRowState extends State<ServerRow> {
         titleLine,
         const SizedBox(height: 3),
         subLine,
+        if (visibleTags.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 5,
+            runSpacing: 4,
+            children: [
+              for (final tag in visibleTags) AppTagChip('#$tag'),
+            ],
+          ),
+        ],
         if (stacked) ...[
           const SizedBox(height: 8),
           Wrap(
@@ -437,7 +489,7 @@ class _ServerRowState extends State<ServerRow> {
         final stacked =
             big ||
             box.maxWidth < 340 ||
-            MediaQuery.textScalerOf(context).scale(14) > 16;
+            MediaQuery.textScalerOf(context).scale(14) > 19;
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: big

@@ -158,7 +158,7 @@ double offsetOf(WidgetTester tester, int page) {
 void main() {
   group('tab bar lens', () {
     for (final glass in AppGlassStyle.values) {
-      testWidgets('tap moves, stretches and settles on the tab ($glass)', (
+      testWidgets('tap slides without stretching or overshoot ($glass)', (
         tester,
       ) async {
         final haptics = captureHaptics(tester);
@@ -185,33 +185,53 @@ void main() {
         final target = tab(tester, 2);
         expect(lens(tester).center.dx, closeTo(target.center.dx, .5));
         expect(lens(tester).width, closeTo(markerWidth, .5));
-        // Stretched along the direction of travel, overshot slightly.
-        expect(maxWidth, greaterThan(markerWidth * 1.3));
-        expect(maxRight, greaterThan(target.center.dx + markerWidth / 2 + .5));
-        // ~0.4 s spring, comfortably settled within a second.
-        expect(frames, lessThan(60));
+        expect(maxWidth, closeTo(markerWidth, .01));
+        expect(maxRight, closeTo(target.center.dx + markerWidth / 2, .01));
+        expect(frames, lessThanOrEqualTo(14));
         expect(haptics, [_selection], reason: 'one haptic per change');
       });
     }
 
-    testWidgets('colours follow the lens', (tester) async {
+    testWidgets('selection follows the route from the first frame', (
+      tester,
+    ) async {
       await mount(tester, const _Harness());
       Color colorOf(String label) =>
           tester.widget<Text>(find.text(label)).style!.color!;
       final p = tester.element(find.byType(AppTabBar)).palette;
       expect(colorOf('One'), p.primary, reason: 'pure accent at rest');
       expect(colorOf('Two'), isNot(p.primary));
-      await tester.tap(find.byKey(const ValueKey('tab-1')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 60));
-      // Half-way: both labels are blends, neither is the pure accent.
-      expect(colorOf('One'), isNot(p.primary));
-      expect(colorOf('Two'), isNot(p.primary));
-      await tester.pumpAndSettle();
-      bool accent(Color c) =>
-          (c.r - p.primary.r).abs() < .01 && (c.b - p.primary.b).abs() < .01;
-      expect(accent(colorOf('Two')), isTrue);
-      expect(accent(colorOf('One')), isFalse);
+      await tester.tap(find.byKey(const ValueKey('tab-3')));
+      for (final ms in [0, 40, 60, 96]) {
+        await tester.pump(Duration(milliseconds: ms));
+        for (var i = 0; i < _items.length; i++) {
+          final item = _items[i];
+          final style = tester.widget<Text>(find.text(item.label)).style!;
+          expect(style.color, i == 3 ? p.primary : p.text2);
+          expect(style.fontWeight, i == 3 ? FontWeight.w600 : FontWeight.w400);
+          final icon = tester.widget<Icon>(
+            find.byIcon(i == 3 ? item.selectedIcon : item.icon),
+          );
+          expect(icon.color, style.color);
+          expect(
+            tester
+                .widget<Semantics>(find.byKey(ValueKey('tab-$i')))
+                .properties
+                .selected,
+            i == 3,
+          );
+        }
+        if (ms == 40) {
+          expect(
+            lens(tester).center.dx,
+            inExclusiveRange(
+              tab(tester, 0).center.dx,
+              tab(tester, 3).center.dx,
+            ),
+          );
+        }
+      }
+      expect(barOf(tester).isAnimating, isFalse);
     });
 
     testWidgets(
@@ -224,11 +244,7 @@ void main() {
         final gesture = await tester.startGesture(start);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
-        expect(
-          barOf(tester).isLifted,
-          isTrue,
-          reason: 'pressing the lens lifts it',
-        );
+        expect(lens(tester), tab(tester, 0).deflate(2));
         expect(haptics, isEmpty, reason: 'no haptic for a plain press');
 
         final end = tab(tester, 3).center;
@@ -245,8 +261,16 @@ void main() {
         expect(barOf(tester).isScrubbing, isTrue);
         expect(haptics, [_selection, _selection, _selection]);
         expect(selected, isEmpty, reason: 'nothing is selected before release');
-        // The lens trails the finger and is centred on it once it catches up.
-        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byIcon(Icons.dns), findsOneWidget);
+        expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.text('One')).style!.fontWeight,
+          FontWeight.w600,
+        );
+        expect(
+          tester.widget<Text>(find.text('Four')).style!.color,
+          tester.element(find.byType(AppTabBar)).palette.text2,
+        );
         expect(lens(tester).center.dx, closeTo(end.dx, 1));
 
         await gesture.up();
@@ -255,9 +279,31 @@ void main() {
         expect(haptics.length, 3, reason: 'release adds no haptic');
         expect(lens(tester).center.dx, closeTo(tab(tester, 3).center.dx, .5));
         expect(find.byKey(const ValueKey('tab-page-3')), findsOneWidget);
-        expect(barOf(tester).isLifted, isFalse);
+        expect(barOf(tester).isAnimating, isFalse);
       },
     );
+
+    testWidgets('cancel and outside release reset only the preview', (
+      tester,
+    ) async {
+      final selected = <int>[];
+      await mount(tester, _Harness(onSelect: selected.add));
+      for (final cancel in [true, false]) {
+        final gesture = await tester.startGesture(tab(tester, 0).center);
+        await gesture.moveTo(tab(tester, 3).center);
+        await tester.pump();
+        expect(lens(tester).center.dx, closeTo(tab(tester, 3).center.dx, .01));
+        if (cancel) {
+          await gesture.cancel();
+        } else {
+          await gesture.moveBy(const Offset(0, -100));
+          await gesture.up();
+        }
+        await tester.pumpAndSettle();
+        expect(selected, isEmpty);
+        expect(lens(tester).center.dx, closeTo(tab(tester, 0).center.dx, .01));
+      }
+    });
 
     testWidgets('scrub back to the start tab selects nothing', (tester) async {
       final selected = <int>[];
@@ -297,7 +343,7 @@ void main() {
       expect(lens(tester).width, lessThan(tab(tester, 3).width));
       final gesture = await tester.startGesture(tab(tester, 3).center);
       await tester.pump();
-      expect(barOf(tester).isLifted, isFalse);
+      expect(barOf(tester).isAnimating, isFalse);
       await gesture.up();
     });
 
@@ -357,9 +403,8 @@ void main() {
           await tester.pump(const Duration(milliseconds: 16));
           frames++;
         } while (tester.binding.hasScheduledFrame && frames < 200);
-        // One rebuild for the selection change; the ~25 lens frames repaint
-        // only the bar.
-        expect(frames, greaterThan(15));
+        // One shell rebuild; the 180 ms slide repaints only the bar.
+        expect(frames, inInclusiveRange(11, 14));
         expect(state.shellBuilds - buildsBefore, 1);
 
         await tester.tap(find.byKey(const ValueKey('tab-0')));
@@ -549,6 +594,86 @@ void main() {
           .opacity;
     }
 
+    for (final reduce in [false, true]) {
+      testWidgets(
+        'forward and reverse scroll keep one readable heading, reduce=$reduce',
+        (tester) async {
+          await mount(tester, home(), reduceMotion: reduce);
+          final position = tester
+              .state<ScrollableState>(find.byType(Scrollable).first)
+              .position;
+          final heading = find.bySemanticsLabel('Home');
+          final id = tester.getSemantics(heading).id;
+          for (final offset in [
+            0,
+            12,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            24,
+            32,
+            24,
+            21,
+            18,
+            16,
+            12,
+            0,
+          ]) {
+            position.jumpTo(offset.toDouble());
+            await tester.pump();
+            final large = opacityOfTitle(tester, 0);
+            final small = opacityOfTitle(tester, 1);
+            expect(large + small, closeTo(1, .001));
+            if (reduce) expect(large, anyOf(0.0, 1.0));
+            expect(heading, findsOneWidget);
+            final node = tester.getSemantics(heading);
+            expect(node.id, id);
+            expect(node.getSemanticsData().flagsCollection.isHeader, isTrue);
+          }
+        },
+      );
+    }
+
+    testWidgets('grouped, bare and primary targets own their 44 pt edges', (
+      tester,
+    ) async {
+      final hits = <int>[];
+      await mount(
+        tester,
+        AppScaffold(
+          title: 'Home',
+          actions: [
+            for (var i = 0; i < 4; i++)
+              AppNavButton.icon(
+                Icons.add,
+                key: ValueKey('item-$i'),
+                bare: i == 2,
+                primary: i == 3,
+                tooltip: 'action $i',
+                onPressed: () => hits.add(i),
+              ),
+          ],
+        ),
+      );
+      for (var i = 0; i < 4; i++) {
+        final button = find.byKey(ValueKey('item-$i'));
+        final rect = tester.getRect(button);
+        expect(rect.size, const Size.square(44));
+        expect(tester.getSemantics(button).rect.size, const Size.square(44));
+        for (final point in [
+          rect.topLeft + const Offset(1, 1),
+          rect.bottomRight - const Offset(1, 1),
+        ]) {
+          await tester.tapAt(point);
+          expect(hits, [i]);
+          hits.clear();
+        }
+      }
+    });
+
     double edge(WidgetTester tester) =>
         tester.widget<AppScrollEdge>(find.byType(AppScrollEdge).first).amount;
 
@@ -666,7 +791,7 @@ void main() {
             .state<ScrollableState>(find.byType(Scrollable).first)
             .position
             .jumpTo(to);
-        jump(40);
+        jump(18);
         await tester.pump();
         final mid = opacityOfTitle(tester, 1);
         expect(mid, inExclusiveRange(0, 1), reason: 'continuous, not toggled');
@@ -687,6 +812,176 @@ void main() {
     }
 
     testWidgets(
+      'root large title removes empty top toolbar band and uses a round primary button',
+      (tester) async {
+        await mount(
+          tester,
+          MediaQuery(
+            data: const MediaQueryData(
+              size: Size(440, 956),
+              padding: EdgeInsets.only(top: 62, bottom: 34),
+            ),
+            child: AppScaffold(
+              title: 'Servers',
+              actions: [
+                AppNavButton.icon(
+                  Icons.add,
+                  key: const ValueKey('round-add'),
+                  primary: true,
+                  onPressed: () {},
+                ),
+              ],
+              children: const [SizedBox(height: 200)],
+            ),
+          ),
+        );
+        final title = tester.getRect(find.text('Servers').first);
+        final capsule = tester.getRect(
+          find
+              .descendant(
+                of: find.byKey(const ValueKey('round-add')),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        // No 44 pt dead band between Dynamic Island (62) and the large title.
+        expect(title.top - 62, lessThan(26));
+        // Primary "+" capsule is a true circle (36×36), not a squashed oval.
+        expect(capsule.width, closeTo(capsule.height, .5));
+        expect(capsule.width, closeTo(36, .5));
+        // Aligned with the 16 pt page grid.
+        expect(390 - capsule.right, closeTo(16, 1));
+      },
+    );
+
+    testWidgets(
+      'pushed large-title page aligns back button and trailing actions on one row',
+      (tester) async {
+        await mount(
+          tester,
+          Builder(
+            builder: (context) => AppScaffold(
+              title: 'Settings',
+              children: [
+                AppRow(
+                  key: const ValueKey('open-sub'),
+                  title: 'Providers',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AppScaffold(
+                        title: 'Providers',
+                        actions: [
+                          AppNavButton.icon(
+                            Icons.add,
+                            key: const ValueKey('sub-add'),
+                            primary: true,
+                            onPressed: () {},
+                          ),
+                        ],
+                        children: const [SizedBox(height: 200)],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.tap(find.byKey(const ValueKey('open-sub')));
+        await tester.pumpAndSettle();
+        final back = tester.getRect(find.byKey(const ValueKey('app-nav-back')));
+        final add = tester.getRect(find.byKey(const ValueKey('sub-add')));
+        final title = tester.getRect(find.text('Providers').first);
+        expect((back.center.dy - add.center.dy).abs(), lessThan(2));
+        expect(title.top, greaterThanOrEqualTo(back.bottom - 2));
+      },
+    );
+
+    testWidgets(
+      'revealTitleOnScroll reaches full opacity even with zero top inset',
+      (tester) async {
+        await mount(
+          tester,
+          AppScaffold(
+            title: 'HK-01',
+            largeTitle: false,
+            revealTitleOnScroll: true,
+            children: [for (var i = 0; i < 30; i++) AppRow(title: 'row $i')],
+          ),
+        );
+        double titleOpacity() => tester
+            .widget<Opacity>(
+              find
+                  .ancestor(
+                    of: find.text('HK-01'),
+                    matching: find.byType(Opacity),
+                  )
+                  .first,
+            )
+            .opacity;
+        expect(titleOpacity(), 0);
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position
+            .jumpTo(120);
+        await tester.pumpAndSettle();
+        expect(titleOpacity(), 1);
+      },
+    );
+
+    testWidgets(
+      'tab lens wraps both icon and label without slicing label text',
+      (tester) async {
+        await mount(tester, const _Harness(), glass: AppGlassStyle.liquid);
+        final lensBox = lens(tester);
+        final iconBox = tester.getRect(find.byIcon(Icons.dns));
+        final labelBox = tester.getRect(find.text('One'));
+        expect(lensBox.top, lessThanOrEqualTo(iconBox.top));
+        expect(lensBox.bottom, greaterThanOrEqualTo(labelBox.bottom));
+      },
+    );
+
+    testWidgets(
+      'showAppSheet close button fits cleanly inside header without clipping',
+      (tester) async {
+        await mount(
+          tester,
+          Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: AppButton(
+                  label: 'Open',
+                  onPressed: () => showAppSheet<void>(
+                    context,
+                    title: 'Filter',
+                    builder: (_) => const SizedBox(height: 120),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        final close = find.byKey(const ValueKey('app-sheet-close'));
+        final stack = find
+            .ancestor(of: close, matching: find.byType(Stack))
+            .first;
+        final closeRect = tester.getRect(close);
+        final stackRect = tester.getRect(stack);
+        expect(closeRect.size, const Size.square(44));
+        expect(
+          tester.getSize(
+            find.descendant(of: close, matching: find.byType(Container)),
+          ),
+          const Size.square(30),
+        );
+        expect(closeRect.top, greaterThanOrEqualTo(stackRect.top - .5));
+        expect(closeRect.bottom, lessThanOrEqualTo(stackRect.bottom + .5));
+      },
+    );
+
+    testWidgets(
       'scroll-edge amount follows the offset while content passes under',
       (tester) async {
         await mount(tester, home());
@@ -695,7 +990,7 @@ void main() {
             .position;
         final seen = <double>[];
         for (var i = 0; i < 12; i++) {
-          position.jumpTo(40.0 + i * 8);
+          position.jumpTo(14.0 + i * 4);
           await tester.pump();
           seen.add(edge(tester));
         }

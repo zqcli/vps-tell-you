@@ -12,6 +12,29 @@ How to add entries (the app shows this file under Settings / About / What’s Ne
 This comment is not shown.
 -->
 
+## 0.9.1 — 2026-12-27
+
+### Added
+
+- **Automatic public exchange rates and 10 currencies**: supports CNY, USD, EUR, HKD, GBP, JPY, CAD, AUD, SGD and TWD; downloads public rates on launch over HTTPS with a fallback mirror (skipping repeat downloads for 12 hours), with one-tap refresh, offline cache preservation, manual override and automatic protection for existing manual rates
+- **Multi-currency display modes**: choose Converted + original, Converted only or Original currency only in Currency & Rates across the server list and details; missing rates fall back honestly to the original currency
+- **Encrypted ledger backups (v3) and flexible restore**: export plain JSON or encrypt backups locally with a passphrase (AES-256-CTR + PBKDF2-HMAC-SHA256 + HMAC-SHA256), with optional snippets, SSH settings, reminder rules and app preferences; restore into an empty ledger, merge or overwrite with upfront local impact counts
+- **Ops hub and quick access**: dedicated Ops tab brings together quick SSH, standalone SFTP, TCP checks, Security, Proxies, snippets and terminal display; one-tap SSH from server list and detail, inline credential creation, in-place reconnect on drop and live terminal font resizing
+- **SFTP bookmarks and batch delete**: save remote directory bookmarks, multi-select batch deletion and extra confirmation for non-empty directories
+- **Tags, hardware presets, panel URLs and archive deletion**: filter by custom tags, pick hardware presets, store cleaned provider panel URLs (rejecting credentials, query strings and fragments), clear built-in demo data in one step and permanently delete individual archived servers
+
+### Changed
+
+- **Refactored Ledger workspace**: top sub-tabs organize Overview, Calendar, Payments and Valuation; Calendar uses an inline interactive month grid, Payments adds period totals with quick Record entry, and Valuation becomes a single live flow with progressive disclosure for advanced dates and transfer quotes
+- **Light-mode Hero palette and unified Settings**: Overview, Valuation and Server Detail Hero cards switch to a soft blue-white gradient with dark ink in Light mode while meeting WCAG AA contrast in both themes; Settings and About adopt unified semantic color icons, all 13 Settings rows keep an equal 48px single-line height at standard widths, and redundant small hints are trimmed across the app
+- **Reminder management**: batch-toggle reminders globally or by group, edit the default lead-days template and keep large fleets responsive with a compact preview list
+
+### Fixed
+
+- **SSH connection and reconnect safety**: verify live database server, SSH config, credential and proxy state before one-tap connect and reconnect, block stale saved targets, reset terminal modes and drafts on reconnect and stop connecting when saving SSH settings fails or conflicts
+- **FX editing and concurrency consistency**: lock rate inputs while syncing, confirm before replacing dirty drafts on refresh or overwriting newer rates on save, silently drop stale requests (including late errors) without overwriting manual edits or restored backups and clearly distinguish no-cache, kept-cache and reload failures
+- **Backup disclosure and finance accuracy**: disclose exact local SSH, reminder, snippet and SFTP bookmark counts before overwrite restore, check provider catalog identity during merge to avoid misattribution and fix edge cases in partial FX coverage, unconverted multi-currency subtotals, cross-month 30-day renewals and revoked-payment accessibility semantics
+
 ## 0.9.0 — Unreleased
 
 ### Changed

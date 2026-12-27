@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
+import 'package:vps_tell_you/core/ui/ui.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/servers/hardware_information_card.dart';
@@ -85,17 +86,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final expand = find.byKey(const ValueKey('server-hardware-expand'));
-      await tester.scrollUntilVisible(
-        expand,
-        250,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(expand);
-      await tester.pumpAndSettle();
-      expect(find.text('硬件与资料'), findsOneWidget);
+      expect(find.text('硬件规格'), findsOneWidget);
       expect(find.byType(HardwareInformationCard), findsOneWidget);
-      final edit = find.text('编辑硬件');
+      expect(
+        find.byKey(const ValueKey('server-hardware-expand')),
+        findsNothing,
+      );
+      final edit = find.widgetWithText(AppLinkButton, '编辑');
       await tester.scrollUntilVisible(
         edit,
         250,
@@ -167,18 +164,20 @@ void main() {
         );
         await tester.pumpAndSettle();
         final expand = find.byKey(const ValueKey('server-hardware-expand'));
+        expect(find.text('legacy.example'), findsOneWidget);
         await tester.ensureVisible(expand);
         await tester.pumpAndSettle();
-        expect(
-          find.descendant(
-            of: expand,
-            matching: find.text(memory ? '内存容量 2 GiB' : '磁盘容量 2 GiB'),
-          ),
-          findsOneWidget,
-        );
-        expect(find.text(memory ? '磁盘容量 2 GiB' : '内存容量 2 GiB'), findsNothing);
-        expect(find.text('2 GiB'), findsNothing);
-        expect(find.text('legacy.example'), findsOneWidget);
+        for (final label in ['内存容量', '磁盘容量']) {
+          final tile = find
+              .ancestor(of: find.text(label), matching: find.byType(Column))
+              .first;
+          expect(
+            find.descendant(of: tile, matching: find.text('2 GiB')),
+            (label == '内存容量') == memory ? findsOneWidget : findsNothing,
+          );
+        }
+        expect(find.text('2 GiB'), findsOneWidget);
+        expect(find.text('Custom hardware note'), findsNothing);
         await tester.tap(expand);
         await tester.pumpAndSettle();
         expect(find.text('2 GiB'), findsOneWidget);
@@ -270,9 +269,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: Scaffold(body: HardwareInformationCard(null))),
       );
-      // All seven tiles (incl. IPv4, IPv6 and traffic): an unknown quota is
-      // just "未填写", without a dangling period.
-      expect(find.text('未填写'), findsNWidgets(7));
+      // IPv6 is only added when present; the other six unknowns stay explicit.
+      expect(find.byKey(const ValueKey('hardware-ipv6')), findsNothing);
+      expect(find.text('未填写'), findsNWidgets(6));
       expect(find.textContaining('周期未设置'), findsNothing);
     },
   );

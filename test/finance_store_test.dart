@@ -106,6 +106,8 @@ void main() {
     final oldMaps = originals
         .map(
           (r) => r.toMap()
+            ..remove('panel_url')
+            ..remove('tags_json')
             ..remove('renewal_anchor_date')
             ..remove('resources_json')
             ..remove('provider_id')
@@ -141,6 +143,8 @@ void main() {
     final loaded = await store.servers();
     for (final expected in oldMaps) {
       final actual = loaded.singleWhere((r) => r.id == expected['id']).toMap()
+        ..remove('panel_url')
+        ..remove('tags_json')
         ..remove('renewal_anchor_date')
         ..remove('resources_json')
         ..remove('provider_id')
@@ -585,7 +589,7 @@ void main() {
         final created = await pay(await only());
         for (final bad in [
           (const Money('USD', -1), d('2026-09-01')),
-          (const Money('GBP', 1), d('2026-09-01')),
+          (const Money('XXX', 1), d('2026-09-01')),
           (const Money('USD', 1), LedgerDate.today(now).addDays(1)),
         ]) {
           await expectLater(

@@ -106,6 +106,7 @@ void main() {
       for (final id in [
         'field-name',
         'form-provider',
+        'field-group',
         'resource-ip',
         'resource-ipv6',
         'resource-hostname',
@@ -117,7 +118,8 @@ void main() {
         y = next;
       }
       for (final id in [
-        'field-group',
+        'field-tags',
+        'field-panel-url',
         'resource-vcpu',
         'resource-trafficBytes',
         'field-notes',
@@ -127,7 +129,10 @@ void main() {
       await tester.enterText(key('field-name'), 'Tokyo-2');
       await tap(tester, find.text('取消'));
       await tap(tester, find.text('继续编辑'));
-      expect(fieldController(tester, 'field-name').text, 'Tokyo-2');
+      expect(
+        tester.widget<TextField>(key('field-name')).controller!.text,
+        'Tokyo-2',
+      );
       await tester.enterText(key('field-name'), '');
       await toggle(tester, 'resource-toggle');
       await back(tester);

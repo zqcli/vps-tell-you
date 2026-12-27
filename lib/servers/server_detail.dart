@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../connections/connection_pages.dart';
+import '../connections/direct_ssh.dart';
 import '../connections/sftp_connect_page.dart';
 import '../connections/ssh_service.dart' show SshServiceFactory;
 import '../connections/tcp_test_page.dart';
@@ -11,6 +12,8 @@ import '../core/ui/ui.dart';
 import '../finance/calculator_page.dart';
 import '../finance/finance_math.dart';
 import '../finance/finance_models.dart';
+import '../finance/finance_widgets.dart';
+import '../finance/fx_rate_service.dart';
 import '../finance/payment_pages.dart';
 import '../l10n/locale_preference.dart';
 import '../l10n/localized_message.dart';
@@ -28,7 +31,6 @@ import 'server_detail_widgets.dart';
 import 'server_duplicate.dart';
 import 'server_form.dart';
 import 'server_record.dart';
-import 'server_resources.dart';
 
 class ServerDetail extends StatelessWidget {
   const ServerDetail({
@@ -50,17 +52,15 @@ class ServerDetail extends StatelessWidget {
     }
   }
 
-  Future<void> _copyHost(BuildContext context, String address) async {
+  Future<void> _copyText(
+    BuildContext context,
+    String text, {
+    String? toast,
+  }) async {
     try {
-      await Clipboard.setData(ClipboardData(text: address));
+      await Clipboard.setData(ClipboardData(text: text));
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Builder(
-              builder: (context) => Text(context.l10n.serverHostCopied),
-            ),
-          ),
-        );
+        showAppToast(context, toast ?? context.l10n.serverHostCopied);
       }
     } catch (error) {
       if (context.mounted) {
@@ -104,7 +104,16 @@ class ServerDetail extends StatelessWidget {
         if (s.primaryAddress.isNotEmpty)
           AppMenuAction(
             label: l10n.serverCopyHost,
-            onPressed: () => _copyHost(context, s.primaryAddress),
+            onPressed: () => _copyText(context, s.primaryAddress),
+          ),
+        if (s.panelUrl.isNotEmpty)
+          AppMenuAction(
+            label: l10n.v2PanelUrlCopy,
+            onPressed: () => _copyText(
+              context,
+              s.panelUrl,
+              toast: l10n.v2PanelUrlCopied,
+            ),
           ),
         AppMenuAction(
           label: s.favorite
@@ -140,310 +149,8 @@ class ServerDetail extends StatelessWidget {
     );
   }
 
-  bool _isNarrow(BuildContext context, BoxConstraints box) =>
-      box.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 300;
-
   String _hostKey(String host) =>
       NetAddress.tryParse(host.trim())?.host ?? host;
-
-  Widget _connections(BuildContext context, ServerRecord s) {
-    final l10n = context.l10n;
-    final p = context.palette;
-    final security = controller.security;
-    final blocked = s.archived || s.isDemo;
-    final config = security.needsReload ? null : security.configFor(s.id);
-    final primary = s.primaryAddress;
-    final targetHost = config == null ? null : _hostKey(config.host);
-    final shared =
-        targetHost != null &&
-        primary.isNotEmpty &&
-        _hostKey(primary) == targetHost;
-    final savedHost = s.host.isEmpty ? null : _hostKey(s.host);
-    final legacy =
-        savedHost != null &&
-        ![
-          s.resources?.ip,
-          s.resources?.ipv6,
-          s.resources?.hostname,
-        ].whereType<String>().any((a) => _hostKey(a) == savedHost);
-    final savedOnly = legacy && s.host == primary;
-    final sharedLegacy = legacy && !savedOnly && savedHost == targetHost;
-    final sharedLabel = sharedLegacy
-        ? '${l10n.r7DetailSavedAddress} · ${l10n.r22DetailTarget}'
-        : shared
-        ? l10n.r22DetailShared
-        : l10n.r22DetailTarget;
-    final proxy = security.proxyById(config?.proxyId);
-    final route = config?.proxyId == null
-        ? l10n.r13ProxyDirect
-        : proxy == null
-        ? l10n.r13ProxyMissing
-        : l10n.r13ProxyVia(proxy.name);
-    final credential = security.credentials
-        .where((item) => item.id == config?.credentialId)
-        .firstOrNull;
-    final missingProxy = config?.proxyId != null && proxy == null;
-    final target = config == null
-        ? null
-        : formatUserHostPort(config.username, targetHost!, config.port);
-    void configure() => _openSshConfiguration(context, s);
-
-    Widget copy(String host, bool saved) => IconButton(
-      key: ValueKey(saved ? 'server-saved-address-copy' : 'server-copy-host'),
-      tooltip: l10n.serverCopyHost,
-      icon: const Icon(Icons.copy_outlined, size: 19),
-      color: p.text2,
-      onPressed: () => _copyHost(context, host),
-    );
-    Widget address(String host, bool saved) => Padding(
-      key: ValueKey(saved ? 'server-saved-address' : 'server-primary-address'),
-      padding: const EdgeInsets.only(left: 16, right: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 8,
-              runSpacing: 3,
-              children: [
-                Text(
-                  saved && !savedOnly
-                      ? l10n.r7DetailSavedAddress
-                      : l10n.r22DetailLedger,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  host,
-                  style: kMonoTextStyle.copyWith(fontSize: 15, color: p.text),
-                ),
-              ],
-            ),
-          ),
-          copy(host, saved),
-        ],
-      ),
-    );
-    final ssh = AppButton(
-      key: const ValueKey('server-quick-ssh'),
-      label: l10n.r22DetailSsh,
-      icon: Icons.terminal_rounded,
-      expand: true,
-      onPressed: blocked || config == null
-          ? null
-          : () => _push(
-              context,
-              SshConnectPage(ledger: controller, initialServerId: s.id),
-            ),
-    );
-    final sftp = AppButton(
-      key: const ValueKey('server-sftp'),
-      label: blocked || credential != null
-          ? l10n.r22DetailSftp
-          : l10n.r22DetailSftpCredential,
-      icon: Icons.folder_open_rounded,
-      kind: AppButtonKind.tonal,
-      expand: true,
-      onPressed: blocked || config == null || missingProxy
-          ? null
-          : credential == null
-          ? configure
-          : () => openSftpForServer(
-              context,
-              ledger: controller,
-              snapshot: (config: config, credential: credential, proxy: proxy),
-              serviceFactory: sshServiceFactory,
-            ),
-    );
-    return AppSection(
-      topSpacing: 0,
-      children: [
-        if (primary.isNotEmpty && !shared) address(primary, savedOnly),
-        if (legacy && !savedOnly && !sharedLegacy) address(s.host, true),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (target != null) ...[
-                Row(
-                  key: shared || sharedLegacy
-                      ? ValueKey(
-                          savedOnly || sharedLegacy
-                              ? 'server-saved-address'
-                              : 'server-primary-address',
-                        )
-                      : null,
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        key: blocked
-                            ? null
-                            : const ValueKey('server-ssh-settings'),
-                        onTap: blocked ? null : configure,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              spacing: 8,
-                              runSpacing: 3,
-                              children: [
-                                Text(
-                                  '$sharedLabel · $route',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: p.text2,
-                                  ),
-                                ),
-                                if (!blocked)
-                                  Text(
-                                    l10n.r22DetailConfigure,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      color: p.primary,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              target,
-                              textDirection: TextDirection.ltr,
-                              style: kMonoTextStyle.copyWith(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                                color: p.text,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (shared) copy(primary, savedOnly),
-                    if (sharedLegacy) copy(s.host, true),
-                  ],
-                ),
-                const SizedBox(height: 12),
-              ],
-              if (blocked)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Text(
-                    s.archived
-                        ? l10n.uiDetailArchivedUnavailable
-                        : l10n.serverDemoWarning,
-                    style: context.footnoteStyle,
-                  ),
-                ),
-              if (!blocked && config == null) ...[
-                if (security.needsReload) Text(l10n.securityReadFailed),
-                AppButton(
-                  key: const ValueKey('server-ssh-settings'),
-                  label: security.needsReload
-                      ? l10n.securityReloadSaved
-                      : l10n.r22DetailSetup,
-                  icon: Icons.terminal_rounded,
-                  expand: true,
-                  onPressed: security.needsReload ? security.reload : configure,
-                ),
-              ] else
-                LayoutBuilder(
-                  builder: (context, box) =>
-                      _isNarrow(context, box) ||
-                          (!blocked && credential == null)
-                      ? Column(
-                          children: [ssh, const SizedBox(height: 10), sftp],
-                        )
-                      : Row(
-                          children: [
-                            Expanded(child: ssh),
-                            const SizedBox(width: 10),
-                            Expanded(child: sftp),
-                          ],
-                        ),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _security(BuildContext context, ServerRecord s) {
-    final l10n = context.l10n;
-    final security = controller.security;
-    final config = security.needsReload ? null : security.configFor(s.id);
-    final targetHost = config == null ? null : _hostKey(config.host);
-    final trusted =
-        config != null &&
-        security.hostTrusts.any(
-          (t) => t.port == config.port && t.host == targetHost,
-        );
-    final blocked = s.archived || s.isDemo;
-    return AppSection(
-      header: l10n.r22DetailSecurity,
-      footer: l10n.serverConnectionSafety,
-      topSpacing: 14,
-      children: [
-        AppRow(
-          key: const ValueKey('server-host-key'),
-          icon: Icons.shield_outlined,
-          title: l10n.uiDetailHostKey,
-          subtitle: trusted
-              ? l10n.uiDetailHostKeyTrusted
-              : l10n.uiDetailHostKeyFirstUse,
-          chevron: true,
-          onTap: () => _push(context, HostTrustPage(ledger: controller)),
-        ),
-        AppRow(
-          key: const ValueKey('server-quick-tcp'),
-          icon: Icons.cable_outlined,
-          title: l10n.serverTcpTest,
-          enabled: !blocked,
-          chevron: !blocked,
-          onTap: blocked
-              ? null
-              : () => _push(
-                  context,
-                  TcpTestPage(
-                    ledger: controller,
-                    initialHost: s.primaryAddress,
-                    initialPort: config?.port ?? 22,
-                  ),
-                ),
-        ),
-        AppRow(
-          key: const ValueKey('server-quick-power'),
-          icon: Icons.power_settings_new_rounded,
-          iconColor: AppTints.red,
-          title: l10n.uiDetailQuickPower,
-          destructive: true,
-          subtitle: !blocked && config == null
-              ? (security.needsReload
-                    ? l10n.securityReadFailed
-                    : l10n.r22DetailSetup)
-              : null,
-          enabled: !blocked && !security.needsReload,
-          chevron: !blocked && !security.needsReload,
-          onTap: blocked || security.needsReload
-              ? null
-              : config == null
-              ? () => _openSshConfiguration(context, s)
-              : () => _push(
-                  context,
-                  SshConnectPage(
-                    ledger: controller,
-                    initialServerId: s.id,
-                    powerMode: true,
-                  ),
-                ),
-        ),
-      ],
-    );
-  }
 
   String _dueText(BuildContext context, int days) => days < 0
       ? context.l10n.serverExpiredDays(-days)
@@ -470,91 +177,506 @@ class ServerDetail extends StatelessWidget {
     );
   }
 
-  Widget _termDetails(BuildContext context, ServerRecord s) {
+  /// Block 1: Signature dark slate Identity & Connection Cockpit.
+  Widget _heroCockpit(BuildContext context, ServerRecord s) {
     final l10n = context.l10n;
-    final valuation = serverValuation(
-      s,
-      controller.periodsFor(s.id),
-      controller.today,
-    );
-    final start = s.startDate ?? valuation?.activePeriod.start;
-    final due = s.dueDate;
-    final notes = [
-      l10n.serverRenewalValueHelp,
-      if (valuation == null) l10n.serverUnknownValueHelp,
-      if (valuation != null && valuation.futurePeriods > 0)
-        l10n.financeFuturePeriodsNote(valuation.futurePeriods),
-      if (valuation?.inferred == true) l10n.financeInferredPeriods,
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '${l10n.serverStartDate} · ${start ?? l10n.serverUnknown}',
-                style: context.footnoteStyle,
-              ),
-              if (start != null && due != null && start.daysUntil(due) > 0) ...[
-                const SizedBox(height: 8),
-                AppProgressBar(
-                  value:
-                      (start.daysUntil(controller.today) / start.daysUntil(due))
-                          .clamp(0.0, 1.0),
-                  tone: AppTone.blue,
-                ),
-              ],
-              if (valuation != null) ...[
-                const SizedBox(height: 12),
-                AppMetricStrip(
-                  metrics: [
-                    AppMetric(
-                      label: l10n.r2DetailMetricValue,
-                      value: valuation.amount.formatted,
-                    ),
-                    AppMetric(
-                      label: l10n.r2DetailMetricDays,
-                      value: l10n.financeDaysValue(valuation.remainingDays),
-                    ),
-                    AppMetric(
-                      label: l10n.r2DetailMetricDaily,
-                      value:
-                          '${currencySymbol(valuation.amount.currency)}${formatRational(valuation.dailyMinor, digits: 4)}',
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 8),
-              Text(notes.join('\n'), style: context.footnoteStyle),
-            ],
+    final p = context.palette;
+    final provider = controller.providerFor(s);
+    final security = controller.security;
+    final config = security.needsReload ? null : security.configFor(s.id);
+    final blocked = s.archived || s.isDemo;
+    final primary = s.primaryAddress;
+    final targetHost = config == null ? null : _hostKey(config.host);
+    final proxy = security.proxyById(config?.proxyId);
+    final missingProxy = config?.proxyId != null && proxy == null;
+    final credential = security.credentials
+        .where((item) => item.id == config?.credentialId)
+        .firstOrNull;
+    final target = config == null
+        ? null
+        : formatUserHostPort(config.username, targetHost!, config.port);
+    final routeLabel = config?.proxyId == null
+        ? l10n.r13ProxyDirect
+        : proxy == null
+        ? l10n.r13ProxyMissing
+        : l10n.r13ProxyVia(proxy.name);
+    final subtitle = [
+      if (provider != null) provider.name,
+      controller.groupName(s.groupId, l10n: l10n),
+      if (s.region.isNotEmpty) s.region,
+      if (s.purpose.isNotEmpty) s.purpose,
+    ].join(' · ');
+    final days = controller.dueIn(s);
+
+    void configure() => _openSshConfiguration(context, s);
+
+    Widget quickMini({
+      required Key key,
+      required IconData icon,
+      required String label,
+      bool danger = false,
+      bool horizontal = false,
+      VoidCallback? onTap,
+    }) => Semantics(
+      button: true,
+      enabled: onTap != null,
+      child: Material(
+        color: onTap == null
+            ? p.heroSurface.withValues(alpha: .45)
+            : p.heroSurface,
+        borderRadius: BorderRadius.circular(11),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: key,
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: horizontal ? 12 : 6,
+              vertical: 9,
+            ),
+            child: horizontal
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        icon,
+                        size: 18,
+                        color: onTap == null
+                            ? p.heroMuted.withValues(alpha: .5)
+                            : danger
+                            ? p.heroDanger
+                            : p.heroFg,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: onTap == null
+                                ? p.heroMuted.withValues(alpha: .5)
+                                : danger
+                                ? p.heroDanger
+                                : p.heroMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        icon,
+                        size: 18,
+                        color: onTap == null
+                            ? p.heroMuted.withValues(alpha: .5)
+                            : danger
+                            ? p.heroDanger
+                            : p.heroFg,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: onTap == null
+                              ? p.heroMuted.withValues(alpha: .5)
+                              : danger
+                              ? p.heroDanger
+                              : p.heroMuted,
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         ),
-        AppRow(
-          key: const ValueKey('server-valuation'),
-          icon: Icons.calculate_outlined,
-          title: l10n.uiDetailValuation,
-          chevron: true,
-          enabled: !controller.refreshFailed,
-          onTap: () => _openCalculator(context, s),
+      ),
+    );
+
+    return AppHeroCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (provider != null) ...[
+                ProviderLogo(
+                  ledger: controller,
+                  provider: provider,
+                  mark: serverProviderMark(controller, s),
+                  size: 44,
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            s.name,
+                            style: TextStyle(
+                              fontSize: 22,
+                              height: 1.2,
+                              fontWeight: FontWeight.w700,
+                              color: p.heroFg,
+                            ),
+                          ),
+                        ),
+                        if (days != null)
+                          ExpiryPill(
+                            _dueText(context, days),
+                            tone: expiryTone(days),
+                          ),
+                      ],
+                    ),
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.35,
+                          color: p.heroMuted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (s.tags.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final tag in s.tags)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.heroSurface,
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Text(
+                      '#$tag',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: p.heroFg,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (primary.isNotEmpty || target != null) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (primary.isNotEmpty)
+                  AppMonoChip(
+                    key: const ValueKey('server-primary-address'),
+                    text: primary,
+                    onHero: true,
+                    icon: Icons.public_rounded,
+                  ),
+                if (target != null)
+                  AppMonoChip(
+                    key: const ValueKey('server-ssh-endpoint'),
+                    text: '$target · $routeLabel',
+                    copyValue: target,
+                    onHero: true,
+                    icon: Icons.terminal_rounded,
+                    onTap: blocked ? null : configure,
+                  ),
+              ],
+            ),
+          ],
+          if (blocked) ...[
+            const SizedBox(height: 10),
+            Text(
+              s.archived
+                  ? l10n.uiDetailArchivedUnavailable
+                  : l10n.serverDemoWarning,
+              style: TextStyle(fontSize: 12.5, color: p.heroMuted),
+            ),
+          ] else ...[
+            const SizedBox(height: 14),
+            if (config == null)
+              AppButton(
+                key: const ValueKey('server-ssh-settings'),
+                label: security.needsReload
+                    ? l10n.securityReloadSaved
+                    : l10n.r22DetailSetup,
+                icon: Icons.terminal_rounded,
+                expand: true,
+                onPressed: security.needsReload ? security.reload : configure,
+              )
+            else
+              LayoutBuilder(
+                builder: (context, box) {
+                  final scale = MediaQuery.textScalerOf(context).scale(1);
+                  final stackPrimary =
+                      scale > 1.35 ||
+                      box.maxWidth < 230 * scale ||
+                      (credential == null && box.maxWidth < 330 * scale);
+                  final sshButton = AppButton(
+                    key: const ValueKey('server-quick-ssh'),
+                    label: l10n.v2DirectSsh,
+                    icon: Icons.terminal_rounded,
+                    expand: true,
+                    onPressed: () => launchSshForServer(
+                      context,
+                      ledger: controller,
+                      server: s,
+                      serviceFactory: sshServiceFactory,
+                    ),
+                  );
+                  final sftpTap = missingProxy
+                      ? null
+                      : credential == null
+                      ? configure
+                      : () => openSftpForServer(
+                          context,
+                          ledger: controller,
+                          snapshot: (
+                            config: config,
+                            credential: credential,
+                            proxy: proxy,
+                          ),
+                          serviceFactory: sshServiceFactory,
+                        );
+                  final sftpButton = Semantics(
+                    button: true,
+                    enabled: sftpTap != null,
+                    child: Material(
+                      color: p.heroSurface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.button),
+                        side: BorderSide(color: p.heroHairline),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: const ValueKey('server-sftp'),
+                        onTap: sftpTap,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 50),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.folder_open_rounded,
+                                  size: 19,
+                                  color: p.heroFg,
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    credential == null
+                                        ? l10n.r22DetailSftpCredential
+                                        : l10n.r22DetailSftp,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.heroFg,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                  if (stackPrimary) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        sshButton,
+                        const SizedBox(height: 8),
+                        sftpButton,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(flex: 5, child: sshButton),
+                      const SizedBox(width: 8),
+                      Expanded(flex: 4, child: sftpButton),
+                    ],
+                  );
+                },
+              ),
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (context, box) {
+                final scale = MediaQuery.textScalerOf(context).scale(1);
+                final stackMini =
+                    scale > 1.35 || box.maxWidth / 3 < 92 * scale;
+                final items = [
+                  quickMini(
+                    key: const ValueKey('server-ssh-configure-mini'),
+                    icon: Icons.settings_ethernet_rounded,
+                    label: l10n.r22DetailConfigure,
+                    horizontal: stackMini,
+                    onTap: security.needsReload ? null : configure,
+                  ),
+                  quickMini(
+                    key: const ValueKey('server-quick-tcp'),
+                    icon: Icons.cable_outlined,
+                    label: 'TCP',
+                    horizontal: stackMini,
+                    onTap: () => _push(
+                      context,
+                      TcpTestPage(
+                        ledger: controller,
+                        initialHost: s.primaryAddress,
+                        initialPort: config?.port ?? 22,
+                      ),
+                    ),
+                  ),
+                  quickMini(
+                    key: const ValueKey('server-quick-power'),
+                    icon: Icons.power_settings_new_rounded,
+                    label: l10n.uiDetailQuickPower,
+                    danger: true,
+                    horizontal: stackMini,
+                    onTap: security.needsReload
+                        ? null
+                        : config == null
+                        ? configure
+                        : () => _push(
+                            context,
+                            SshConnectPage(
+                              ledger: controller,
+                              initialServerId: s.id,
+                              powerMode: true,
+                            ),
+                          ),
+                  ),
+                ];
+                if (stackMini) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < items.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 8),
+                        items[i],
+                      ],
+                    ],
+                  );
+                }
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < items.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Expanded(child: items[i]),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Block 2: Always-visible Hardware Specs + Expandable Extra Info.
+  Widget _hardwareSection(BuildContext context, ServerRecord s) {
+    final l10n = context.l10n;
+    final editable = controller.canMutate && !s.archived;
+    final extraFields = <(String, String)>[
+      if (s.os.isNotEmpty) (l10n.serverOperatingSystem, s.os),
+      if (s.spec.isNotEmpty && s.spec != s.resources?.specSummary)
+        (l10n.serverSpecifications, s.spec),
+      if (s.resources?.ip case final ip? when ip.isNotEmpty)
+        (l10n.r6IpIpv4, ip),
+      if (s.resources?.ipv6 case final ipv6? when ipv6.isNotEmpty)
+        (l10n.r6IpIpv6, ipv6),
+      if (s.resources?.hostname case final host? when host.isNotEmpty)
+        (l10n.resourceHostname, host),
+      if (s.host.isNotEmpty && s.host != s.primaryAddress)
+        (l10n.r7DetailSavedAddress, s.host),
+    ];
+
+    return AppSection(
+      header: l10n.v2HardwareSpecs,
+      headerAction: editable
+          ? AppLinkButton(
+              label: l10n.v2Edit,
+              onPressed: () => _openForm(context, s, focusHardware: true),
+            )
+          : null,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: HardwareInformationCard(
+            s.resources,
+            showAddresses: false,
+            padding: EdgeInsets.zero,
+          ),
         ),
+        if (extraFields.isNotEmpty)
+          DetailDisclosure(
+            rowKey: const ValueKey('server-hardware-expand'),
+            title: l10n.serverBasicInfo,
+            childrenBuilder: (_) => [
+              for (final (label, value) in extraFields)
+                AppKeyValueRow(
+                  label: label,
+                  value: value,
+                  mono:
+                      label == l10n.r6IpIpv4 ||
+                      label == l10n.r6IpIpv6 ||
+                      label == l10n.r7DetailSavedAddress,
+                  onLongPress: () => _copyText(context, value),
+                ),
+            ],
+          ),
       ],
     );
   }
 
+  /// Block 3: Billing, Term Progress, Inline Residual Value & Renewal Actions.
   Widget _costSection(BuildContext context, ServerRecord s) {
     final l10n = context.l10n;
     final p = context.palette;
     if (s.billing == BillingKind.unknown) {
       final editable = controller.canMutate && !s.archived;
       return AppSection(
+        header: l10n.r22DetailTerm,
         children: [
           AppRow(
             key: const ValueKey('server-fill-costs'),
+            icon: Icons.payments_outlined,
             title: l10n.serverCostsMissing,
-            subtitle: l10n.serverUnknownCostHelp,
             value: editable ? l10n.uiDetailFillIn : null,
             valueMaxLines: 2,
             chevron: editable,
@@ -563,107 +685,201 @@ class ServerDetail extends StatelessWidget {
         ],
       );
     }
+
     final prepaid = s.billing == BillingKind.prepaid;
-    final days = controller.dueIn(s);
     final money = s.money;
+    final mode = controller.currencyDisplayMode;
+    final displayPrice = displayServerMoney(s, controller.fx, mode, l10n);
+    final valuation = prepaid
+        ? serverValuation(s, controller.periodsFor(s.id), controller.today)
+        : null;
+    final convertedVal =
+        valuation != null &&
+            mode != CurrencyDisplayMode.originalOnly &&
+            valuation.amount.known &&
+            valuation.amount.currency != controller.fx.displayCurrency
+        ? controller.fx.convert(
+            valuation.amount.minor!,
+            valuation.amount.currency,
+          )
+        : null;
+    final convertedDaily =
+        valuation != null &&
+            mode != CurrencyDisplayMode.originalOnly &&
+            valuation.amount.currency != controller.fx.displayCurrency
+        ? controller.fx.convert(valuation.dailyMinor, valuation.amount.currency)
+        : null;
+    final start = s.startDate ?? valuation?.activePeriod.start;
+    final due = s.dueDate;
+    final paymentCount = controller.payments
+        .where((pay) => !pay.voided && pay.serverId == s.id)
+        .length;
+
     return AppSection(
       header: prepaid ? l10n.r22DetailTerm : l10n.serverMeteredBilling,
-      topSpacing: 16,
-      headerAction: prepaid
-          ? Text(
+      headerAction: Wrap(
+        spacing: 4,
+        runSpacing: 2,
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (prepaid)
+            Text(
               s.cycleMonths == 12
                   ? l10n.serverEveryYear
                   : l10n.serverEveryMonths(s.cycleMonths),
               style: context.footnoteStyle,
-            )
-          : null,
-      footer: prepaid ? null : l10n.serverMeteredValueHelp,
+            ),
+          AppHelpButton(
+            title: l10n.r22DetailValuation,
+            items: [
+              prepaid ? l10n.serverRenewalValueHelp : l10n.serverMeteredValueHelp,
+              if (valuation != null && valuation.futurePeriods > 0)
+                l10n.financeFuturePeriodsNote(valuation.futurePeriods),
+              if (valuation?.inferred == true) l10n.financeInferredPeriods,
+            ],
+          ),
+        ],
+      ),
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (prepaid)
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 5,
-                  children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              displayPrice.primary,
+                              key: const ValueKey('server-detail-price'),
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.4,
+                                color: p.text,
+                                fontFeatures: kTabularFigures,
+                              ),
+                            ),
+                          ),
+                          if (money != null) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              displayPrice.currency,
+                              style: context.footnoteStyle,
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (displayPrice.secondary != null)
+                        Text(
+                          '${displayPrice.secondary} ${s.currency}',
+                          key: const ValueKey('server-detail-price-original'),
+                          style: context.footnoteStyle.copyWith(
+                            fontFeatures: kTabularFigures,
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (prepaid)
                     Text(
-                      s.dueDate == null
+                      due == null
                           ? l10n.serverDueUnknown
-                          : l10n.uiDetailDueOn(s.dueDate.toString()),
+                          : l10n.uiDetailDueOn(due.toString()),
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 13.5,
                         color: p.text2,
                         fontFeatures: kTabularFigures,
                       ),
                     ),
-                    if (days != null)
-                      ExpiryPill(
-                        _dueText(context, days),
-                        tone: expiryTone(days),
-                      ),
-                  ],
-                ),
-              Wrap(
-                spacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    money?.formatted ?? l10n.serverUnknown,
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w700,
-                      color: p.text,
-                      fontFeatures: kTabularFigures,
-                    ),
-                  ),
-                  if (money != null)
-                    Text(s.currency, style: context.footnoteStyle),
-                  Text(
-                    prepaid
-                        ? l10n.serverRenewalAmount
-                        : l10n.serverMonthlyEstimate,
-                    style: TextStyle(fontSize: 14, color: p.text2),
-                  ),
                 ],
               ),
+              if (prepaid &&
+                  start != null &&
+                  due != null &&
+                  start.daysUntil(due) > 0) ...[
+                const SizedBox(height: 10),
+                AppProgressBar(
+                  value: (start.daysUntil(controller.today) / start.daysUntil(due))
+                      .clamp(0.0, 1.0),
+                  tone: expiryTone(controller.dueIn(s)) == AppTone.neutral
+                      ? AppTone.blue
+                      : expiryTone(controller.dueIn(s)),
+                ),
+              ],
+              if (valuation != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    color: p.surfaceSubtle,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: p.border, width: .8),
+                  ),
+                  child: AppMetricStrip(
+                    metrics: [
+                      AppMetric(
+                        label: l10n.r2DetailMetricValue,
+                        value: convertedVal != null
+                            ? '${l10n.r25CostApprox} ${formatMinor(convertedVal.round(), currency: controller.fx.displayCurrency)}'
+                            : valuation.amount.formatted,
+                      ),
+                      AppMetric(
+                        label: l10n.r2DetailMetricDays,
+                        value: l10n.financeDaysValue(valuation.remainingDays),
+                      ),
+                      AppMetric(
+                        label: l10n.r2DetailMetricDaily,
+                        value: convertedDaily != null
+                            ? '${l10n.r25CostApprox} ${currencySymbol(controller.fx.displayCurrency)}${formatRational(convertedDaily, digits: 4)}'
+                            : '${currencySymbol(valuation.amount.currency)}${formatRational(valuation.dailyMinor, digits: 4)}',
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
         if (prepaid) ...[
-          AppRow.custom(
+          AppRow(
             key: const ValueKey('server-quick-payment'),
+            icon: Icons.receipt_long_outlined,
+            iconColor: AppTints.accent,
+            title: l10n.serverRecordPayment,
             chevron: true,
             onTap: () => _recordPayment(context, s),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Text(
-                l10n.serverRecordPayment,
-                style: TextStyle(
-                  color: p.primary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-          DetailDisclosure(
-            rowKey: const ValueKey('server-term-expand'),
-            title: l10n.r22DetailValuation,
-            builder: (context) => _termDetails(context, s),
           ),
           AppRow(
             key: const ValueKey('server-payments'),
+            icon: Icons.history_rounded,
             title: l10n.uiDetailPayments,
+            value: paymentCount > 0 ? '$paymentCount' : null,
             chevron: true,
             onTap: () => _push(
               context,
               PaymentListPage(controller: controller, serverId: s.id),
             ),
+          ),
+          AppRow(
+            key: const ValueKey('server-valuation'),
+            icon: Icons.calculate_outlined,
+            title: l10n.uiDetailValuation,
+            chevron: true,
+            enabled: !controller.refreshFailed,
+            onTap: () => _openCalculator(context, s),
           ),
         ],
       ],
@@ -673,10 +889,13 @@ class ServerDetail extends StatelessWidget {
   String? _reminderIssue(BuildContext context, ServerRecord s) {
     final scheduler = controller.reminders;
     final l10n = context.l10n;
+    final rule = controller.reminderFor(s.id);
     if (s.archived ||
         s.isDemo ||
         s.billing != BillingKind.prepaid ||
-        s.dueDate == null) {
+        s.dueDate == null ||
+        rule == null ||
+        !rule.enabled) {
       return null;
     }
     switch (scheduler.state) {
@@ -701,49 +920,44 @@ class ServerDetail extends StatelessWidget {
     }
   }
 
-  String _reminderDays(BuildContext context, List<int> days) {
-    final l10n = context.l10n;
-    final before = days.where((day) => day > 0);
-    if (before.length < 2) return reminderDaysLabel(days, l10n: l10n);
-    final separator = l10n.localeName.startsWith('zh') ? '、' : ', ';
-    return [
-      l10n.r23DetailDaysBefore(before.join(separator)),
-      if (days.contains(0)) l10n.reminderOnDueDate,
-    ].join(' · ');
-  }
-
-  Widget _resources(BuildContext context, ServerRecord s) {
+  /// Block 4: Reminders, Host Key Trust (scoped), Panel URL, Provider & Notes.
+  Widget _metaSection(BuildContext context, ServerRecord s) {
     final l10n = context.l10n;
     final rule = controller.reminderFor(s.id);
-    final issue = rule?.enabled == true ? _reminderIssue(context, s) : null;
-    final data = s.resources;
-    final summary = [
-      if (data?.vcpu case final count?) '$count vCPU',
-      if (data?.ramBytes case final bytes?)
-        '${l10n.resourceMemoryCapacity} ${ServerResources.formatBytes(bytes)}',
-      if (data?.diskBytes case final bytes?)
-        '${l10n.resourceDiskCapacity} ${ServerResources.formatBytes(bytes)}',
-    ];
+    final issue = _reminderIssue(context, s);
+    final security = controller.security;
+    final config = security.needsReload ? null : security.configFor(s.id);
+    final targetHost = config == null ? null : _hostKey(config.host);
+    final trusted =
+        config != null &&
+        security.hostTrusts.any(
+          (t) => t.port == config.port && t.host == targetHost,
+        );
+
     return AppSection(
-      topSpacing: 14,
+      header: l10n.r22DetailSecurity,
+      headerAction: AppHelpButton(
+        title: l10n.r22DetailSecurity,
+        items: [l10n.serverConnectionSafety],
+      ),
       children: [
         if (rule != null)
           AppRow(
             key: const ValueKey('server-reminder'),
+            icon: Icons.notifications_none_rounded,
+            iconColor: rule.enabled ? AppTints.amber : AppTints.neutral,
             title: l10n.serverReminderPlan,
             subtitle: [
               usagePlanLabel(rule.usagePlan, l10n: l10n),
               if (rule.enabled) ...[
-                _reminderDays(context, rule.leadDays),
+                reminderDaysLabel(rule.leadDays, l10n: l10n),
                 reminderTime(rule.minuteOfDay),
               ] else
                 l10n.serverRemindersOff,
             ].join(' · '),
             chevron: true,
-            onTap: () => _push(
-              context,
-              ReminderPage(controller: controller, serverId: s.id),
-            ),
+            onTap: () =>
+                _push(context, ReminderPage(controller: controller, serverId: s.id)),
           ),
         if (issue != null)
           AppRow(
@@ -751,72 +965,48 @@ class ServerDetail extends StatelessWidget {
             title: issue,
             icon: Icons.notifications_off_outlined,
             iconColor: AppTints.amber,
-            subtitle: l10n.r22DetailNotifications,
             chevron: true,
             onTap: () =>
                 _push(context, NotificationPage(controller: controller)),
           ),
-        DetailDisclosure(
-          rowKey: const ValueKey('server-hardware-expand'),
-          title: l10n.r22DetailHardware,
-          summary: summary,
-          builder: (context) => Column(
-            children: [
-              if (controller.canMutate && !s.archived)
-                AppRow(
-                  title: l10n.serverEditHardware,
-                  center: true,
-                  onTap: () => _openForm(context, s, focusHardware: true),
-                ),
-              HardwareInformationCard(s.resources),
-              _basicInfoSection(context, s),
-            ],
+        AppRow(
+          key: const ValueKey('server-host-key'),
+          icon: Icons.verified_user_outlined,
+          iconColor: trusted ? AppTints.green : AppTints.amber,
+          title: l10n.uiDetailHostKey,
+          subtitle: trusted
+              ? l10n.uiDetailHostKeyTrusted
+              : l10n.uiDetailHostKeyFirstUse,
+          chevron: true,
+          onTap: () => _push(
+            context,
+            HostTrustPage(
+              ledger: controller,
+              filterHost: targetHost,
+              filterPort: config?.port,
+            ),
           ),
         ),
+        if (s.panelUrl.isNotEmpty)
+          AppRow(
+            key: const ValueKey('server-panel-url'),
+            icon: Icons.open_in_browser_rounded,
+            iconColor: AppTints.accent,
+            title: l10n.v2PanelUrlLabel,
+            subtitle: s.panelUrl,
+            subtitleMaxLines: 2,
+            trailing: Icon(
+              Icons.copy_outlined,
+              size: 18,
+              color: context.palette.text3,
+            ),
+            onTap: () => _copyText(
+              context,
+              s.panelUrl,
+              toast: l10n.v2PanelUrlCopied,
+            ),
+          ),
       ],
-    );
-  }
-
-  Widget _basicInfoSection(BuildContext context, ServerRecord s) {
-    final l10n = context.l10n;
-    final fields = [
-      (l10n.serverOperatingSystem, s.os),
-      if (s.spec != s.resources?.specSummary)
-        (l10n.serverSpecifications, s.spec),
-      (l10n.serverGroup, controller.groupName(s.groupId, l10n: l10n)),
-      (l10n.uiDetailPurpose, s.purpose),
-      (l10n.uiDetailRegion, s.region),
-    ];
-    return LayoutBuilder(
-      builder: (context, box) => AppSection(
-        margin: EdgeInsets.zero,
-        header: l10n.serverBasicInfo,
-        children: [
-          for (final (label, value) in fields)
-            if (value.isNotEmpty)
-              if (_isNarrow(context, box))
-                AppRow.custom(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(label, style: const TextStyle(fontSize: 16)),
-                        Text(
-                          value,
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: context.palette.text2,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                AppKeyValueRow(label: label, value: value),
-        ],
-      ),
     );
   }
 
@@ -841,11 +1031,6 @@ class ServerDetail extends StatelessWidget {
       final p = context.palette;
       final editable = controller.canMutate && !s.archived;
       final provider = controller.providerFor(s);
-      final subtitle = [
-        if (provider != null) provider.name,
-        s.region,
-        s.purpose,
-      ].where((e) => e.isNotEmpty).join(' · ');
       return AppScaffold(
         title: s.name,
         largeTitle: false,
@@ -875,74 +1060,44 @@ class ServerDetail extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: RefreshFailureNotice(controller: controller),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
-            child: Row(
+          const SizedBox(height: 6),
+          _heroCockpit(context, s),
+          _hardwareSection(context, s),
+          _costSection(context, s),
+          OrphanTermBanner(controller: controller, server: s),
+          _metaSection(context, s),
+          if (provider != null)
+            ServerProviderCard(controller: controller, server: s),
+          if (s.notes.isNotEmpty)
+            AppSection(
+              header: l10n.serverNotes,
+              headerAction: AppHelpButton(
+                title: l10n.serverNotes,
+                items: [l10n.serverNotesSafety],
+              ),
               children: [
-                if (provider != null) ...[
-                  ProviderLogo(
-                    ledger: controller,
-                    provider: provider,
-                    mark: serverProviderMark(controller, s),
-                    size: 44,
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s.name,
-                        style: TextStyle(
-                          fontSize: 30,
-                          height: 1.15,
-                          fontWeight: FontWeight.w700,
-                          color: p.text,
-                        ),
-                      ),
-                      if (subtitle.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontSize: 15,
-                            height: 1.3,
-                            color: p.text2,
-                          ),
-                        ),
-                      ],
-                    ],
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SelectableText(
+                    s.notes,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.5,
+                      color: p.text,
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
-          _connections(context, s),
-          _costSection(context, s),
-          OrphanTermBanner(controller: controller, server: s),
-          _resources(context, s),
-          _security(context, s),
-          if (provider != null)
-            ServerProviderCard(controller: controller, server: s),
-          if (s.notes.isNotEmpty) ...[
-            DetailSectionHeader(l10n.serverNotes),
-            AppCard(
-              child: SelectableText(
-                s.notes,
-                style: const TextStyle(fontSize: 15, height: 1.5),
-              ),
-            ),
-          ],
           Padding(
-            padding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
             child: Text(
               l10n.serverSavedMetadata(
                 s.updatedAt.toLocal().toString().substring(0, 16),
                 s.id,
               ),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, height: 1.5, color: p.text3),
+              style: TextStyle(fontSize: 11.5, height: 1.5, color: p.text3),
             ),
           ),
         ],

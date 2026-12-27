@@ -196,8 +196,8 @@ class AppGlass extends StatelessWidget {
             : Colors.white.withValues(alpha: .56),
       AppGlassKind.control =>
         p.isDark
-            ? Colors.white.withValues(alpha: .10)
-            : Colors.white.withValues(alpha: .72),
+            ? Colors.white.withValues(alpha: .08)
+            : Colors.white.withValues(alpha: .82),
     };
   }
 
@@ -246,7 +246,8 @@ class AppGlass extends StatelessWidget {
     final liquid = effective.isLiquid;
 
     if (highContrast) return _opaque(p);
-    return liquid ? _liquid(p) : _frosted(p);
+    // Flat surfaces need neither a specular rim nor a second tint layer.
+    return liquid && blur ? _liquid(p) : _frosted(p);
   }
 
   Widget _clip(Widget child) => borderRadius == BorderRadius.zero
@@ -361,14 +362,14 @@ class _RimPainter extends CustomPainter {
     final rrect = borderRadius.toRRect(rect).deflate(.5);
     final colors = dark
         ? [
-            Colors.white.withValues(alpha: .34),
-            Colors.white.withValues(alpha: .05),
-            Colors.white.withValues(alpha: .13),
+            Colors.white.withValues(alpha: .20),
+            Colors.white.withValues(alpha: .04),
+            Colors.white.withValues(alpha: .09),
           ]
         : [
-            Colors.white.withValues(alpha: .95),
-            const Color(0xFF8A90A0).withValues(alpha: .08),
-            const Color(0xFF8A90A0).withValues(alpha: .20),
+            Colors.white.withValues(alpha: .85),
+            const Color(0xFF8A90A0).withValues(alpha: .06),
+            const Color(0xFF8A90A0).withValues(alpha: .14),
           ];
     final paint = Paint()
       ..style = PaintingStyle.stroke

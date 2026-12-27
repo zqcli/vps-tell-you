@@ -63,7 +63,7 @@ class _PaymentLedger extends LedgerController {
   Completer<void>? reload;
 
   @override
-  Future<void> saveFx(FxSettings settings) async {
+  Future<void> saveFx(FxSettings settings, {bool markManual = true}) async {
     await super.saveFx(settings);
     if (reload != null) await reload!.future;
   }
@@ -174,6 +174,15 @@ void main() {
     ),
   );
 
+  Finder pay(String key) => find.byKey(ValueKey('pay-$key'));
+
+  Future<void> tapRow(WidgetTester tester, Finder row) async {
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets(
     'payment requires confirmed nonfuture date, cancel is inert and repeated save commits once',
     (tester) async {
@@ -183,9 +192,11 @@ void main() {
       );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
-      expect(find.text('已向厂商付款并核对以下信息'), findsOneWidget);
+      expect(find.text('确认已付款 · 续至 2028-01-01'), findsOneWidget);
+      await tapRow(tester, find.byType(AppHelpButton));
       expect(find.text('仅本地记账，非厂商回执。不会扣款或更改自动续费设置。'), findsOneWidget);
-      expect(find.textContaining('标价合计'), findsNothing);
+      await tapRow(tester, find.byKey(const ValueKey('app-sheet-close')));
+      expect(pay('fill-reference'), findsNothing);
       await pickDate(
         tester,
         find.byKey(const ValueKey('pay-date')),
@@ -216,12 +227,7 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
       await reveal(tester, find.byKey(const ValueKey('save-payment')));
-      await tester.tap(find.byKey(const ValueKey('save-payment')));
-      await tester.pumpAndSettle();
-      expect(find.text('请确认已完成厂商付款并核对资料'), findsOneWidget);
       expect(controller.payments, isEmpty);
-      await tester.tap(find.byKey(const ValueKey('pay-confirm')));
-      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('save-payment')));
       await tester.tap(find.byKey(const ValueKey('save-payment')));
       await tester.pumpAndSettle();
@@ -233,18 +239,6 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-
-  Finder pay(String key) => find.byKey(ValueKey('pay-$key'));
-
-  bool checked(WidgetTester tester) =>
-      tester.widget<Semantics>(pay('confirm')).properties.checked!;
-
-  Future<void> tapRow(WidgetTester tester, Finder row) async {
-    await tester.ensureVisible(row);
-    await tester.pumpAndSettle();
-    await tester.tap(row);
-    await tester.pumpAndSettle();
-  }
 
   Future<void> cycles(WidgetTester tester, int n) async {
     await tapRow(tester, pay('count'));
@@ -325,17 +319,10 @@ void main() {
     );
 
     testWidgets(
-      'title and summary toggle once; saved action opens that payment within the group',
+      'explicit confirmation opens the saved payment within the group',
       (tester) async {
         await open(tester);
-        await tapRow(tester, find.text('已向厂商付款并核对以下信息'));
-        expect(checked(tester), isTrue);
-        await tapRow(tester, find.textContaining('1 期 · 续至'));
-        expect(checked(tester), isFalse);
-        await tapRow(
-          tester,
-          find.byIcon(Icons.check_box_outline_blank_rounded),
-        );
+        expect(find.text('确认已付款 · 续至 2028-01-01'), findsOneWidget);
         await tapRow(tester, save);
         expect(result, isTrue);
         expect(find.byType(PaymentForm), findsNothing);
@@ -357,7 +344,6 @@ void main() {
         await open(tester, account: true);
         await fill(tester, 'pay-account', 'Vendor One');
         await fill(tester, 'pay-amount', '0');
-        await tapRow(tester, pay('confirm'));
         await tapRow(tester, save);
         expect(result, isTrue);
         expect(ledger.records.single.dueDate, server.dueDate);
@@ -388,7 +374,6 @@ void main() {
           expect(save, findsNothing);
         }
         await open(tester);
-        await tapRow(tester, pay('confirm'));
         await store.deleteGroup(server.groupId!);
         await tapRow(tester, save);
         expect(await store.payments(), isEmpty);
@@ -404,7 +389,6 @@ void main() {
       tester,
     ) async {
       await open(tester);
-      await tapRow(tester, pay('confirm'));
       await tapRow(tester, save);
       await ledger.deleteGroup(server.groupId!);
       await tester.pumpAndSettle();
@@ -424,7 +408,6 @@ void main() {
       (tester) async {
         await open(tester);
         ledger.reload = Completer<void>();
-        await tapRow(tester, pay('confirm'));
         await tester.ensureVisible(save);
         await tester.pumpAndSettle();
         await tester.tap(save);
@@ -453,7 +436,6 @@ void main() {
         (tester) async {
           await open(tester);
           ledger.reload = Completer<void>();
-          await tapRow(tester, pay('confirm'));
           await tester.ensureVisible(save);
           await tester.pumpAndSettle();
           await tester.tap(save);
@@ -489,7 +471,6 @@ void main() {
     tester,
   ) async {
     await mount(tester, PaymentForm(controller: controller, server: server));
-    await tapRow(tester, pay('confirm'));
     await tapRow(tester, pay('currency'));
     await tapRow(tester, find.text('CNY'));
     final field = find.descendant(
@@ -497,7 +478,6 @@ void main() {
       matching: find.byType(EditableText),
     );
     expect(tester.widget<EditableText>(field).controller.text, isEmpty);
-    expect(checked(tester), isFalse);
     expect(controller.payments, isEmpty);
   });
 
@@ -530,7 +510,6 @@ void main() {
     expect(amount(), isEmpty);
     expect(find.textContaining(r'标价合计 $149.97 USD'), findsOneWidget);
     expect(find.text('保存'), findsNothing);
-    await tapRow(tester, pay('confirm'));
     await tapRow(tester, find.byKey(const ValueKey('save-payment')));
     expect(controller.payments, isEmpty);
     expect(find.text('请输入有效实付金额，0 表示免费').hitTestable(), findsOneWidget);
@@ -546,20 +525,14 @@ void main() {
     await cycles(tester, 2);
     expect(amount(), '88.15');
     expect(find.textContaining('99.98'), findsNothing);
-    final summary = tester
-        .widget<AppRow>(
-          find.descendant(of: pay('confirm'), matching: find.byType(AppRow)),
-        )
-        .subtitle!;
-    for (final text in ['88.15 EUR', '2 期', '2029-01-01', '2026-09-23']) {
-      expect(summary, contains(text));
-    }
-    await tapRow(tester, pay('confirm'));
+    expect(find.text('确认已付款 · 续至 2029-01-01'), findsOneWidget);
+    expect(pay('fill-reference'), findsNothing);
     await tapRow(tester, find.byKey(const ValueKey('save-payment')));
     final saved = controller.payments.single;
     expect(saved.amount.currency, 'EUR');
     expect(saved.amount.minor, 8815);
     expect(saved.cycleCount, 2);
+    expect(saved.paidDate, today);
     expect(controller.records.single.amountMinor, 4999);
   });
 
@@ -567,7 +540,6 @@ void main() {
     'payment confirmation follows changed values, not rebuild or selection',
     (tester) async {
       await mount(tester, PaymentForm(controller: controller, server: server));
-      await tapRow(tester, pay('confirm'));
       await controller.refresh();
       final amount = tester
           .widget<EditableText>(
@@ -579,24 +551,22 @@ void main() {
           .controller;
       amount.selection = const TextSelection.collapsed(offset: 1);
       await tester.pumpAndSettle();
-      expect(checked(tester), isTrue);
+      expect(amount.text, '36.50');
       await fill(tester, 'pay-amount', '88.15');
-      expect(checked(tester), isFalse);
-      await tapRow(tester, pay('confirm'));
       await tapRow(tester, pay('currency'));
       await tapRow(tester, find.text('EUR'));
-      expect(checked(tester), isFalse);
-      await tapRow(tester, pay('confirm'));
       await pickDate(tester, pay('date'), DateTime(2026, 9, 21));
-      expect(checked(tester), isFalse);
-      await tapRow(tester, pay('confirm'));
       await fill(tester, 'pay-note', 'discount');
-      expect(checked(tester), isFalse);
-      await tapRow(tester, pay('confirm'));
       await cycles(tester, 2);
-      expect(checked(tester), isFalse);
-      await tapRow(tester, find.byKey(const ValueKey('save-payment')));
       expect(controller.payments, isEmpty);
+      expect(find.text('确认已付款 · 续至 2029-01-01'), findsOneWidget);
+      await tapRow(tester, find.byKey(const ValueKey('save-payment')));
+      final saved = controller.payments.single;
+      expect(saved.amount.minor, 8815);
+      expect(saved.amount.currency, 'EUR');
+      expect(saved.paidDate, const LedgerDate(2026, 9, 21));
+      expect(saved.note, 'discount');
+      expect(saved.cycleCount, 2);
     },
   );
 
@@ -609,6 +579,7 @@ void main() {
         scale: 1.5,
       );
       await fill(tester, 'pay-amount', '');
+      tester.view.physicalSize = const Size(390, 640);
       tester.view.viewInsets = const FakeViewPadding(bottom: 310);
       addTearDown(tester.view.resetViewInsets);
       await tester.pumpAndSettle();
@@ -899,9 +870,7 @@ void main() {
     Future<void> book(WidgetTester tester) async {
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
-      await reveal(tester, find.byKey(const ValueKey('pay-confirm')));
-      await tester.tap(find.byKey(const ValueKey('pay-confirm')));
-      await tester.pump();
+
       await reveal(tester, find.byKey(const ValueKey('save-payment')));
       await tester.tap(find.byKey(const ValueKey('save-payment')));
       await tester.pumpAndSettle();
@@ -1315,38 +1284,20 @@ void main() {
       final groupId = server.groupId!;
       await mount(tester, FinancePage(controller: controller));
 
-      Future<void> openFilter() async {
-        await tester.tap(find.byKey(const ValueKey('finance-filter')));
-        await tester.pumpAndSettle();
-      }
-
-      await openFilter();
-      await tester.tap(find.byKey(ValueKey('finance-group-$groupId')));
-      await tester.pumpAndSettle();
-      await tapRow(tester, find.byKey(const ValueKey('finance-filter-apply')));
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('metric-monthly')),
-          matching: find.textContaining('Production'),
-        ),
-        findsOneWidget,
-      );
-      await openFilter();
-      await tester.tap(find.text('USD'));
-      await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
-      await tester.pumpAndSettle();
+      await tapRow(tester, find.byKey(const ValueKey('finance-group-pill')));
+      await tapRow(tester, find.byKey(ValueKey('finance-group-$groupId')));
+      expect(find.text('Production'), findsOneWidget);
+      final currency = find.byKey(const ValueKey('finance-currency-pill'));
+      await tapRow(tester, currency);
+      await tapRow(tester, find.byKey(const ValueKey('app-sheet-close')));
       expect(controller.fx.displayCurrency, 'CNY');
-      await openFilter();
-      await tester.tap(find.text('USD'));
-      await tapRow(tester, find.byKey(const ValueKey('finance-filter-apply')));
-      await tester.pumpAndSettle();
+      await tapRow(tester, currency);
+      await tapRow(tester, find.byKey(const ValueKey('ledger-currency-USD')));
       expect(controller.fx.displayCurrency, 'USD');
       expect((await store.fxSettings()).displayCurrency, 'USD');
+      expect(find.text('Production'), findsWidgets);
       expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('metric-monthly')),
-          matching: find.textContaining('USD · Production'),
-        ),
+        find.descendant(of: currency, matching: find.textContaining('USD')),
         findsOneWidget,
       );
       await tester.tap(find.byKey(const ValueKey('metric-monthly')));
@@ -1359,15 +1310,13 @@ void main() {
       );
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('finance-more')));
-      await tester.pumpAndSettle();
+
       await tester.tap(find.byKey(const ValueKey('finance-rules')));
       await tester.pumpAndSettle();
       expect(find.text('这些数字如何计算'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('finance-more')));
-      await tester.pumpAndSettle();
+
       await tester.tap(find.byKey(const ValueKey('finance-fx')));
       await tester.pumpAndSettle();
       expect(find.byType(FxPage), findsOneWidget);
@@ -1403,14 +1352,9 @@ void main() {
       await tester.pumpAndSettle();
       await reveal(tester, find.byKey(const ValueKey('finance-split')));
       for (var i = 0; i < 7; i++) {
-        expect(
-          find.byKey(ValueKey('finance-slice-vendor-legacy:Provider $i')),
-          findsOneWidget,
-        );
+        expect(find.textContaining('Provider $i（历史名称）'), findsOneWidget);
       }
-      final tail = find.byKey(
-        const ValueKey('finance-slice-vendor-legacy:Provider 0'),
-      );
+      final tail = find.textContaining('Provider 0（历史名称）');
       await reveal(tester, tail);
       await tester.tap(tail);
       await tester.pumpAndSettle();
@@ -1424,9 +1368,7 @@ void main() {
       await reveal(tester, find.byKey(const ValueKey('finance-split')));
       await tester.tap(find.text('按分组'));
       await tester.pumpAndSettle();
-      final groupSlice = find.byKey(
-        ValueKey('finance-slice-group-${sandbox.id}'),
-      );
+      final groupSlice = find.textContaining('Sandbox ·');
       await reveal(tester, groupSlice);
       await tester.tap(groupSlice);
       await tester.pumpAndSettle();
@@ -1473,14 +1415,16 @@ void main() {
         );
         await controller.refresh();
         await mount(tester, FinancePage(controller: controller));
-        final entry = find.byKey(const ValueKey('finance-recent-payments'));
-        await reveal(tester, entry);
+        await tapRow(tester, find.text('付款'));
         expect(
-          find.descendant(of: entry, matching: find.text('近 30 天已记录实付 · 1 笔')),
+          find.descendant(
+            of: find.byKey(const ValueKey('metric-paid')),
+            matching: find.text('¥5.00 CNY'),
+          ),
           findsOneWidget,
         );
-        await tester.tap(entry);
-        await tester.pumpAndSettle();
+        expect(find.text('Bill'), findsOneWidget);
+        await tapRow(tester, find.text('查看全部'));
         final selected = tester.widget<AppChoiceMenu<PaymentPeriod>>(
           find.byKey(const ValueKey('payment-period')),
         );
@@ -1509,55 +1453,37 @@ void main() {
         await controller.refresh();
         await mount(tester, FinancePage(controller: controller));
         final monthly = find.byKey(const ValueKey('metric-monthly'));
-        expect(
-          find.descendant(
-            of: monthly,
-            matching: find.text('月费估算 · 已知部分 · CNY'),
-          ),
-          findsOneWidget,
+        expect(tester.widget<Text>(monthly).data, contains('¥28.00'));
+        expect(find.textContaining('已计入 1/2 台'), findsOneWidget);
+        await tapRow(
+          tester,
+          find.byKey(const ValueKey('finance-health-toggle')),
         );
-        expect(
-          find.descendant(of: monthly, matching: find.text('¥28.00')),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: monthly,
-            matching: find.textContaining('已计入 1/2 台'),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: monthly,
-            matching: find.textContaining('USD 3.04'),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('finance-missing-fx')),
-          findsOneWidget,
-        );
+        expect(find.byKey(const ValueKey('finance-fix-fx')), findsOneWidget);
+        await tapRow(tester, monthly);
+        expect(find.textContaining('USD 3.04'), findsWidgets);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
 
-        await reveal(tester, find.byKey(const ValueKey('forecast-open')));
-        final chart = find.byType(FinanceForecastChart);
-        final months = tester.widget<FinanceForecastChart>(chart).forecast;
-        expect(months, hasLength(6));
-        for (final month in months) {
-          final selector = find.byKey(ValueKey('forecast-${month.month}'));
+        await tapRow(tester, find.text('日历'));
+        final chart = find.byKey(const ValueKey('calendar-summary'));
+        for (var i = 0; i < 6; i++) {
+          final selector = find.byKey(ValueKey('calendar-month-$i'));
           final labels = tester.widgetList<Text>(
             find.descendant(of: selector, matching: find.byType(Text)),
           );
-          expect(labels.map((text) => text.data), ['${month.month.month} 月']);
-          expect(
-            find.descendant(of: selector, matching: find.byType(Container)),
-            findsNothing,
-          );
+          expect(labels.map((text) => text.data), [
+            i < 4 ? '${9 + i} 月' : '2027/${i - 3}',
+            i == 4 ? 'USD 36.50' : '—',
+          ]);
         }
-        await tester.tap(find.byKey(const ValueKey('forecast-2027-01-01')));
+        await tapRow(tester, find.byKey(const ValueKey('calendar-month-4')));
         await tester.pumpAndSettle();
         expect(
-          find.descendant(of: chart, matching: find.text('USD 36.50')),
+          find.descendant(
+            of: chart,
+            matching: find.textContaining('USD 36.50'),
+          ),
           findsOneWidget,
         );
         expect(
@@ -1568,41 +1494,29 @@ void main() {
     );
 
     testWidgets(
-      'forecast pill is flush right and bar captions carry the symbol',
+      'calendar pill and summary retain approximate currency and cents',
       (tester) async {
         await store.saveFx(const FxSettings(usdToCny: '7', rateDate: today));
         await controller.refresh();
         await mount(tester, FinancePage(controller: controller));
-        final chart = find.byKey(const ValueKey('forecast-open'));
-        await reveal(tester, chart);
-        final pill = find
-            .byType(StatusPill)
-            .evaluate()
-            .map((e) => e.widget)
-            .length;
-        expect(pill, greaterThan(0));
-        final forecastPill = find.text('按当前续费价');
-        await reveal(tester, forecastPill);
-        final pillRight = tester
-            .getTopRight(
-              find.ancestor(
-                of: forecastPill,
-                matching: find.byType(StatusPill),
-              ),
-            )
-            .dx;
-        // The card content ends 16 px (page margin) + 16 px (padding) from the edge.
-        expect(pillRight, closeTo(390 - 32, 0.5));
-        final captions = tester
-            .widgetList<Text>(
-              find.descendant(
-                of: find.byKey(const ValueKey('forecast-2027-01-01')),
-                matching: find.byType(Text),
-              ),
-            )
-            .map((t) => t.data!);
-        // USD 36.50 × 7 = CNY 255.50, rounded for the compact bar label.
-        expect(captions, contains('¥256'));
+        await tapRow(tester, find.text('日历'));
+        final pill = find.byKey(const ValueKey('calendar-month-4'));
+        await tapRow(tester, pill);
+        final caption = find.descendant(
+          of: pill,
+          matching: find.text('约 ¥255.50'),
+        );
+        expect(
+          tester.getRect(pill).contains(tester.getCenter(caption)),
+          isTrue,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('calendar-summary')),
+            matching: find.textContaining('¥255.50'),
+          ),
+          findsOneWidget,
+        );
       },
     );
   });
@@ -1634,26 +1548,15 @@ void main() {
       expect(find.text(server.name), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await reveal(
-        tester,
-        find.byKey(const ValueKey('finance-slice-vendor-legacy:Vendor One')),
-      );
-      await tester.tap(
-        find.byKey(const ValueKey('finance-slice-vendor-legacy:Vendor One')),
-      );
+      await tapRow(tester, find.textContaining('Vendor One（历史名称）'));
       await tester.pumpAndSettle();
       expect(find.text('Vendor One（历史名称） · 1 台未归档服务器'), findsOneWidget);
       expect(controller.providerFor(controller.byId(server.id)!), isNull);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await reveal(tester, find.byKey(const ValueKey('forecast-2027-01-01')));
-      // Bars only select a month; the row under the chart opens its renewals.
-      await tester.tap(find.byKey(const ValueKey('forecast-2027-01-01')));
-      await tester.pumpAndSettle();
-      await reveal(tester, find.byKey(const ValueKey('forecast-open')));
-      await tester.tap(find.byKey(const ValueKey('forecast-open')));
-      await tester.pumpAndSettle();
-      expect(find.text('2027 年 1 月续费'), findsOneWidget);
+      await tapRow(tester, find.text('日历'));
+      await tapRow(tester, find.byKey(const ValueKey('calendar-month-4')));
+      expect(find.text('2027 年 1 月 · 1 笔'), findsOneWidget);
       expect(find.text(server.name), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -1686,44 +1589,46 @@ void main() {
         tester,
         CalculatorPage(controller: controller, server: server),
       );
+      await tapRow(
+        tester,
+        find.byKey(const ValueKey('calc-more-dates-toggle')),
+      );
       await fill(tester, 'calc-price', '73.00');
       await pickDate(
         tester,
         find.byKey(const ValueKey('calc-asof')),
         DateTime(2025, 1, 1),
       );
-      await reveal(tester, find.byKey(const ValueKey('calculate-value')));
-      await tester.tap(find.byKey(const ValueKey('calculate-value')));
-      await tester.pumpAndSettle();
-      expect(find.text('计算结果'), findsOneWidget);
-      expect(find.text(r'$73.00 USD'), findsOneWidget);
-      await reveal(tester, find.text('复制结果'));
-      await tester.tap(find.text('复制结果'));
-      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('calc-live-amount')))
+            .data,
+        r'$73.00',
+      );
+      await tapRow(tester, find.byKey(const ValueKey('calc-copy-result')));
       expect(copied, contains('2025-01-01'));
       expect(copied, contains(r'$73.00'));
       expect(copied, isNot(contains(server.name)));
       expect(copied, isNot(contains(server.host)));
       expect(copied, isNot(contains(server.notes)));
-      await reveal(tester, find.text('转让报价试算 · 可选'));
-      await tester.tap(find.text('转让报价试算 · 可选'));
-      await tester.pumpAndSettle();
+      await tapRow(tester, find.byKey(const ValueKey('calc-transfer-toggle')));
       await fill(tester, 'quote-offer', '0.01');
       await fill(tester, 'quote-fee', '0.05');
-      await reveal(tester, find.text('计算报价与费用'));
-      await tester.tap(find.text('计算报价与费用'));
-      await tester.pumpAndSettle();
-      expect(find.text('缺少对应汇率，不能计算参考价值与结算金额。'), findsOneWidget);
-      await reveal(tester, find.text('转让报价试算 · 可选'));
-      await tester.tap(find.text('转让报价试算 · 可选'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('转让报价试算 · 可选'));
-      await tester.pumpAndSettle();
-      await reveal(tester, find.byKey(const ValueKey('quote-offer')));
+      expect(
+        find.text(AppLocalizationsZh().financeQuoteFxError),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('quote-settlement')), findsNothing);
+      expect(
+        find.text(AppLocalizationsZh().financeMissingFxPreserved),
+        findsOneWidget,
+      );
+      await tapRow(tester, find.byKey(const ValueKey('calc-transfer-toggle')));
+      await tapRow(tester, find.byKey(const ValueKey('calc-transfer-toggle')));
       expect(
         tester
-            .widget<FinanceFieldRow>(find.byKey(const ValueKey('quote-offer')))
-            .controller
+            .widget<TextField>(find.byKey(const ValueKey('quote-offer')))
+            .controller!
             .text,
         '0.01',
       );
@@ -1771,7 +1676,6 @@ void main() {
   );
 
   group('calculator dates', () {
-    final zh = AppLocalizationsZh();
     String dateOf(WidgetTester tester, String key) => tester
         .widget<FinanceDateRow>(find.byKey(ValueKey(key)))
         .controller
@@ -1789,6 +1693,10 @@ void main() {
 
     testWidgets('dates are picked, never typed', (tester) async {
       await mount(tester, CalculatorPage(controller: controller));
+      await tapRow(
+        tester,
+        find.byKey(const ValueKey('calc-more-dates-toggle')),
+      );
       for (final key in ['calc-start', 'calc-asof', 'calc-due']) {
         await reveal(tester, find.byKey(ValueKey(key)));
         expect(
@@ -1803,7 +1711,7 @@ void main() {
       expect(dateOf(tester, 'calc-asof'), '2026-09-23');
       expect(dateOf(tester, 'calc-due'), '2027-09-23');
       // The valuation date is required: no "Set Unknown" there.
-      await tester.tap(find.byKey(const ValueKey('calc-asof')));
+      await tapRow(tester, find.byKey(const ValueKey('calc-asof')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('date-sheet-unknown')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('date-sheet-done')));
@@ -1815,6 +1723,10 @@ void main() {
       tester,
     ) async {
       await mount(tester, CalculatorPage(controller: controller));
+      await tapRow(
+        tester,
+        find.byKey(const ValueKey('calc-more-dates-toggle')),
+      );
       await pick(tester, 'calc-start', DateTime(2026, 3, 15));
       expect(dateOf(tester, 'calc-due'), '2027-03-15');
       await chooseCycle(tester, 12, 6);
@@ -1836,6 +1748,10 @@ void main() {
       tester,
     ) async {
       await mount(tester, CalculatorPage(controller: controller));
+      await tapRow(
+        tester,
+        find.byKey(const ValueKey('calc-more-dates-toggle')),
+      );
       await pick(tester, 'calc-start', DateTime(2026, 3, 15));
       await pick(tester, 'calc-due', DateTime(2030, 1, 1));
       await pick(tester, 'calc-start', DateTime(2026, 5, 5));
@@ -1846,10 +1762,7 @@ void main() {
       await pick(tester, 'calc-due', DateTime(2026, 8, 5));
       await pick(tester, 'calc-start', DateTime(2026, 6, 6));
       expect(dateOf(tester, 'calc-due'), '2026-09-06');
-      // So does clearing it (the derived date comes back on the next change).
-      await pick(tester, 'calc-due', DateTime(2031, 1, 1));
-      await pick(tester, 'calc-due', null);
-      expect(dateOf(tester, 'calc-due'), isEmpty);
+
       await chooseCycle(tester, 3, 6);
       expect(dateOf(tester, 'calc-due'), '2026-12-06');
       // An unknown start leaves the due date alone.
@@ -1863,36 +1776,43 @@ void main() {
       tester,
     ) async {
       await mount(tester, CalculatorPage(controller: controller));
+      await tapRow(
+        tester,
+        find.byKey(const ValueKey('calc-more-dates-toggle')),
+      );
       await fill(tester, 'calc-price', '120');
       await pick(tester, 'calc-start', DateTime(2026, 9, 1));
       await pick(tester, 'calc-asof', DateTime(2026, 9, 23));
       await chooseCycle(tester, 12, 1);
       expect(dateOf(tester, 'calc-due'), '2026-10-01');
-      await reveal(tester, find.byKey(const ValueKey('calculate-value')));
-      await tester.tap(find.byKey(const ValueKey('calculate-value')));
-      await tester.pumpAndSettle();
-      final result = tester.widget<CalculationResultPage>(
-        find.byType(CalculationResultPage),
+      expect(find.byKey(const ValueKey('calc-cycle-1')), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('calc-live-amount')))
+            .data,
+        r'$32.00',
       );
-      expect(result.due, const LedgerDate(2026, 10, 1));
-      expect(result.cycleMonths, 1);
-      expect(result.usesKnownPeriods, isFalse);
     });
 
-    testWidgets('a missing due date is reported after Calculate', (
+    testWidgets('a missing due date suppresses live output until picked', (
       tester,
     ) async {
-      await mount(tester, CalculatorPage(controller: controller));
+      final undated = ServerRecord.fromMap({
+        ...server.toMap(),
+        'due_date': null,
+      });
+      await store.saveServer(undated, isNew: false);
+      await controller.refresh();
+      await mount(
+        tester,
+        CalculatorPage(controller: controller, server: undated),
+      );
       await fill(tester, 'calc-price', '120');
-      await pick(tester, 'calc-due', null);
-      await reveal(tester, find.byKey(const ValueKey('calculate-value')));
-      await tester.tap(find.byKey(const ValueKey('calculate-value')));
-      await tester.pumpAndSettle();
-      expect(find.byType(CalculationResultPage), findsNothing);
-      expect(find.text(zh.financeDueError), findsOneWidget);
-      // Picking a date clears the message.
+      expect(dateOf(tester, 'calc-due'), isEmpty);
+      expect(find.text(AppLocalizationsZh().financeDueError), findsOneWidget);
+      expect(find.byKey(const ValueKey('calc-live-amount')), findsNothing);
       await pick(tester, 'calc-due', DateTime(2027, 1, 1));
-      expect(find.text(zh.financeDueError), findsNothing);
+      expect(find.byKey(const ValueKey('calc-live-amount')), findsOneWidget);
     });
 
     testWidgets('referenced server: auto only while start + cycle = due', (
@@ -1903,17 +1823,24 @@ void main() {
         tester,
         CalculatorPage(controller: controller, server: server),
       );
+      await tapRow(
+        tester,
+        find.byKey(const ValueKey('calc-more-dates-toggle')),
+      );
       expect(dateOf(tester, 'calc-start'), '2026-01-01');
       expect(dateOf(tester, 'calc-due'), '2027-01-01');
-      expect(find.text(zh.financeIndependentRebuilt), findsNothing);
+      expect(find.text(server.name), findsWidgets);
       // Valuation date and price edits keep the known periods.
       await pick(tester, 'calc-asof', DateTime(2026, 5, 1));
-      expect(find.text(zh.financeIndependentRebuilt), findsNothing);
+      expect(find.text(server.name), findsWidgets);
       // Changing the cycle moves the derived due date and rebuilds periods.
       await chooseCycle(tester, 12, 6);
       expect(dateOf(tester, 'calc-due'), '2026-07-01');
-      await reveal(tester, find.text(zh.financeIndependentRebuilt));
-      expect(find.text(zh.financeIndependentRebuilt), findsOneWidget);
+      expect(find.text(server.name), findsNothing);
+      expect(
+        find.text(AppLocalizationsZh().financeIndependentRebuilt),
+        findsOneWidget,
+      );
     });
 
     testWidgets('referenced renewed server keeps its due date', (tester) async {
@@ -1929,17 +1856,30 @@ void main() {
         startDate: const LedgerDate(2024, 1, 1),
         dueDate: const LedgerDate(2027, 1, 1),
       );
+      await store.saveServer(renewed, isNew: true);
+      await controller.refresh();
+      final l10n = AppLocalizationsZh();
+      final basis = find.text(l10n.financeReferenceBasis(renewed.name));
       await mount(
         tester,
         CalculatorPage(controller: controller, server: renewed),
       );
+      await tapRow(
+        tester,
+        find.byKey(const ValueKey('calc-more-dates-toggle')),
+      );
       await pick(tester, 'calc-start', DateTime(2025, 1, 1));
       expect(dateOf(tester, 'calc-due'), '2027-01-01');
-      expect(find.text(zh.financeIndependentRebuilt), findsNothing);
+      await reveal(tester, basis);
+      expect(basis.hitTestable(), findsOneWidget);
+      expect(find.text(renewed.name), findsWidgets);
+      expect(find.text(l10n.financeIndependentRebuilt), findsNothing);
       await chooseCycle(tester, 12, 6);
       expect(dateOf(tester, 'calc-due'), '2027-01-01');
-      await reveal(tester, find.text(zh.financeIndependentRebuilt));
-      expect(find.text(zh.financeIndependentRebuilt), findsOneWidget);
+      expect(find.text(renewed.name), findsNothing);
+      expect(basis, findsNothing);
+      expect(find.text(l10n.financeIndependentRebuilt), findsOneWidget);
+      expect(find.byKey(const ValueKey('calc-live-amount')), findsOneWidget);
     });
   });
 
@@ -1994,37 +1934,35 @@ void main() {
         eurToCny: '0.00000001',
         rateDate: today,
       );
+      await store.saveFx(fx);
+      await controller.refresh();
       await mount(
         tester,
-        CalculationResultPage(
-          renewal: money,
-          cycleMonths: 12,
-          asOf: today,
-          due: due,
-          value: value,
-          fx: fx,
-          usesKnownPeriods: true,
-        ),
+        CalculatorPage(controller: controller, server: server),
         scale: 2,
       );
-      await reveal(tester, find.text('转让报价试算 · 可选'));
-      await tester.tap(find.text('转让报价试算 · 可选'));
-      await tester.pumpAndSettle();
+      await fill(tester, 'calc-price', money.decimal);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('calc-live-amount')))
+            .data,
+        value.amount.formatted,
+      );
+      await tapRow(tester, find.byKey(const ValueKey('calc-transfer-toggle')));
       for (final key in ['quote-offer', 'quote-fee']) {
         await fill(tester, key, '9999999999.99');
       }
-      await reveal(tester, find.text('计算报价与费用'));
-      await tester.tap(find.text('计算报价与费用'));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('quote-settlement')), findsOneWidget);
+      expect(find.text('€19999999999.98'), findsOneWidget);
       await reveal(tester, find.text('卖方预计净收款'));
       expect(find.textContaining('缺少对应汇率'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
 
-  group('transfer premium on the result page', () {
+  group('live transfer premium', () {
     const fx = FxSettings(displayCurrency: 'USD');
-    late CalculationResultPage page;
+
     late QuoteResult Function({
       Money? offer,
       BigInt? premium,
@@ -2040,15 +1978,6 @@ void main() {
         periods: calculatorPeriods(today, due, 12),
         asOf: today,
       )!;
-      page = CalculationResultPage(
-        renewal: money,
-        cycleMonths: 12,
-        asOf: today,
-        due: due,
-        value: value,
-        fx: fx,
-        usesKnownPeriods: false,
-      );
       expected = ({Money? offer, BigInt? premium, Rational? percent}) =>
           calculateQuote(
             offer: offer,
@@ -2062,38 +1991,73 @@ void main() {
     });
 
     Future<void> open(WidgetTester tester) async {
-      await mount(tester, page);
-      await reveal(tester, find.text('转让报价试算 · 可选'));
-      await tester.tap(find.text('转让报价试算 · 可选'));
-      await tester.pumpAndSettle();
+      await store.saveFx(fx);
+      await controller.refresh();
+      await mount(
+        tester,
+        CalculatorPage(controller: controller, server: server),
+      );
+      await tapRow(tester, find.byKey(const ValueKey('calc-transfer-toggle')));
     }
 
     Future<void> pickMode(WidgetTester tester, QuoteMode mode) async {
-      await reveal(tester, find.byKey(const ValueKey('quote-mode')));
-      await tester.tap(find.byKey(const ValueKey('quote-mode')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ValueKey('quote-mode-${mode.name}')));
-      await tester.pumpAndSettle();
+      final modes = find.byKey(const ValueKey('quote-mode'));
+      final label = tester
+          .widget<AppSegmented<QuoteMode>>(modes)
+          .options[mode]!;
+      await tapRow(
+        tester,
+        find.descendant(of: modes, matching: find.text(label)),
+      );
     }
 
     Future<void> settle(WidgetTester tester) async {
       await fill(tester, 'quote-fee', '1.01');
-      await reveal(tester, find.byKey(const ValueKey('quote-payer')));
-      await tester.tap(find.byKey(const ValueKey('quote-payer')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('quote-payer-split')));
-      await tester.pumpAndSettle();
-      await reveal(tester, find.byKey(const ValueKey('calculate-quote')));
-      await tester.tap(find.byKey(const ValueKey('calculate-quote')));
-      await tester.pumpAndSettle();
+      await tapRow(tester, find.byKey(const ValueKey('quote-payer')));
+      await tapRow(tester, find.text('各承担一半'));
     }
 
-    void expectSettlement(WidgetTester tester, QuoteResult q) {
+    Future<void> expectSettlement(WidgetTester tester, QuoteResult q) async {
       final section = find.byKey(const ValueKey('quote-settlement'));
       expect(section, findsOneWidget);
-      for (final text in [q.reference, q.offer, q.buyerTotal, q.sellerNet]) {
-        expect(find.textContaining(text), findsWidgets, reason: text);
+      final l10n = AppLocalizationsZh();
+      for (final (label, value) in [
+        (l10n.r3FinanceQuoteRef, q.reference),
+        (l10n.r3FinanceQuoteDeal, q.offer),
+        (l10n.financeBuyerSellerFee, r'$0.51 / $0.50'),
+        (l10n.financeBuyerEstimate, q.buyerTotal),
+        (l10n.financeSellerEstimate, q.sellerNet),
+      ]) {
+        final caption = find.descendant(
+          of: section,
+          matching: find.text(label),
+        );
+        final row = find.ancestor(
+          of: caption,
+          matching: find.byType(AppKeyValueRow),
+        );
+        await reveal(tester, row);
+        expect(caption.hitTestable(), findsOneWidget);
+        expect(
+          find.descendant(of: row, matching: find.text(value)).hitTestable(),
+          findsOneWidget,
+        );
       }
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('calc-live-amount')))
+            .data,
+        q.reference,
+      );
+      for (final text in [q.buyerTotal, q.sellerNet, q.premium]) {
+        expect(
+          find.descendant(of: section, matching: find.textContaining(text)),
+          findsWidgets,
+          reason: text,
+        );
+      }
+      expect(q.buyerTotalMinor - BigInt.from(51), q.offerMinor);
+      expect(q.sellerNetMinor + BigInt.from(50), q.offerMinor);
       expect(q.referenceMinor + q.premiumMinor, q.offerMinor);
     }
 
@@ -2104,7 +2068,7 @@ void main() {
       await fill(tester, 'quote-offer', '30.00');
       await settle(tester);
       final q = expected(offer: const Money('USD', 3000));
-      expectSettlement(tester, q);
+      await expectSettlement(tester, q);
       expect(find.textContaining(q.premium), findsWidgets);
     });
 
@@ -2115,7 +2079,7 @@ void main() {
       await fill(tester, 'quote-premium', '2.50');
       await settle(tester);
       final q = expected(premium: BigInt.from(250));
-      expectSettlement(tester, q);
+      await expectSettlement(tester, q);
       expect(find.text('溢价'), findsWidgets);
     });
 
@@ -2131,7 +2095,7 @@ void main() {
       await settle(tester);
       final q = expected(percent: Rational.of(-10));
       expect(q.isDiscount, isTrue);
-      expectSettlement(tester, q);
+      await expectSettlement(tester, q);
       expect(find.textContaining('-10.00%'), findsOneWidget);
     });
 
@@ -2148,8 +2112,9 @@ void main() {
       await reveal(tester, find.byKey(const ValueKey('quote-direction')));
       await tester.tap(find.text('折价'));
       await tester.pumpAndSettle();
+      await fill(tester, 'quote-premium', '1.00');
+      expect(find.byKey(const ValueKey('quote-settlement')), findsOneWidget);
       await fill(tester, 'quote-premium', '9999.00');
-      await settle(tester);
       expect(find.text('折价不能超过剩余价值，成交价需在支持范围内'), findsOneWidget);
       expect(find.byKey(const ValueKey('quote-settlement')), findsNothing);
     });

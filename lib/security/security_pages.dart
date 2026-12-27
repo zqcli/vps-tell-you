@@ -135,7 +135,15 @@ class _SecurityPageState extends State<SecurityPage> {
                           l10n.securityLinkedServerCount(linked[c.id] ?? 0),
                         ),
                         chevron: true,
-                        onTap: () => credentialMenu(context, widget.ledger, c),
+                        onTap: () => Navigator.push<void>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => CredentialDetailPage(
+                              ledger: widget.ledger,
+                              credentialId: c.id,
+                            ),
+                          ),
+                        ),
                       ),
                   ],
                 ),

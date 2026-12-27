@@ -64,7 +64,7 @@ class AboutPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              VersionPill(l10n.developmentVersion(kAppVersion)),
+              VersionPill(l10n.developmentVersion(kAppVersionFull)),
               const SizedBox(height: 10),
               Text(
                 l10n.r11AppSlogan,
@@ -96,21 +96,31 @@ class AboutPage extends StatelessWidget {
           children: [
             AppRow(
               key: const ValueKey('about-changelog'),
-              icon: Icons.auto_awesome_outlined,
+              leading: const AppIconSquare(
+                icon: Icons.auto_awesome_outlined,
+                color: AppTints.indigo,
+              ),
               title: l10n.r11AboutWhatsNew,
+              value: kAppVersion,
               chevron: true,
               onTap: () => _push(context, (_) => const ChangelogPage()),
             ),
             AppRow(
               key: const ValueKey('about-privacy'),
-              icon: Icons.privacy_tip_outlined,
+              leading: const AppIconSquare(
+                icon: Icons.privacy_tip_outlined,
+                color: AppTints.green,
+              ),
               title: l10n.r18PrivacyPolicy,
               chevron: true,
               onTap: () => _push(context, (_) => const PrivacyPolicyPage()),
             ),
             AppRow(
               key: const ValueKey('about-support'),
-              icon: Icons.help_outline,
+              leading: const AppIconSquare(
+                icon: Icons.help_outline_rounded,
+                color: AppTints.teal,
+              ),
               title: l10n.r18AboutSupport,
               onTap: () => copyAboutLink(
                 context,
@@ -120,7 +130,10 @@ class AboutPage extends StatelessWidget {
             ),
             AppRow(
               key: const ValueKey('about-source'),
-              icon: Icons.code,
+              leading: const AppIconSquare(
+                icon: Icons.code_rounded,
+                color: AppTints.accent,
+              ),
               title: l10n.r11AboutSourceCode,
               subtitle: kRepoDisplay,
               onTap: () => copyAboutLink(
@@ -131,7 +144,10 @@ class AboutPage extends StatelessWidget {
             ),
             AppRow(
               key: const ValueKey('about-license'),
-              icon: Icons.description_outlined,
+              leading: const AppIconSquare(
+                icon: Icons.description_outlined,
+                color: AppTints.amber,
+              ),
               title: l10n.r11AboutLicense,
               value: 'MIT',
               chevron: true,
@@ -139,7 +155,10 @@ class AboutPage extends StatelessWidget {
             ),
             AppRow(
               key: const ValueKey('about-open-source'),
-              icon: Icons.extension_outlined,
+              leading: const AppIconSquare(
+                icon: Icons.extension_outlined,
+                color: AppTints.indigo,
+              ),
               title: l10n.r11AboutOpenSource,
               chevron: true,
               onTap: () => _push(context, (_) => OpenSourcePage()),

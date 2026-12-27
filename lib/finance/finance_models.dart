@@ -66,8 +66,7 @@ String formatMinor(BigInt minor, {String? currency}) {
   return currency == null ? decimal : '${currencySymbol(currency)}$decimal';
 }
 
-String currencySymbol(String currency) =>
-    const {'USD': '\$', 'CNY': '¥', 'EUR': '€'}[currency] ?? currency;
+String currencySymbol(String currency) => Money.symbols[currency] ?? currency;
 
 /// Format a rational minor-unit value as a major-unit decimal.
 String formatRational(Rational minor, {int digits = 2}) {
@@ -105,12 +104,20 @@ class FinanceAmount {
 class FxSettings {
   const FxSettings({
     this.displayCurrency = 'CNY',
-    this.usdToCny,
-    this.eurToCny,
+    String? usdToCny,
+    String? eurToCny,
+    Map<String, String> ratesToCny = const {},
     this.rateDate,
-  });
+  }) : _rates = ratesToCny,
+       _usd = usdToCny,
+       _eur = eurToCny;
   final String displayCurrency;
-  final String? usdToCny, eurToCny;
+  final Map<String, String> _rates;
+  final String? _usd, _eur;
+  String? get usdToCny => _usd ?? _rates['USD'];
+  String? get eurToCny => _eur ?? _rates['EUR'];
+  Map<String, String> get ratesToCny =>
+      Map.unmodifiable({..._rates, 'USD': ?_usd, 'EUR': ?_eur});
   final LedgerDate? rateDate;
   static Rational? parseRate(String? text) {
     if (text == null || !RegExp(r'^\d{1,9}(\.\d{1,8})?$').hasMatch(text)) {
@@ -129,12 +136,15 @@ class FxSettings {
     if (!Money.currencies.contains(displayCurrency)) {
       return messages.financeUnsupportedCurrency;
     }
-    if ((usdToCny != null && parseRate(usdToCny) == null) ||
-        (eurToCny != null && parseRate(eurToCny) == null)) {
+    if (ratesToCny.entries.any(
+      (e) =>
+          e.key == 'CNY' ||
+          !Money.currencies.contains(e.key) ||
+          parseRate(e.value) == null,
+    )) {
       return messages.financeInvalidRate;
     }
-    if ((usdToCny != null || eurToCny != null) &&
-        (rateDate == null || !rateDate!.isValid)) {
+    if (ratesToCny.isNotEmpty && (rateDate == null || !rateDate!.isValid)) {
       return messages.financeMissingRateDate;
     }
     return null;
@@ -144,7 +154,7 @@ class FxSettings {
     'CNY' => Rational.of(1),
     'USD' => parseRate(usdToCny),
     'EUR' => parseRate(eurToCny),
-    _ => null,
+    _ => parseRate(_rates[currency]),
   };
   Rational? convert(Rational minor, String from, {String? to}) {
     final target = to ?? displayCurrency;
@@ -165,7 +175,11 @@ class FxSettings {
     'eur_to_cny': eurToCny,
     'rate_date': rateDate?.toString(),
   };
-  factory FxSettings.fromMap(Map<String, Object?> row) => FxSettings(
+  factory FxSettings.fromMap(
+    Map<String, Object?> row, {
+    Map<String, String> ratesToCny = const {},
+  }) => FxSettings(
+    ratesToCny: ratesToCny,
     displayCurrency: row['display_currency'] as String,
     usdToCny: row['usd_to_cny'] as String?,
     eurToCny: row['eur_to_cny'] as String?,

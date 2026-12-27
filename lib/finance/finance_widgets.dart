@@ -4,7 +4,9 @@ import '../l10n/locale_preference.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../core/ui/ui.dart';
 import '../core/value_types.dart';
+import '../servers/server_record.dart';
 import 'finance_models.dart';
+import 'fx_rate_service.dart';
 
 /// Short explanatory text under a group or card (12.5 px, secondary colour).
 class FinanceNote extends StatelessWidget {
@@ -420,6 +422,7 @@ class FinanceTotalView extends StatelessWidget {
           style: TextStyle(
             color: p.text,
             fontSize: 52,
+            height: 1.15,
             fontWeight: FontWeight.w700,
             letterSpacing: -1,
             fontFeatures: kTabularFigures,
@@ -535,3 +538,126 @@ String convertedAmount(
           fx.displayCurrency,
         );
 }
+
+/// Resolved presentation of a server's renewal / metered price according to
+/// [mode]. Missing FX rates always fall back honestly to the original currency.
+/// When [includeCurrencyCodeInNonZh] is true (row lists without a separate code
+/// caption), non-Chinese locales format amounts as `12.00 USD` to avoid `$`
+/// ambiguity across USD/CAD/AUD/HKD/SGD/TWD.
+({String primary, String? secondary, String currency, bool approximate})
+displayServerMoney(
+  ServerRecord s,
+  FxSettings fx,
+  CurrencyDisplayMode mode,
+  AppLocalizations l10n, {
+  bool includeCurrencyCodeInNonZh = false,
+}) {
+  final money = s.money;
+  if (money == null) {
+    return (
+      primary: l10n.serverUnknown,
+      secondary: null,
+      currency: s.currency,
+      approximate: false,
+    );
+  }
+  final useCode =
+      includeCurrencyCodeInNonZh && !l10n.localeName.startsWith('zh');
+  final originalText = useCode ? s.billingAmountFor(l10n) : money.formatted;
+  if (s.currency == fx.displayCurrency ||
+      mode == CurrencyDisplayMode.originalOnly) {
+    return (
+      primary: originalText,
+      secondary: null,
+      currency: s.currency,
+      approximate: false,
+    );
+  }
+  final converted = fx.convert(Rational.of(money.minor), s.currency);
+  if (converted == null) {
+    return (
+      primary: originalText,
+      secondary: null,
+      currency: s.currency,
+      approximate: false,
+    );
+  }
+  final convertedValue = useCode
+      ? '${formatMinor(converted.round())} ${fx.displayCurrency}'
+      : formatMinor(converted.round(), currency: fx.displayCurrency);
+  final formatted = '${l10n.r25CostApprox} $convertedValue';
+  return (
+    primary: formatted,
+    secondary: mode == CurrencyDisplayMode.convertedWithOriginal
+        ? originalText
+        : null,
+    currency: fx.displayCurrency,
+    approximate: true,
+  );
+}
+
+/// Applies [s]'s localized billing cycle suffix to [amountText].
+String formatServerBillingCycle(
+  ServerRecord s,
+  String amountText,
+  AppLocalizations l10n,
+) {
+  if (s.billing == BillingKind.prepaid && s.cycleMonths == 1) {
+    return '$amountText${l10n.r25RowMonthly}';
+  }
+  return switch (s.billing) {
+    BillingKind.unknown => l10n.billingCostUnknown,
+    BillingKind.metered => l10n.billingMeteredAmount(amountText),
+    BillingKind.prepaid =>
+      s.cycleMonths == 12
+          ? l10n.billingAnnualAmount(amountText)
+          : l10n.billingMonthlyAmount(amountText, s.cycleMonths),
+  };
+}
+
+/// Human-readable label for how the current reference rates were obtained.
+String fxOriginLabel(AppLocalizations l10n, FxRateOrigin origin) =>
+    switch (origin) {
+      FxRateOrigin.publicAuto => l10n.v2FxSourcePublic,
+      FxRateOrigin.manual => l10n.v2FxSourceManual,
+      FxRateOrigin.none => l10n.v2FxSourceNone,
+    };
+
+/// Short FX origin + date summary for overview and FX status surfaces.
+String fxOverviewStatusText(
+  AppLocalizations l10n,
+  FxSettings fx,
+  FxRateOrigin origin,
+) {
+  if (origin == FxRateOrigin.none || fx.ratesToCny.isEmpty) {
+    return l10n.v2FxSourceNone;
+  }
+  return l10n.v2FxOverviewSource(
+    fxOriginLabel(l10n, origin),
+    fx.rateDate?.toString() ?? l10n.financeNotSet,
+  );
+}
+
+/// Accurate FX origin + date summary for copied text and exported PNG cards.
+String fxExportSourceText(
+  AppLocalizations l10n,
+  FxSettings fx,
+  FxRateOrigin origin,
+) {
+  if (origin == FxRateOrigin.none || fx.ratesToCny.isEmpty) {
+    return l10n.v2FxSourceNone;
+  }
+  return l10n.v2FxOverviewSource(
+    fxOriginLabel(l10n, origin),
+    fx.rateDate?.toString() ?? l10n.financeDateNotSet,
+  );
+}
+
+/// Localized explanation matching the exact FX sync failure reason.
+String fxFailureMessage(AppLocalizations l10n, FxSyncFailureKind kind) =>
+    switch (kind) {
+      FxSyncFailureKind.reloadFailed => l10n.v2FxSavedReloadFailed,
+      FxSyncFailureKind.networkNoCache => l10n.v2FxRefreshFailedNoCache,
+      FxSyncFailureKind.networkKeptCache ||
+      FxSyncFailureKind.none => l10n.v2FxRefreshFailed,
+    };

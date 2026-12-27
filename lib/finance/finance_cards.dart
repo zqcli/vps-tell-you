@@ -5,6 +5,7 @@ import '../l10n/locale_preference.dart';
 import '../servers/ledger_controller.dart';
 import 'finance_models.dart';
 import 'finance_widgets.dart';
+import 'fx_rate_service.dart';
 
 export 'finance_widgets.dart' show CostConversion;
 
@@ -61,6 +62,7 @@ class FinanceSummary extends StatelessWidget {
     required this.fx,
     required this.incomplete,
     required this.scopeLabel,
+    this.fxOrigin,
     required this.showRates,
     required this.needsRates,
     required this.onMonthly,
@@ -71,6 +73,7 @@ class FinanceSummary extends StatelessWidget {
   final FinanceTotal monthly;
   final bool includesMetered;
   final FxSettings fx;
+  final FxRateOrigin? fxOrigin;
   final int incomplete, review;
   final String? scopeLabel;
   final bool showRates, needsRates;
@@ -168,8 +171,13 @@ class FinanceSummary extends StatelessWidget {
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        l10n.financeFxOverview(
-                          fx.rateDate?.toString() ?? l10n.financeNotSet,
+                        fxOverviewStatusText(
+                          l10n,
+                          fx,
+                          fxOrigin ??
+                              (fx.ratesToCny.isEmpty
+                                  ? FxRateOrigin.none
+                                  : FxRateOrigin.manual),
                         ),
                         style: secondary,
                       ),

@@ -101,6 +101,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> tapPill(WidgetTester tester, String key) async {
+    final target = find.byKey(ValueKey(key));
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+  }
+
   testWidgets('the local ledger list has no pull-to-refresh', (tester) async {
     // The list follows the ledger live; there is no remote state to pull.
     await mount(tester);
@@ -121,9 +128,9 @@ void main() {
     expect(ledger.listState.filter, ServerFilter.all);
     expect(ledger.listState.sort, ServerSort.favorites);
     expect(ledger.visible, hasLength(4));
-    expect(find.text('左右滑动或长按，查看快捷操作'), findsOneWidget);
+    expect(find.byKey(const ValueKey('demo-clear-banner')), findsOneWidget);
     expect(ledger.visible.map((s) => s.favorite), [true, true, false, false]);
-    await tester.tap(find.text('到期'));
+    await tapPill(tester, 'filter-cat-due');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('tab-1')));
     await tester.pumpAndSettle();
@@ -139,10 +146,11 @@ void main() {
     expect(ledger.visible.single.name, 'SG-01');
     expect(ledger.listState.filter, ServerFilter.all);
     expect(ledger.listState.dueFilter, DueFilter.unknown);
-    await tester.tap(find.text('到期'));
+    await tapPill(tester, 'filter-cat-due');
     await tester.pumpAndSettle();
     expect(ledger.visible, hasLength(2));
-    await tester.tap(find.text('常用 2'));
+    expect(find.text('常用 2'), findsOneWidget);
+    await tapPill(tester, 'filter-cat-favorites');
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
     await mount(tester);
@@ -175,7 +183,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(ledger.listState.filter, ServerFilter.all);
       expect(find.byKey(const ValueKey('server-day-30')), findsOneWidget);
-      await tester.tap(find.text('到期'));
+      await tapPill(tester, 'filter-cat-due');
       await tester.pumpAndSettle();
       expect(ledger.listState.filter, ServerFilter.pending);
       expect(ledger.visible, isEmpty);
@@ -188,7 +196,7 @@ void main() {
       await add(-1);
       await add(0);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('到期'));
+      await tapPill(tester, 'filter-cat-due');
       await tester.pumpAndSettle();
       expect(ledger.visible.map((s) => s.id), ['day--1', 'day-0', 'day-29']);
       expect(find.text('2027'), findsOneWidget);
@@ -208,7 +216,12 @@ void main() {
         'Day 30',
       );
       await tester.pumpAndSettle();
-      expect(find.text('所有服务器'), findsOneWidget);
+      expect(
+        tester
+            .widget<AppFilterPill>(find.byKey(const ValueKey('filter-cat-all')))
+            .selected,
+        isTrue,
+      );
       expect(ledger.visible.single.id, 'day-30');
       await tester.tap(find.byKey(const ValueKey('search-cancel')));
       await tester.pumpAndSettle();
@@ -217,28 +230,18 @@ void main() {
     },
   );
 
-  testWidgets('filter sheet applies status independently of sort', (
-    tester,
-  ) async {
+  testWidgets('KPI toggles status independently of sort', (tester) async {
     await mount(tester);
-    final filter = find.byKey(const ValueKey('server-filter'));
-    final palette = tester.element(filter).palette;
-    expect(tester.widget<IconButton>(filter).color, palette.text2);
-    await tester.tap(find.byIcon(Icons.tune_rounded));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('已过期').last);
-    await tester.pumpAndSettle();
-    expect(find.text('按名称排序'), findsNothing);
-    await tester.ensureVisible(find.text('显示 1 台'));
-    expect(find.text('显示 1 台'), findsOneWidget);
-    // Nothing is applied before the confirm button.
+    AppKpiItem overdue() =>
+        tester.widget<AppKpiStrip>(find.byType(AppKpiStrip)).items.first;
+    expect(overdue().highlighted, isFalse);
     expect(ledger.listState.dueFilter, DueFilter.all);
-    await tester.tap(find.text('显示 1 台'));
+    await tester.tap(find.text(overdue().label));
     await tester.pumpAndSettle();
     expect(ledger.listState.dueFilter, DueFilter.overdue);
-    expect(tester.widget<IconButton>(filter).color, palette.primary);
+    expect(overdue().highlighted, isTrue);
     expect(ledger.listState.sort, ServerSort.favorites);
-    await tester.tap(find.byKey(const ValueKey('server-sort')));
+    await tapPill(tester, 'server-sort');
     await tester.pumpAndSettle();
     await tester.tap(find.text('按名称排序'));
     await tester.pumpAndSettle();
@@ -336,22 +339,13 @@ void main() {
           final l10n = AppLocalizations.of(
             tester.element(find.byType(ServerList)),
           );
-          final next = find.byKey(const ValueKey('server-filter-due:next30'));
-          final unknown = find.byKey(
-            const ValueKey('server-filter-due:unknown'),
-          );
-
-          Future<void> openFilter() async {
-            final filter = find.byKey(const ValueKey('server-filter'));
-            await tester.ensureVisible(filter);
-            await tester.tap(filter);
-            await tester.pumpAndSettle();
-          }
-
+          final spoken = l10n.r21ServersDueSoonSemantics(2);
+          final next = find.bySemanticsLabel(spoken);
+          final unknown = find.byKey(const ValueKey('server-agenda-missing'));
           Future<void> expectWhole(
             Finder chip,
             String text,
-            bool selected,
+            bool? selected,
           ) async {
             await tester.ensureVisible(chip);
             await tester.pumpAndSettle();
@@ -396,24 +390,28 @@ void main() {
               }
             }
             final node = tester.getSemantics(label).getSemanticsData();
-            expect(node.label, contains(text));
+            expect(node.label, contains(chip == next ? spoken : text));
             expect(node.flagsCollection.isButton, isTrue);
-            expect(
-              node.flagsCollection.isSelected,
-              selected ? ui.Tristate.isTrue : ui.Tristate.isFalse,
-            );
+            if (selected != null) {
+              expect(
+                node.flagsCollection.isSelected,
+                selected ? ui.Tristate.isTrue : ui.Tristate.isFalse,
+              );
+            }
             expect(node.hasAction(ui.SemanticsAction.tap), isTrue);
           }
 
-          await openFilter();
-          await expectWhole(next, l10n.serverDueNext30, false);
-          await expectWhole(unknown, l10n.serverCostDateUnknown, false);
-          await tester.ensureVisible(next);
+          await expectWhole(next, l10n.uiServersDueSoon, false);
           await tester.tap(next);
           await tester.pumpAndSettle();
-          expect(ledger.listState.dueFilter, DueFilter.all);
-          await expectWhole(next, l10n.serverDueNext30, true);
-          await expectWhole(unknown, l10n.serverCostDateUnknown, false);
+          expect(ledger.listState.dueFilter, DueFilter.next30);
+          await expectWhole(next, l10n.uiServersDueSoon, true);
+          expect(ledger.visible.map((s) => s.id).toSet(), {
+            'filter-0',
+            'filter-29',
+          });
+          expect(ledger.listState.groupFilter, group);
+          expect(ledger.listState.sort, ServerSort.updated);
           final out = Platform.environment['VPS_FILTER_CAPTURE'];
           if (out != null && width == 320) {
             await tester.ensureVisible(next);
@@ -432,24 +430,28 @@ void main() {
               image.dispose();
             });
           }
-          final unknownText = find.descendant(
-            of: unknown,
-            matching: find.text(l10n.serverCostDateUnknown),
+          await tester.tap(next);
+          await tester.pumpAndSettle();
+          expect(ledger.listState.dueFilter, DueFilter.all);
+          await tapPill(tester, 'filter-cat-due');
+          await tester.pumpAndSettle();
+          await tester.scrollUntilVisible(
+            unknown,
+            240,
+            scrollable: find.byType(Scrollable).first,
           );
-          final unknownNode = tester.getSemantics(unknownText);
+          await tester.pumpAndSettle();
+          await expectWhole(unknown, l10n.r22ListMissing, null);
+          final unknownNode = tester.getSemantics(
+            find.text(l10n.r22ListMissing),
+          );
           unknownNode.owner!.performAction(
             unknownNode.id,
             ui.SemanticsAction.tap,
           );
           await tester.pumpAndSettle();
-          await expectWhole(unknown, l10n.serverCostDateUnknown, true);
-          await expectWhole(next, l10n.serverDueNext30, false);
-          final apply = find.byKey(const ValueKey('server-filter-apply'));
-          await tester.ensureVisible(apply);
-          await tester.tap(apply);
-          await tester.pumpAndSettle();
           expect(ledger.listState.dueFilter, DueFilter.unknown);
-          expect(ledger.listState.filter, ServerFilter.favorites);
+          expect(ledger.listState.filter, ServerFilter.all);
           expect(ledger.listState.groupFilter, group);
           expect(ledger.listState.search, 'Boundary');
           expect(ledger.listState.sort, ServerSort.updated);
@@ -458,45 +460,30 @@ void main() {
             'filter-undated',
           });
 
-          await openFilter();
-          final reset = find.byKey(const ValueKey('server-filter-reset'));
-          await tester.ensureVisible(reset);
-          await tester.tap(reset);
+          await tapPill(tester, 'filter-cat-favorites');
           await tester.pumpAndSettle();
-          expect(ledger.listState.dueFilter, DueFilter.unknown);
+          expect(ledger.listState.filter, ServerFilter.favorites);
+          expect(ledger.visible.map((s) => s.id).toSet(), {
+            'filter-unknown',
+            'filter-undated',
+          });
+          await tapPill(tester, 'server-filter-group');
+          await tester.pumpAndSettle();
           await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
           await tester.pumpAndSettle();
           expect(ledger.listState.dueFilter, DueFilter.unknown);
           expect(ledger.listState.groupFilter, group);
           expect(ledger.listState.sort, ServerSort.updated);
-
-          await openFilter();
-          await tester.ensureVisible(next);
-          await tester.tap(next);
-          await tester.pumpAndSettle();
-          await tester.ensureVisible(apply);
-          await tester.tap(apply);
-          await tester.pumpAndSettle();
-          expect(ledger.listState.dueFilter, DueFilter.next30);
-          expect(ledger.visible.map((s) => s.id).toSet(), {
-            'filter-0',
-            'filter-29',
-          });
-          expect(ledger.listState.groupFilter, group);
-          expect(ledger.listState.sort, ServerSort.updated);
-
-          await openFilter();
-          await tester.ensureVisible(reset);
-          await tester.tap(reset);
-          await tester.pumpAndSettle();
-          await tester.ensureVisible(apply);
-          await tester.tap(apply);
+          expect(ledger.listState.search, 'Boundary');
+          final missingPill = find.byKey(
+            const ValueKey('server-filter-due-unknown'),
+          );
+          await expectWhole(missingPill, l10n.serverCostDateUnknown, true);
+          await tester.tap(missingPill);
           await tester.pumpAndSettle();
           expect(ledger.listState.dueFilter, DueFilter.all);
-          expect(ledger.listState.groupFilter, isNull);
-          expect(ledger.listState.filter, ServerFilter.favorites);
-          expect(ledger.listState.sort, ServerSort.updated);
-          expect(ledger.listState.search, 'Boundary');
+          await expectWhole(missingPill, l10n.serverCostDateUnknown, false);
+          expect(ledger.visible, hasLength(6));
           expect(tester.takeException(), isNull);
         } finally {
           semantics.dispose();
@@ -687,7 +674,7 @@ void main() {
   );
 
   testWidgets(
-    'agenda replaces unknown status; draft reset clears only panel filters',
+    'agenda replaces unknown status; group picker cancellation retains other filters',
     (tester) async {
       final group = ledger.groups.single.id;
       ledger.listState.updateFilters(
@@ -699,7 +686,7 @@ void main() {
       await mount(tester);
 
       expect(ledger.visible.single.name, 'SG-01');
-      await tester.tap(find.text('到期'));
+      await tapPill(tester, 'filter-cat-due');
       await tester.pumpAndSettle();
       expect(ledger.listState.filter, ServerFilter.pending);
       expect(ledger.listState.groupFilter, group);
@@ -709,25 +696,16 @@ void main() {
       expect(ledger.visible.map((s) => s.name), ['JP-01', 'HK-01']);
       expect(
         tester
-            .widget<CupertinoSlidingSegmentedControl<ServerFilter>>(
-              find.byType(CupertinoSlidingSegmentedControl<ServerFilter>),
-            )
-            .groupValue,
-        ServerFilter.pending,
+            .widget<AppFilterPill>(find.byKey(const ValueKey('filter-cat-due')))
+            .selected,
+        isTrue,
       );
-
-      // Reset edits the draft only; cancelling changes nothing.
       ledger.listState.updateFilters(
         due: DueFilter.next30,
         order: ServerSort.updated,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('server-filter')));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('server-filter-reset')),
-      );
-      await tester.tap(find.byKey(const ValueKey('server-filter-reset')));
+      await tapPill(tester, 'server-filter-group');
       await tester.pumpAndSettle();
       expect(ledger.listState.filter, ServerFilter.pending);
       expect(ledger.listState.dueFilter, DueFilter.next30);
@@ -739,15 +717,12 @@ void main() {
       expect(ledger.listState.groupFilter, group);
       expect(ledger.listState.dueFilter, DueFilter.next30);
 
-      // Applying reset retains search, sort and category.
-      await tester.tap(find.byKey(const ValueKey('server-filter')));
+      await tapPill(tester, 'server-filter-group');
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('server-filter-reset')),
-      );
-      await tester.tap(find.byKey(const ValueKey('server-filter-reset')));
+      await tester.tap(find.byKey(const ValueKey('server-filter-group-all')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('server-filter-apply')));
+      expect(ledger.listState.dueFilter, DueFilter.next30);
+      await tapPill(tester, 'filter-cat-due');
       await tester.pumpAndSettle();
       expect(ledger.listState.search, '-01');
       expect(ledger.listState.filter, ServerFilter.pending);
@@ -808,7 +783,7 @@ void main() {
     expect(ledger.visible, hasLength(ledger.active.length));
   });
 
-  testWidgets('preview and apply intersect favorites, group and search', (
+  testWidgets('group picker intersects favorites, group and search', (
     tester,
   ) async {
     final group = ledger.groups.firstWhere((g) => g.name == '演示').id;
@@ -819,26 +794,25 @@ void main() {
     );
     await mount(tester);
     expect(ledger.visible, isEmpty); // JP-01 is not a favourite.
-    await tester.tap(find.byKey(const ValueKey('server-filter')));
+    await tapPill(tester, 'server-filter-group');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('server-filter-group:$group')));
     await tester.pumpAndSettle();
-    final apply = find.byKey(const ValueKey('server-filter-apply'));
-    expect(tester.widget<AppButton>(apply).label, '显示 0 台');
-    expect(ledger.listState.groupFilter, isNull); // Draft only.
-    await tester.ensureVisible(apply);
-    await tester.tap(apply);
-    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('server-empty-clear-filters')),
+      findsOneWidget,
+    );
     expect(ledger.listState.filter, ServerFilter.favorites);
     expect(ledger.listState.groupFilter, group);
     expect(ledger.listState.search, 'JP-01');
     expect(ledger.listState.sort, ServerSort.updated);
     expect(ledger.visible, isEmpty);
-    await tester.tap(find.text('全部 1'));
+    expect(find.text('全部 1'), findsOneWidget);
+    await tapPill(tester, 'filter-cat-all');
     await tester.pumpAndSettle();
     expect(ledger.visible.single.name, 'JP-01');
 
-    await tester.tap(find.byKey(const ValueKey('server-sort')));
+    await tapPill(tester, 'server-sort');
     await tester.pumpAndSettle();
     await tester.tap(find.text('按名称排序').last);
     await tester.pumpAndSettle();
@@ -846,7 +820,8 @@ void main() {
     expect(ledger.listState.search, 'JP-01');
     expect(ledger.listState.sort, ServerSort.name);
 
-    await tester.tap(find.text('常用 0'));
+    expect(find.text('常用 0'), findsOneWidget);
+    await tapPill(tester, 'filter-cat-favorites');
     await tester.pumpAndSettle();
     expect(ledger.listState.filter, ServerFilter.favorites);
     expect(ledger.listState.groupFilter, group);
@@ -859,11 +834,12 @@ void main() {
     await mount(tester);
     expect(ledger.listState.filter, ServerFilter.all);
     expect(ledger.listState.sort, ServerSort.favorites);
-    await tester.tap(find.text('常用 2'));
+    expect(find.text('常用 2'), findsOneWidget);
+    await tapPill(tester, 'filter-cat-favorites');
     await tester.pumpAndSettle();
     final ids = ledger.visible.map((s) => s.id).toSet();
     expect(ids, hasLength(2));
-    await tester.tap(find.byKey(const ValueKey('server-sort')));
+    await tapPill(tester, 'server-sort');
     await tester.pumpAndSettle();
     await tester.tap(find.text('按名称排序'));
     await tester.pumpAndSettle();

@@ -428,7 +428,7 @@ void main() {
         ),
       );
       await mount(tester, ServerDetail(controller: ledger, id: 'fixture'));
-      final copy = find.byTooltip(en.serverCopyHost);
+      final copy = find.byKey(const ValueKey('server-primary-address'));
       await reveal(tester, copy);
       await tester.tap(copy);
       await tester.pumpAndSettle();
@@ -661,7 +661,7 @@ void main() {
     'open sort popup follows locale and applies only the selected stable value',
     (tester) async {
       await mount(tester, Scaffold(body: ServerList(controller: ledger)));
-      final sort = find.byTooltip(en.serverSort);
+      final sort = find.byKey(const ValueKey('server-sort'));
       await reveal(tester, sort);
       await tester.tap(sort);
       await tester.pumpAndSettle();
@@ -692,7 +692,7 @@ void main() {
       final name = find.byKey(const ValueKey('field-name'));
       await reveal(tester, name);
       await tester.enterText(name, 'User draft 原样');
-      final nameController = fieldController(tester, 'field-name');
+      final nameController = tester.widget<TextField>(name).controller!;
       final formState = tester.state(find.byType(ServerForm));
       final billing = find.byKey(const ValueKey('field-billing'));
       await reveal(tester, billing);

@@ -157,7 +157,14 @@ void main() {
             final l10n = AppLocalizations.of(
               tester.element(find.byType(ServerDetail)),
             );
-            final ssh = find.byKey(const ValueKey('server-ssh-settings'));
+            final ssh = find.byKey(
+              ValueKey(
+                state == _State.unconfigured
+                    ? 'server-ssh-settings'
+                    : 'server-ssh-configure-mini',
+              ),
+            );
+            final endpoint = find.byKey(const ValueKey('server-ssh-endpoint'));
             final host = find.byKey(const ValueKey('server-host-key'));
 
             Future<void> show(Finder target) async {
@@ -245,28 +252,31 @@ void main() {
                 whole(ssh, l10n.r22DetailSetup, words: true);
                 expect(spoken.label, contains(l10n.r22DetailSetup));
               } else {
-                whole(ssh, 'deploy@192.0.2.5:2222');
-                whole(
-                  ssh,
-                  '${l10n.r22DetailTarget} · ${l10n.r13ProxyVia('Office')}',
-                );
+                final target =
+                    'deploy@192.0.2.5:2222 · ${l10n.r13ProxyVia('Office')}';
+                whole(endpoint, target);
                 whole(ssh, l10n.r22DetailConfigure, words: true);
+                expect(spoken.label, contains(l10n.r22DetailConfigure));
+                final quick = find.byKey(const ValueKey('server-quick-ssh'));
                 expect(
                   tester.getBottomLeft(find.text('203.0.113.18')).dy,
-                  lessThan(tester.getTopLeft(ssh).dy),
+                  lessThan(tester.getTopLeft(endpoint).dy),
                 );
                 expect(
-                  tester.getBottomLeft(ssh).dy,
-                  lessThan(
-                    tester
-                        .getTopLeft(
-                          find.byKey(const ValueKey('server-quick-ssh')),
-                        )
-                        .dy,
-                  ),
+                  tester.getBottomLeft(endpoint).dy,
+                  lessThan(tester.getTopLeft(quick).dy),
                 );
-                expect(spoken.label, contains('deploy@192.0.2.5:2222'));
-                expect(spoken.label, contains(l10n.r13ProxyVia('Office')));
+                expect(
+                  tester.getBottomLeft(quick).dy,
+                  lessThan(tester.getTopLeft(ssh).dy),
+                );
+                await tester.ensureVisible(endpoint);
+                await tester.pumpAndSettle();
+                final endpointNode = tester
+                    .getSemantics(find.text(target))
+                    .getSemanticsData();
+                expect(endpointNode.label, contains(target));
+                expect(endpointNode.hasAction(ui.SemanticsAction.tap), isTrue);
               }
             }
             await capture('ssh');
@@ -299,9 +309,23 @@ void main() {
             if (width == 390 && scale == 1) {
               expect(tester.widget<AppRow>(host).child, isNull);
             }
+            final help = find.byWidgetPredicate(
+              (w) => w is AppHelpButton && w.title == l10n.r22DetailSecurity,
+            );
+            await tester.ensureVisible(help);
+            await tester.tap(help);
+            await tester.pumpAndSettle();
             expect(find.text(l10n.serverConnectionSafety), findsOneWidget);
+            Navigator.of(tester.element(find.text(l10n.serverConnectionSafety)))
+                .pop();
+            await tester.pumpAndSettle();
+            await show(host);
             await capture('host');
-            hostNode.owner!.performAction(hostNode.id, ui.SemanticsAction.tap);
+            final restoredNode = tester.getSemantics(hostInkFinder);
+            restoredNode.owner!.performAction(
+              restoredNode.id,
+              ui.SemanticsAction.tap,
+            );
             await tester.pumpAndSettle();
             expect(find.byType(HostTrustPage), findsOneWidget);
             Navigator.of(tester.element(find.byType(HostTrustPage))).pop();
@@ -309,7 +333,13 @@ void main() {
             await show(host);
             await tester.tap(host);
             await tester.pumpAndSettle();
-            expect(find.byType(HostTrustPage), findsOneWidget);
+            final page = tester.widget<HostTrustPage>(
+              find.byType(HostTrustPage),
+            );
+            final configured =
+                state == _State.firstUse || state == _State.trusted;
+            expect(page.filterHost, configured ? '192.0.2.5' : null);
+            expect(page.filterPort, configured ? 2222 : null);
             Navigator.of(tester.element(find.byType(HostTrustPage))).pop();
             await tester.pumpAndSettle();
             if (state != _State.archived) {

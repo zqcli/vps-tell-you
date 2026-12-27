@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:vps_tell_you/connections/terminal_scheme.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -215,6 +217,8 @@ void main() {
     for (final (width, scale, stacked) in <(double, double, bool)>[
       (320, 1, true),
       (320, 2, true),
+      (360, 1, false),
+      (375, 1, false),
       (390, 1, false),
       (390, 2, true),
       (440, 2, true),
@@ -224,9 +228,47 @@ void main() {
       ) async {
         final l10n = lookupAppLocalizations(Locale(locale));
         await mount(tester, locale, width, scale);
+        if (!stacked) {
+          final rows = tester
+              .widget<AppScaffold>(find.byType(AppScaffold))
+              .children
+              .whereType<AppSection>()
+              .expand((section) => section.children)
+              .cast<AppRow>();
+          expect(rows, hasLength(13));
+          final height = tester.getSize(find.byKey(rows.first.key!)).height;
+          expect(height, equals(48.0));
+          final heights = {
+            for (final row in rows)
+              row.title: tester.getSize(find.byKey(row.key!)).height,
+          };
+          expect(
+            heights.values,
+            everyElement(height),
+            reason: heights.toString(),
+          );
+          for (final row in rows) {
+            final finder = find.byKey(row.key!);
+            expect(row.subtitle, isNull, reason: row.title);
+            for (final text in [row.title, ?row.value]) {
+              expectTextFits(
+                tester,
+                find.descendant(of: finder, matching: find.text(text)),
+                text,
+                singleLine: true,
+                rowBounds: tester.getRect(finder),
+              );
+            }
+          }
+        }
         for (final (key, title, value) in <(String, String, String)>[
           ('settings-appearance', l10n.appearance, l10n.followSystem),
           ('language-setting', l10n.language, l10n.languageChinese),
+          (
+            'settings-terminal',
+            l10n.v2TerminalPreferences,
+            terminalSchemeChoice.value.name,
+          ),
           (
             'settings-notifications',
             l10n.r22DetailNotifications,

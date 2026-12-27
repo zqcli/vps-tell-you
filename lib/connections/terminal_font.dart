@@ -3,6 +3,17 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
 
+final ValueNotifier<double> terminalFontSize = _TerminalFontSize();
+
+class _TerminalFontSize extends ValueNotifier<double> {
+  _TerminalFontSize() : super(14);
+  @override
+  set value(double size) {
+    if (!size.isFinite) throw ArgumentError.value(size);
+    super.value = size.clamp(11.0, 20.0);
+  }
+}
+
 const terminalFontFamily = 'TerminalDejaVu';
 const terminalFontFallback = <String>[
   'Noto Sans Mono CJK SC',

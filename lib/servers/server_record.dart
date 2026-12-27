@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import '../core/net_address.dart';
@@ -68,6 +69,8 @@ class ServerRecord {
     this.spec = '',
     this.resources,
     this.notes = '',
+    this.panelUrl = '',
+    this._tags = const [],
     this.groupId,
     this.providerId,
     this.favorite = false,
@@ -82,6 +85,32 @@ class ServerRecord {
     this.revision = 0,
     this.isDemo = false,
   });
+  final String panelUrl;
+  final List<String> _tags;
+  List<String> get tags => _tags.isEmpty
+      ? const []
+      : List.unmodifiable({
+          for (final tag in _tags)
+            if (tag.trim().isNotEmpty) tag.trim(),
+        });
+  static bool validPanelUrl(String? url) {
+    if (url == null || url.isEmpty) return true;
+    if (url.length > 500 ||
+        RegExp(r'[\s\x00-\x1f\x7f\\]|%(?![a-fA-F0-9]{2})').hasMatch(url)) {
+      return false;
+    }
+    final uri = Uri.tryParse(url);
+    return uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.userInfo.isEmpty &&
+        !uri.hasQuery &&
+        !uri.hasFragment &&
+        uri.host.isNotEmpty &&
+        NetAddress.tryParse(uri.host) != null &&
+        uri.port > 0 &&
+        uri.port <= 65535;
+  }
+
   final String id, name, vendor, host, region, purpose, os, spec, notes;
   final String? groupId;
   final String? providerId;
@@ -160,6 +189,11 @@ class ServerRecord {
     if (resourceError != null) {
       return resourceError;
     }
+    if (!validPanelUrl(panelUrl) ||
+        tags.length > 10 ||
+        tags.any((tag) => tag.runes.length > 24 || tag.contains('\x00'))) {
+      return l10n.resourceInvalidFields;
+    }
     if (notes.length > 4000) {
       return l10n.notesTooLong;
     }
@@ -202,6 +236,8 @@ class ServerRecord {
     'spec': spec,
     'resources_json': resources?.encode(),
     'notes': notes,
+    'panel_url': panelUrl,
+    'tags_json': jsonEncode(tags),
     'group_id': groupId,
     'favorite': favorite ? 1 : 0,
     'billing': billing.name,
@@ -231,6 +267,10 @@ class ServerRecord {
         ? null
         : ServerResources.decode(row['resources_json'] as String),
     notes: row['notes'] as String,
+    panelUrl: row['panel_url'] as String? ?? '',
+    tags: row['tags_json'] == null
+        ? const []
+        : List<String>.from(jsonDecode(row['tags_json'] as String) as List),
     groupId: row['group_id'] as String?,
     favorite: row['favorite'] == 1,
     billing: BillingKind.values.byName(row['billing'] as String),

@@ -125,14 +125,14 @@ class AppMetricStrip extends StatelessWidget {
   TextStyle _labelStyle(AppPalette p) => TextStyle(
     fontSize: _labelSize,
     height: 1.3,
-    color: onGradient ? Colors.white.withValues(alpha: .85) : p.text2,
+    color: onGradient ? p.heroMuted : p.text2,
   );
 
   TextStyle _valueStyle(AppPalette p, Color? color) => TextStyle(
     fontSize: _valueSize,
     height: 1.3,
     fontWeight: FontWeight.w600,
-    color: onGradient ? Colors.white : (color ?? p.text),
+    color: onGradient ? p.heroFg : (color ?? p.text),
     fontFeatures: kTabularFigures,
   );
 
@@ -193,9 +193,7 @@ class AppMetricStrip extends StatelessWidget {
           width: axis == Axis.vertical ? .5 : null,
           height: axis == Axis.horizontal ? .5 : null,
           child: ColoredBox(
-            color: onGradient
-                ? Colors.white.withValues(alpha: .28)
-                : p.separator,
+            color: onGradient ? p.heroHairline : p.separator,
           ),
         );
 

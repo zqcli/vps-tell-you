@@ -36,6 +36,7 @@ class AppSearchField extends StatefulWidget {
     this.onSubmitted,
     this.focusNode,
     this.autofocus = false,
+    this.blur = false,
     this.margin = const EdgeInsets.symmetric(horizontal: 16),
   });
 
@@ -45,6 +46,11 @@ class AppSearchField extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
   final FocusNode? focusNode;
   final bool autofocus;
+
+  /// Blur the backdrop in liquid glass mode. Leave `false` for scrolling
+  /// search fields sitting on a flat page background; pass `true` when pinned
+  /// over scrolling content ([AppPinnedSearch]).
+  final bool blur;
 
   /// Outer margin (default 16 horizontally).
   final EdgeInsetsGeometry margin;
@@ -116,8 +122,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    // iOS 26: the field is a glass capsule; before that a rounded surface.
-    final liquid = context.glassStyle.isLiquid;
+    final liquid = widget.blur && context.glassStyle.isLiquid;
     final reduce = MediaQuery.disableAnimationsOf(context);
     final field = CupertinoSearchTextField(
       controller: _controller,
@@ -140,6 +145,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
         ? AppGlass(
             kind: AppGlassKind.control,
             borderRadius: AppGlass.capsule,
+            blur: widget.blur,
             child: field,
           )
         : field;
@@ -274,7 +280,7 @@ class AppSegmented<T extends Object> extends StatelessWidget {
     final adaptive = !compact && options.length >= 3;
     final horizontal = compact
         ? 9.0
-        : adaptive
+        : (adaptive || maxLines > 1)
         ? 3.0
         : 6.0;
     Widget label(MapEntry<T, String> option, double width) {
@@ -313,7 +319,7 @@ class AppSegmented<T extends Object> extends StatelessWidget {
 
     Widget control(double width) => CupertinoSlidingSegmentedControl<T>(
       // Give long labels like “Favorites” room before breaking a word.
-      proportionalWidth: adaptive && maxLines > 1,
+      proportionalWidth: maxLines > 1,
       groupValue: options.containsKey(value) ? value : null,
       backgroundColor: p.fill,
       thumbColor: p.segmentThumb,

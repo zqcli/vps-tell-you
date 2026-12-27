@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
+import 'package:vps_tell_you/core/ui/ui.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
@@ -82,7 +83,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('192.0.2.40'), findsWidgets);
       await expandFormSection(tester, 'server-hardware-expand');
-      final edit = find.text('编辑硬件');
+      final edit = find.widgetWithText(AppLinkButton, '编辑');
       await tester.ensureVisible(edit);
       await tester.pumpAndSettle();
       await tester.tap(edit);
@@ -125,7 +126,8 @@ void main() {
       expect(find.text('192.0.2.40'), findsNothing);
       // Returning from the shortcut keeps the hardware disclosure open.
       expect(edit, findsOneWidget);
-      await tester.ensureVisible(find.byKey(const ValueKey('hardware-ipv6')));
+      await tester.ensureVisible(find.text('manual-host.example'));
+      await tester.pumpAndSettle();
       expect(find.text('manual-host.example'), findsWidgets);
       expect(find.text('4 GiB'), findsWidgets);
       expect(find.text('80 GiB'), findsWidgets);

@@ -79,6 +79,11 @@ void main() {
             isFalse,
             reason: '${labels[i]}, $glass, selected $selected',
           );
+          expect(paragraph.textScaler.scale(12), 24);
+          expect(
+            tester.getSize(find.byKey(ValueKey('tab-$i'))).height,
+            greaterThanOrEqualTo(44),
+          );
         }
         expect(tester.takeException(), isNull);
       }

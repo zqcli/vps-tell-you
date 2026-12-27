@@ -1,5 +1,28 @@
 {
   "@@locale": "zh",
+  "v2FxDisplayModeTitle": "多币种显示方式",
+  "v2FxModeConvertedWithOriginal": "自动转换并标注原币",
+  "v2FxModeConvertedOnly": "仅显示转换后币种",
+  "v2FxModeOriginalOnly": "仅显示原币",
+  "v2FxAutoUpdate": "启动时自动更新汇率",
+  "v2FxRefreshNow": "刷新汇率",
+  "v2FxRefreshing": "正在获取汇率…",
+  "v2FxUpdated": "已更新公开汇率",
+  "v2FxRefreshFailed": "获取汇率失败，已保留本地缓存",
+  "v2FxRefreshFailedNoCache": "获取汇率失败，当前暂无可用汇率",
+  "v2FxSavedReloadFailed": "汇率已保存，但重新读取失败，请重试",
+  "v2FxDiscardDraftConfirm": "你有未保存的手动汇率修改，刷新将用公开汇率替换，是否继续？",
+  "v2FxSaveConflictConfirm": "编辑期间汇率已更新，保存将用当前表单覆盖最新汇率，是否继续？",
+  "v2FxOverviewSource": "{source} · {date}",
+  "@v2FxOverviewSource": {"placeholders":{"source":{"type":"String"},"date":{"type":"String"}}},
+  "v2FxSourcePublic": "公开自动汇率",
+  "v2FxSourceManual": "手动参考汇率",
+  "v2FxSourceNone": "尚未获取汇率",
+  "v2FxStatusLine": "{source} · {date}",
+  "@v2FxStatusLine": {"placeholders":{"source":{"type":"String"},"date":{"type":"String"}}},
+  "v2FxManualOverride": "手动编辑参考汇率",
+  "v2FxRatesPreview": "当前汇率（对 CNY）",
+  "v2FxNotConfiguredShort": "点「刷新汇率」自动获取全部 10 种币种汇率",
   "r25RowMonthly": "/月",
   "r25RowToday": "今天",
   "r25RowTomorrow": "明天",
@@ -367,7 +390,7 @@
   "backupSelectionCancelled": "已取消选择备份。",
   "backupReadInvalid": "读取或校验失败。请选择格式 v1 或 v2、10 MiB 以内的完整 JSON 台账备份；现有数据未改动。",
   "restoreEmptyLedgerQuestion": "恢复到当前空台账？",
-  "restoreConfirmation": "{p0}\n保留原始 ID、金额和付款撤销状态；替换手动参考汇率。备注、连接、安全资料和提醒规则不恢复，导入服务器的提醒保持关闭。恢复不会连接或续费服务器。",
+  "restoreConfirmation": "{p0}\n保留原始 ID、金额和付款撤销状态；替换参考汇率。备注、连接、安全资料和提醒规则不恢复，导入服务器的提醒保持关闭。恢复不会连接或续费服务器。",
   "@restoreConfirmation": {
     "placeholders": {
       "p0": {
@@ -405,7 +428,7 @@
   },
   "ledgerBackupRestore": "台账备份与恢复",
   "plainJsonVersion": "明文 JSON · 格式 v2",
-  "backupContentsWarning": "包含服务器名称、厂商、地址、地区、用途、系统、规格、硬件信息、分组、金额、日期、付款和手动汇率。文件未加密，请妥善保管，只分享到可信位置。上述字段若填写了敏感内容，也会随文件导出。",
+  "backupContentsWarning": "包含服务器名称、厂商、地址、地区、用途、系统、规格、硬件信息、分组、金额、日期、付款和参考汇率。文件未加密，请妥善保管，只分享到可信位置。上述字段若填写了敏感内容，也会随文件导出。",
   "notIncluded": "不包含：",
   "generateBackupPreview": "生成导出预览",
   "exportPreview": "导出预览",
@@ -430,7 +453,7 @@
       }
     }
   },
-  "restoreContentsHelp": "仅导入台账记录和手动汇率；上方所列内容不在备份内。",
+  "restoreContentsHelp": "仅导入台账记录和参考汇率；上方所列内容不在备份内。",
   "restoreToEmptyLedger": "恢复到空台账",
   "appearance": "外观",
   "followSystem": "跟随系统",
@@ -440,7 +463,7 @@
   "r11AppSlogan": "每台 VPS，心里有数",
   "manageGroups": "分组管理",
   "archivedRecords": "已归档记录",
-  "currenciesReferenceRates": "币种与参考汇率",
+  "currenciesReferenceRates": "币种与汇率",
   "notSet": "未设置",
   "backupExclusionsSummary": "不含凭据与主机信任 · 未加密 JSON",
   "about": "关于",
@@ -532,8 +555,8 @@
   "financeFuturePeriod": "尚未开始的周期",
   "financeEndedPeriod": "已结束的周期",
   "financeCurrentPeriod": "当前周期",
-  "financeFxTitle": "币种与参考汇率",
-  "financeFxScope": "汇率手动填写，仅供折算，不联网获取。",
+  "financeFxTitle": "币种与汇率",
+  "financeFxScope": "可自动获取公开汇率，也可手动填写参考汇率。启动时自动更新可关闭。汇率仅供折算，不改变原始记录。",
   "financeDisplayCurrency": "合计显示币种",
   "financeUsdRate": "1 USD = 多少 CNY",
   "financeEurRate": "1 EUR = 多少 CNY",
@@ -883,7 +906,7 @@
       }
     }
   },
-  "financeFxSource": "手动汇率 · {date} · 非实时报价",
+  "financeFxSource": "参考汇率 · {date} · 非实时报价",
   "@financeFxSource": {
     "placeholders": {
       "date": {
@@ -1019,7 +1042,7 @@
       }
     }
   },
-  "financeFxOverview": "手动汇率 · {date}",
+  "financeFxOverview": "参考汇率 · {date}",
   "@financeFxOverview": {
     "placeholders": {
       "date": {
@@ -3316,7 +3339,7 @@
   "r11AboutLicense": "许可证",
   "r11AboutOpenSource": "开源组件",
   "r11AboutRepoCopied": "已复制源代码地址",
-  "r11AboutFootnote": "免费开源：无广告、无内购、无需账号。台账只保存在本机；应用会下载公开的提供商目录，只有在你发起 SSH、SFTP 或 TCP 连接时才会联网连接到你指定的地址。",
+  "r11AboutFootnote": "免费开源：无广告、无内购、无需账号。台账只保存在本机。应用可下载公开的提供商目录和参考汇率，两者均可关闭启动时自动更新。汇率也可手动填写，仅供折算，不改变原始记录。SSH、SFTP 和 TCP 连接仅由你发起。",
   "r11AboutTrademark": "提供商的名称和 Logo 归各自所有者所有，仅用于识别。",
   "r11ChangelogUnavailable": "无法读取更新记录。",
   "r11LicenseUnavailable": "无法读取许可证文本。",
@@ -3346,12 +3369,12 @@
   "r11OssAboutLocalAuth": "Face ID、指纹和设备密码验证",
   "r11OssAboutDartssh2": "SSH 与 SFTP 客户端",
   "r11OssAboutXterm": "终端界面",
-  "r11OssAboutCrypto": "哈希与摘要",
+  "r11OssAboutCrypto": "哈希、摘要与备份加密",
   "r11OssAboutFileSelector": "系统文件选择与保存",
   "r11OssAboutTimezone": "时区数据库",
   "r11OssAboutFlutterTimezone": "读取设备时区",
   "r11OssAboutSharePlus": "系统分享面板",
-  "r11OssAboutHttp": "下载提供商目录",
+  "r11OssAboutHttp": "下载提供商目录和公开汇率",
   "r11OssAboutXml": "解析 XML",
   "r11OssAboutLocalNotifications": "到期提醒的本地通知",
   "r11OssAboutDejaVu": "终端等宽字体",
@@ -3555,6 +3578,261 @@
     "placeholders": {
       "p0": {
         "type": "int"
+      }
+    }
+  },
+  "v2TabLedger": "账本",
+  "v2TabOps": "运维",
+  "v2NavManage": "管理",
+  "v2NavReminders": "提醒日程",
+  "v2FilterViewFlat": "平铺",
+  "v2FilterViewGrouped": "分组",
+  "v2FilterDueSchedule": "到期日程",
+  "v2FilterAllTags": "全部标签",
+  "v2FilterTag": "标签",
+  "v2ClearDemo": "清除演示数据",
+  "v2ClearDemoTitle": "清除演示数据？",
+  "v2ClearDemoMessage": "将移除全部演示服务器及自动创建的空演示分组，不会删除真实记录或用户自建分组。",
+  "v2ClearDemoDone": "已清除演示数据",
+  "v2ArchivePermanentDelete": "彻底删除",
+  "v2ArchiveDeleteTitle": "彻底删除「{name}」？",
+  "@v2ArchiveDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "v2ArchiveDeleteMessage": "此操作将永久删除该本地记录及其关联的付款、提醒和 SSH 配置，不可恢复。远端服务与扣费不受影响。",
+  "v2ArchiveDeleted": "已彻底删除",
+  "v2SmartAddressLabel": "主地址",
+  "v2SmartAddressHint": "自动识别 IPv4、IPv6 或主机名",
+  "v2MoreAddresses": "全部地址（IPv4 / IPv6 / 主机名）",
+  "v2PanelUrlLabel": "厂商面板链接",
+  "v2PanelUrlHint": "https://panel.example.com",
+  "v2PanelUrlInvalid": "请输入有效的 http:// 或 https:// 网址",
+  "v2PanelUrlCopy": "复制面板链接",
+  "v2PanelUrlCopied": "已复制面板链接",
+  "v2TagsLabel": "标签",
+  "v2TagsHint": "用逗号分隔，例如 CN2, 建站, 传家宝",
+  "v2HardwareSpecs": "硬件规格",
+  "v2DirectSsh": "直连 SSH",
+  "v2CustomConnect": "自定义连接",
+  "v2QuickConnect": "快速连接",
+  "v2OpsQuickActions": "快捷工具",
+  "v2OpsPinnedServers": "快速直连",
+  "v2OpsSecurityHub": "连接与安全中心",
+  "v2OpsSftpConnect": "独立 SFTP 文件管理",
+  "v2OpsSftpHint": "选择已配置 SSH 的服务器浏览与编辑文件",
+  "v2OpsNoConfiguredServers": "暂无已配置 SSH 的服务器",
+  "v2OpsNoConfiguredHint": "在服务器详情中配置 SSH 后即可一键直连",
+  "v2OpsHostTrustCount": "已信任 {count} 台主机",
+  "@v2OpsHostTrustCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2OpsCredentialCount": "{count} 条凭据",
+  "@v2OpsCredentialCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2OpsProxyCount": "{count} 条代理",
+  "@v2OpsProxyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2SshSaveToServer": "同步保存到此服务器的 SSH 配置",
+  "v2SshNewCredential": "新建凭据并选用…",
+  "v2TerminalDisconnectedBanner": "会话已断开：{reason}",
+  "@v2TerminalDisconnectedBanner": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "v2TerminalReconnect": "重新连接",
+  "v2TerminalFontSize": "终端字号",
+  "v2TerminalFontSizeValue": "{size} pt",
+  "@v2TerminalFontSizeValue": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "v2TerminalPreferences": "终端显示偏好",
+  "v2TerminalPreferencesSubtitle": "配色、字号与智能高亮（自动保存）",
+  "v2SnippetTrayTitle": "命令片段与草稿",
+  "v2SnippetQuickInsert": "填入草稿",
+  "v2PowerSheetTitle": "电源控制 · {action}",
+  "@v2PowerSheetTitle": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "v2PowerConfirmNameHint": "输入「{target}」以确认执行",
+  "@v2PowerConfirmNameHint": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "v2PowerTargetServer": "目标服务器",
+  "v2PowerTargetEndpoint": "实际连接",
+  "v2PowerCommandPreview": "执行命令",
+  "v2SftpBookmarks": "常用路径",
+  "v2SftpBookmarkAdd": "收藏当前目录",
+  "v2SftpBookmarkRemove": "取消收藏",
+  "v2SftpMultiSelect": "多选",
+  "v2SftpSelectedCount": "已选 {count} 项",
+  "@v2SftpSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2SftpBatchDelete": "删除所选",
+  "v2SftpBatchDeleteConfirm": "确定永久删除已选的 {count} 项远端文件或目录？",
+  "@v2SftpBatchDeleteConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2LedgerTabOverview": "概览",
+  "v2LedgerTabCalendar": "日历",
+  "v2LedgerTabPayments": "付款",
+  "v2LedgerTabValuation": "估值",
+  "v2LedgerHealthIssues": "{count} 项账务待完善",
+  "@v2LedgerHealthIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2PayConfirmButton": "确认已付款 · 续至 {date}",
+  "@v2PayConfirmButton": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "v2PayFillReference": "填入标价 {amount}",
+  "@v2PayFillReference": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "v2PayShowVoided": "显示已撤销",
+  "v2CalcLiveTitle": "实时剩余价值",
+  "v2CalcTabBasic": "基础估值",
+  "v2CalcTabTransfer": "转让报价试算",
+  "v2CalcHintEnterPrice": "输入续费金额即刻实时计算",
+  "v2FxOtherCurrencies": "扩展币种参考汇率（对 CNY）",
+  "v2FxCurrencyRate": "1 {currency} 折合 CNY",
+  "@v2FxCurrencyRate": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "v2ReminderDefaultTitle": "全局默认提醒模板",
+  "v2ReminderDefaultSubtitle": "新建预付服务器时自动套用",
+  "v2ReminderBatchOn": "全部开启",
+  "v2ReminderBatchOff": "全部关闭",
+  "v2ReminderServerList": "按服务器管理提醒",
+  "v2BackupModePlain": "明文 JSON",
+  "v2BackupModeEncrypted": "口令加密",
+  "v2BackupPassword": "加密口令",
+  "v2BackupPasswordConfirm": "确认口令",
+  "v2BackupPasswordMismatch": "两次输入的口令不一致",
+  "v2BackupPasswordTooShort": "口令至少需要 6 位字符",
+  "v2BackupEnterPassword": "输入解密口令",
+  "v2BackupWrongPassword": "口令错误或文件已损坏",
+  "v2BackupIncludeTitle": "附加导出内容（不含任何私钥/密码）",
+  "v2BackupIncludeNotes": "服务器与付款备注",
+  "v2BackupIncludeSnippets": "命令片段",
+  "v2BackupIncludeSsh": "SSH 连接配置与面板链接（主机/端口/用户名/URL）",
+  "v2BackupIncludeReminders": "提醒规则",
+  "v2BackupIncludePrefs": "应用偏好与 SFTP 书签（含远程路径）",
+  "v2BackupRestoreMode": "恢复方式",
+  "v2BackupRestoreEmpty": "仅空台账",
+  "v2BackupRestoreMerge": "合并导入",
+  "v2BackupRestoreOverwrite": "清空覆盖",
+  "v2BackupRestoreOverwriteConfirm": "将清空当前本地台账记录并以备份覆盖。本地凭据库不受影响，操作不可撤销。",
+  "v2BackupRestoreMerged": "已合并导入 {inserted} 项，跳过 {skipped} 项重复或冲突记录",
+  "@v2BackupRestoreMerged": {
+    "placeholders": {
+      "inserted": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "v2BackupHelpTitle": "备份安全边界说明",
+  "v2HelpInfoTitle": "说明",
+  "v2Copy": "复制",
+  "v2Copied": "已复制",
+  "v2Open": "打开",
+  "v2Close": "关闭",
+  "v2Edit": "编辑",
+  "v2Done": "完成",
+  "v2HostKeyFiltered": "当前服务器主机信任",
+  "v2HostKeyShowAll": "查看全部受信任主机",
+  "v2CalendarToday": "回到本月",
+  "v2CalendarOverdueBanner": "{count} 台服务器待复核或已逾期",
+  "@v2CalendarOverdueBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2PayRecordQuick": "记一笔",
+  "v2PayPeriodSummary": "{period}实付 · {count} 笔",
+  "@v2PayPeriodSummary": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2CalcMoreDates": "更多日期选项（起算日 / 评估日）",
+  "v2CalcTransferExpand": "进阶：转让报价与手续费试算",
+  "v2CalcTransferHint": "按报价、溢价或折价计算买家实付与卖家实得",
+  "v2CalcQuoteCurrencyReset": "展示币种已由 {from} 切换为 {to}，原报价金额已清空，请按新币种重新输入。",
+  "@v2CalcQuoteCurrencyReset": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
       }
     }
   }

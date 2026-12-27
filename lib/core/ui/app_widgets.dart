@@ -21,6 +21,7 @@ class AppCard extends StatelessWidget {
     this.margin = const EdgeInsets.symmetric(horizontal: 16),
     this.onTap,
     this.color,
+    this.subtle = false,
   });
 
   final Widget child;
@@ -37,17 +38,27 @@ class AppCard extends StatelessWidget {
   /// Background override (defaults to the surface colour).
   final Color? color;
 
+  /// Uses [AppPalette.surfaceSubtle] without drop shadow (ideal for nested blocks).
+  final bool subtle;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final radius = BorderRadius.circular(AppRadius.card);
     final content = Padding(padding: padding, child: child);
-    final card = Material(
-      color: color ?? p.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.card),
+    final card = Container(
+      decoration: BoxDecoration(
+        color: color ?? (subtle ? p.surfaceSubtle : p.surface),
+        borderRadius: radius,
+        border: Border.all(color: p.border, width: 1),
+        boxShadow: subtle ? const [] : p.cardShadow,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+      ),
     );
     return Padding(
       padding: margin,

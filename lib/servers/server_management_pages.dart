@@ -234,6 +234,24 @@ class ArchivePage extends StatelessWidget {
     }
   }
 
+  Future<void> deletePermanently(BuildContext context, ServerRecord s) async {
+    final l10n = context.l10n;
+    final ok = await showAppConfirm(
+      context,
+      title: l10n.v2ArchiveDeleteTitle(s.name),
+      message: l10n.v2ArchiveDeleteMessage,
+      action: l10n.v2ArchivePermanentDelete,
+      dangerous: true,
+    );
+    if (!ok || !context.mounted) return;
+    try {
+      await controller.permanentlyDeleteArchivedServer(s);
+      if (context.mounted) showAppToast(context, l10n.v2ArchiveDeleted);
+    } catch (error) {
+      if (context.mounted) showFailure(context, error);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
@@ -267,16 +285,93 @@ class ArchivePage extends StatelessWidget {
                     );
                   }
                   final s = controller.archived[i];
-                  return AppRow(
-                    icon: Icons.inventory_2_outlined,
-                    title: s.name,
-                    subtitle:
-                        '${serverProviderLabel(context, controller, s)} · ${controller.groupName(s.groupId)}',
-                    trailing: AppLinkButton(
-                      label: l10n.restoreRecord,
-                      onPressed: controller.canMutate
-                          ? () => restore(context, s)
-                          : null,
+                  final subtitle =
+                      '${serverProviderLabel(context, controller, s)} · ${controller.groupName(s.groupId)}';
+                  final p = context.palette;
+                  final actions = Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      AppLinkButton(
+                        label: l10n.restoreRecord,
+                        onPressed: controller.canMutate
+                            ? () => restore(context, s)
+                            : null,
+                      ),
+                      IconButton(
+                        key: ValueKey('archive-delete-${s.id}'),
+                        tooltip: l10n.v2ArchivePermanentDelete,
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(
+                          minWidth: 40,
+                          minHeight: 40,
+                        ),
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          size: 20,
+                          color: p.red,
+                        ),
+                        onPressed: controller.canMutate
+                            ? () => deletePermanently(context, s)
+                            : null,
+                      ),
+                    ],
+                  );
+                  final info = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        s.name,
+                        style: TextStyle(
+                          fontSize: 16,
+                          height: 1.3,
+                          color: p.text,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.35,
+                          color: p.text2,
+                        ),
+                      ),
+                    ],
+                  );
+                  return AppRow.custom(
+                    leading: const AppRowIcon(
+                      icon: Icons.inventory_2_outlined,
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        final scale = MediaQuery.textScalerOf(context).scale(1);
+                        final stack =
+                            scale > 1.25 || box.maxWidth < 290 * scale;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: stack
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    info,
+                                    const SizedBox(height: 6),
+                                    actions,
+                                  ],
+                                )
+                              : Row(
+                                  children: [
+                                    Expanded(child: info),
+                                    const SizedBox(width: 8),
+                                    actions,
+                                  ],
+                                ),
+                        );
+                      },
                     ),
                   );
                 },

@@ -167,6 +167,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(last, findsOneWidget);
+        expect(last.hitTestable(), findsOneWidget);
         expect(find.byType(AppGroupedRow).evaluate().length, lessThan(40));
         expect(tester.takeException(), isNull);
       },

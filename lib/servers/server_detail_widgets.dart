@@ -38,12 +38,14 @@ class DetailDisclosure extends StatefulWidget {
     required this.rowKey,
     required this.title,
     this.summary = const [],
-    required this.builder,
-  });
+    this.builder,
+    this.childrenBuilder,
+  }) : assert(builder != null || childrenBuilder != null);
   final Key rowKey;
   final String title;
   final List<String> summary;
-  final WidgetBuilder builder;
+  final WidgetBuilder? builder;
+  final List<Widget> Function(BuildContext)? childrenBuilder;
 
   @override
   State<DetailDisclosure> createState() => _DetailDisclosureState();
@@ -97,7 +99,9 @@ class _DetailDisclosureState extends State<DetailDisclosure> {
           ),
         ),
       ),
-      if (expanded) widget.builder(context),
+      if (expanded && widget.builder != null) widget.builder!(context),
+      if (expanded && widget.childrenBuilder != null)
+        ...widget.childrenBuilder!(context),
     ],
   );
 }

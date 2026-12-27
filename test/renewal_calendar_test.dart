@@ -4,8 +4,10 @@ import 'package:vps_tell_you/core/app_theme.dart';
 import 'package:vps_tell_you/core/ui/ui.dart';
 import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
+import 'package:vps_tell_you/finance/finance_cards.dart';
 import 'package:vps_tell_you/finance/finance_detail_pages.dart';
 import 'package:vps_tell_you/finance/finance_models.dart';
+import 'package:vps_tell_you/finance/finance_page.dart';
 import 'package:vps_tell_you/finance/finance_widgets.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
@@ -66,6 +68,7 @@ void main() {
       find.byKey(ValueKey('renewal-$id-$date'));
   Future<void> mount(
     WidgetTester tester, {
+    bool fromLedger = false,
     LedgerDate? month,
     String language = 'en',
     double scale = 1,
@@ -85,7 +88,9 @@ void main() {
               .copyWith(textScaler: TextScaler.linear(scale)),
           child: child!,
         ),
-        home: RenewalsPage(controller: ledger, groupId: 'g', month: month),
+        home: fromLedger
+            ? FinancePage(controller: ledger)
+            : RenewalsPage(controller: ledger, groupId: 'g', month: month),
       ),
     );
     await tester.pumpAndSettle();
@@ -97,6 +102,32 @@ void main() {
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'ledger calendar opens the selected group directly in month view',
+    (tester) async {
+      await mount(tester, fromLedger: true);
+      await tap(tester, find.byKey(const ValueKey('finance-group-pill')));
+      await tap(tester, find.byKey(const ValueKey('finance-group-g')));
+      await tap(tester, find.text('Calendar').first);
+      expect(
+        find.byKey(const ValueKey('ledger-renewal-calendar')),
+        findsOneWidget,
+      );
+      expect(find.byType(RenewalsPage), findsNothing);
+      await tap(tester, day(jan));
+      expect(find.text(r'$12.00 USD'), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('calendar-month-1')));
+      await tap(tester, day(feb));
+      expect(find.text(r'$24.00 USD'), findsOneWidget);
+      for (final id in ['monthly', 'annual', 'other']) {
+        expect(
+          find.byKey(ValueKey('calendar-event-$id-$feb')),
+          id == 'other' ? findsNothing : findsOneWidget,
+        );
+      }
+    },
+  );
 
   testWidgets(
     '30 days span three months; day filter keeps scope total, expired review and projection sheet',
@@ -198,6 +229,69 @@ void main() {
       await tap(tester, find.text('清除选日'));
       expect(find.byType(FinanceTotalView), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '30-day shortcut ignores the saved sixth-month date but keeps the group',
+    (tester) async {
+      await mount(tester, fromLedger: true);
+      await tap(tester, find.byKey(const ValueKey('finance-group-pill')));
+      await tap(tester, find.byKey(const ValueKey('finance-group-g')));
+      await tap(tester, find.text('Calendar'));
+      await tap(tester, find.byKey(const ValueKey('calendar-month-5')));
+      const june = LedgerDate(2027, 6, 30);
+      await tap(tester, day(june));
+      expect(find.text('2027-06-30 · 1 renewal'), findsOneWidget);
+      await tap(tester, find.text('Overview'));
+      await tap(tester, find.text('Due <30d'));
+      expect(find.byType(RenewalsPage), findsOneWidget);
+      expect(find.text(r'$48.00 USD'), findsOneWidget);
+      for (final (id, date) in [
+        ('monthly', jan),
+        ('monthly', feb),
+        ('annual', feb),
+        ('last', march),
+      ]) {
+        expect(event(id, date), findsOneWidget);
+      }
+      expect(event('other', feb), findsNothing);
+      expect(event('outside', march.addDays(1)), findsNothing);
+      await tap(tester, find.byKey(const ValueKey('app-nav-back')));
+      await tap(tester, find.text('Calendar'));
+      expect(find.text('June 2027'), findsOneWidget);
+      expect(find.text('2027-06-30 · 1 renewal'), findsOneWidget);
+      expect(tester.widget<Semantics>(day(june)).properties.selected, isTrue);
+    },
+  );
+
+  testWidgets(
+    'embedded ledger calendar builds only visible rows for 120 renewals',
+    (tester) async {
+      ledger.records = [
+        for (var i = 0; i < 120; i++)
+          server('node${i.toString().padLeft(3, '0')}', jan),
+      ];
+      await mount(tester, fromLedger: true);
+      await tap(tester, find.text('Calendar'));
+      expect(find.text('×120'), findsOneWidget);
+      final rows = find.byType(FinanceRenewalRow);
+      expect(rows.evaluate().length, inExclusiveRange(0, 40));
+      final last = find.byKey(ValueKey('calendar-event-node119-$jan'));
+      expect(last, findsNothing);
+      await tester.scrollUntilVisible(
+        last,
+        700,
+        scrollable: find.byType(Scrollable).first,
+        maxScrolls: 100,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: last, matching: find.text('node119')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(rows.evaluate().length, inExclusiveRange(0, 40));
+      expect(find.text('node000'), findsNothing);
     },
   );
 

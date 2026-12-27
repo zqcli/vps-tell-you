@@ -303,6 +303,29 @@ void main() {
             ),
           );
           expect(barGlass.kind, AppGlassKind.floating);
+          expect(barGlass.blur, isTrue);
+          final palette = tester.element(find.byType(AppTabBar)).palette;
+          expect(barGlass.tint, palette.barBg);
+          expect(barGlass.tint!.a, lessThan(1));
+          final shadow = tester.widget<DecoratedBox>(
+            find
+                .descendant(
+                  of: find.byType(AppTabBar),
+                  matching: find.byType(DecoratedBox),
+                )
+                .first,
+          );
+          expect(
+            (shadow.decoration as BoxDecoration).boxShadow,
+            palette.floatingShadow,
+          );
+          expect(
+            find.descendant(
+              of: find.byType(AppTabBar),
+              matching: find.byType(BackdropFilter),
+            ),
+            findsOneWidget,
+          );
 
           // Settings tab: scroll to the end; the last section must end
           // above the bar.

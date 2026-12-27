@@ -330,7 +330,9 @@ void main() {
     final serversAfter = await db!.query('servers', orderBy: 'id');
     expect(serversAfter, hasLength(serversBefore.length));
     for (var i = 0; i < serversAfter.length; i++) {
-      final old = Map.of(serversBefore[i]);
+      final old = Map.of(serversBefore[i])
+        ..['panel_url'] = ''
+        ..['tags_json'] = '[]';
       final now = Map.of(serversAfter[i]);
       expect(now.remove('package_id'), isNull);
       expect(now.remove('package_snapshot'), isNull);

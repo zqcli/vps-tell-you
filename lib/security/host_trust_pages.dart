@@ -19,14 +19,30 @@ const _hostKeyTypes = [
 ];
 
 class HostTrustPage extends StatelessWidget {
-  const HostTrustPage({super.key, required this.ledger});
+  const HostTrustPage({
+    super.key,
+    required this.ledger,
+    this.filterHost,
+    this.filterPort,
+  });
   final LedgerController ledger;
+  final String? filterHost;
+  final int? filterPort;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: ledger.security,
     builder: (context, _) {
       final l10n = context.l10n;
       final security = ledger.security;
+      final filtered = filterHost != null
+          ? security.hostTrusts
+                .where(
+                  (pin) =>
+                      pin.host == filterHost &&
+                      (filterPort == null || pin.port == filterPort),
+                )
+                .toList()
+          : security.hostTrusts;
       final addHost = security.busy || security.needsReload
           ? null
           : () => Navigator.push<void>(
@@ -34,7 +50,9 @@ class HostTrustPage extends StatelessWidget {
               MaterialPageRoute(builder: (_) => HostTrustForm(ledger: ledger)),
             );
       return AppScaffold(
-        title: l10n.securityTrustedHosts,
+        title: filterHost != null
+            ? l10n.v2HostKeyFiltered
+            : l10n.securityTrustedHosts,
         actions: [
           AppNavButton.icon(
             Icons.add_rounded,
@@ -44,12 +62,8 @@ class HostTrustPage extends StatelessWidget {
           ),
         ],
         children: [
-          AppBanner(
-            icon: Icons.info_outline_rounded,
-            text: l10n.securityHostTrustNotice,
-          ),
           SecurityNotice(controller: security),
-          if (security.hostTrusts.isEmpty)
+          if (filtered.isEmpty)
             AppEmptyState(
               icon: Icons.verified_user_outlined,
               message: l10n.securityNoTrustedHosts,
@@ -59,9 +73,20 @@ class HostTrustPage extends StatelessWidget {
                   icon: Icons.add_rounded,
                   onPressed: addHost,
                 ),
+                if (filterHost != null && security.hostTrusts.isNotEmpty)
+                  AppButton(
+                    label: l10n.v2HostKeyShowAll,
+                    kind: AppButtonKind.plain,
+                    onPressed: () => Navigator.pushReplacement<void, void>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => HostTrustPage(ledger: ledger),
+                      ),
+                    ),
+                  ),
               ],
             ),
-          for (final pin in security.hostTrusts)
+          for (final pin in filtered)
             AppSection(
               children: [
                 AppRow(

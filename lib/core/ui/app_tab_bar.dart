@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../app_palette.dart';
@@ -15,33 +14,13 @@ class AppTabItem {
     required this.label,
   });
 
-  /// Glyph while the tab is not selected.
   final IconData icon;
-
-  /// Glyph while the tab is selected (usually the filled variant).
   final IconData selectedIcon;
   final String label;
 }
 
-/// Floating tab bar with an animated accent behind the selected icon.
-/// [AppGlass] chooses the appropriate translucent finish.
-///
-/// * The lens is a pill that slides to the new tab on a spring: its leading
-///   edge moves on a stiffer spring than the trailing one, so it stretches
-///   along the direction of travel, overshoots slightly and settles (~0.4 s).
-/// * Press and drag across the bar to scrub the lens between tabs. Every tab
-///   that is passed gives a selection haptic; the tab under the finger is
-///   selected on release. While pressed the lens "lifts" (grows, gets a rim).
-/// * Icon and label colours follow the lens continuously (accent under the
-///   lens, neutral elsewhere).
-/// * With Reduce Motion (`MediaQuery.disableAnimations`) the lens jumps – no
-///   spring, stretch or lift.
-///
-/// The animation is driven by controllers that only repaint this bar; the
-/// parent is not rebuilt per frame. Tabs are keyed `ValueKey('tab-$i')`.
-///
-/// [onSelect] is also called for the already selected tab (re-tap), so the
-/// owner can scroll its page to the top.
+/// Floating destinations. Only the background tracks a drag; glyphs, labels
+/// and accessibility selection always follow the page shown by the owner.
 class AppTabBar extends StatefulWidget {
   const AppTabBar({
     super.key,
@@ -52,288 +31,118 @@ class AppTabBar extends StatefulWidget {
 
   final List<AppTabItem> items;
   final int selected;
+
+  /// Includes re-taps so the owner can scroll the current page to the top.
   final ValueChanged<int> onSelect;
 
   @override
   State<AppTabBar> createState() => AppTabBarState();
 }
 
-/// Damped spring integrated by hand (a unit-mass oscillator), so the target
-/// can change on every frame – during a scrub – without restarting anything
-/// and with velocity kept.
-class _Spring {
-  _Spring(this.x) : target = x;
-
-  double x;
-  double v = 0;
-  double target;
-  double _k = 200;
-  double _c = 2 * math.sqrt(200);
-
-  void configure(double stiffness, double ratio) {
-    _k = stiffness;
-    _c = 2 * ratio * math.sqrt(stiffness);
-  }
-
-  bool get settled => (x - target).abs() < 1e-3 && v.abs() < 2e-2;
-
-  void snap() {
-    x = target;
-    v = 0;
-  }
-
-  void step(double dt) {
-    // Semi-implicit Euler in small steps: stable for these stiffnesses.
-    var left = dt;
-    while (left > 0) {
-      final h = math.min(left, 1 / 240);
-      v += (-_k * (x - target) - _c * v) * h;
-      x += v * h;
-      left -= h;
-    }
-  }
-}
-
-/// Lens geometry: edges in tab-index units plus the "lift" of a held lens.
-/// Notifies once per animation frame; only the bar's painter and its cells
-/// listen, nothing above it is rebuilt.
-class _LensModel extends ChangeNotifier {
-  _LensModel(double at)
-    : start = _Spring(at),
-      end = _Spring(at),
-      lift = _Spring(0);
-
-  final _Spring start, end, lift;
-
-  double get centre => (start.x + end.x) / 2;
-  bool get settled => start.settled && end.settled && lift.settled;
-
-  void step(double dt) {
-    start.step(dt);
-    end.step(dt);
-    lift.step(dt);
-    if (settled) {
-      start.snap();
-      end.snap();
-      lift.snap();
-    }
-    notifyListeners();
-  }
-
-  void jump() {
-    start.snap();
-    end.snap();
-    lift.snap();
-    notifyListeners();
-  }
-}
-
 class AppTabBarState extends State<AppTabBar>
     with SingleTickerProviderStateMixin {
-  // Leading edges move on the fast spring, trailing ones on the slow spring:
-  // the lens stretches along the direction of travel, then settles.
-  static const _fastStiffness = 300.0, _fastRatio = .72;
-  static const _slowStiffness = 170.0, _slowRatio = .86;
-  // While the finger holds the lens it follows almost directly.
-  static const _trackLead = 3200.0, _trackTrail = 1500.0, _trackRatio = .8;
-  static const _liftStiffness = 420.0, _liftRatio = .6;
-
-  /// Finger travel before a press turns into a scrub.
-  static const _scrubSlop = 6.0;
-
-  late final _LensModel _lens;
-  late final Ticker _ticker;
-  Duration _last = Duration.zero;
-
+  late final _position = AnimationController.unbounded(
+    vsync: this,
+    value: widget.selected.toDouble(),
+  );
   final _stripKey = GlobalKey();
   Size get _stripSize =>
       (_stripKey.currentContext?.findRenderObject() as RenderBox?)?.size ??
       Size.zero;
-
+  bool get _rtl => Directionality.of(context) == TextDirection.rtl;
   int? _pointer;
   double _downX = 0;
   bool _dragging = false;
   int _hover = 0;
 
   @override
-  void initState() {
-    super.initState();
-    _lens = _LensModel(widget.selected.toDouble());
-    _ticker = createTicker(_onTick);
+  void didUpdateWidget(AppTabBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_dragging && widget.selected != oldWidget.selected) _settle();
   }
 
   @override
-  void didUpdateWidget(AppTabBar oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.selected != widget.selected && !_dragging) {
-      _springTo(widget.selected.toDouble());
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) && !_dragging) {
+      _position.value = widget.selected.toDouble();
     }
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
-    _lens.dispose();
+    _position.dispose();
     super.dispose();
   }
 
-  bool get _reduceMotion => MediaQuery.disableAnimationsOf(context);
-
-  // --- test hooks ----------------------------------------------------------
-
-  /// Current rectangle of the lens in the local coordinates of the tab strip.
   @visibleForTesting
-  Rect get lensRect => _lensRect(
-    _stripSize,
-    widget.items.length,
-    _lens.start.x,
-    _lens.end.x,
-    _lens.lift.x,
-    Directionality.of(context) == TextDirection.rtl,
-  );
+  Rect get lensRect =>
+      _markerRect(_stripSize, widget.items.length, _position.value, _rtl);
 
-  /// Whether the lens is raised (finger down).
-  @visibleForTesting
-  bool get isLifted => _lens.lift.x > .5;
-
-  /// Whether a scrub gesture is in progress.
   @visibleForTesting
   bool get isScrubbing => _dragging;
 
-  /// Whether the lens animation is running.
   @visibleForTesting
-  bool get isAnimating => _ticker.isActive;
+  bool get isAnimating => _position.isAnimating;
 
-  // --- motion --------------------------------------------------------------
-
-  void _onTick(Duration elapsed) {
-    final dt = math.min((elapsed - _last).inMicroseconds / 1e6, .25);
-    _last = elapsed;
-    _lens.step(dt);
-    if (_lens.settled) _ticker.stop();
-  }
-
-  void _run() {
-    if (_ticker.isActive) return;
-    _last = Duration.zero;
-    _ticker.start();
-  }
-
-  void _springTo(double target, {bool tracking = false}) {
-    final centre = _lens.centre;
-    final forward = target >= centre;
-    _lens.end
-      ..target = target
-      ..configure(
-        tracking
-            ? (forward ? _trackLead : _trackTrail)
-            : (forward ? _fastStiffness : _slowStiffness),
-        tracking ? _trackRatio : (forward ? _fastRatio : _slowRatio),
-      );
-    _lens.start
-      ..target = target
-      ..configure(
-        tracking
-            ? (forward ? _trackTrail : _trackLead)
-            : (forward ? _slowStiffness : _fastStiffness),
-        tracking ? _trackRatio : (forward ? _slowRatio : _fastRatio),
-      );
-    if (_reduceMotion) {
-      _ticker.stop();
-      _lens.jump();
+  void _settle() {
+    final target = widget.selected.toDouble();
+    if (MediaQuery.disableAnimationsOf(context) || _position.value == target) {
+      _position.value = target;
     } else {
-      _run();
+      _position.animateTo(
+        target,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+      );
     }
   }
 
-  void _setLift(double to) {
-    _lens.lift
-      ..target = to
-      ..configure(_liftStiffness, _liftRatio);
-    if (_reduceMotion) {
-      _lens.lift
-        ..target = 0
-        ..snap();
-      _lens.jump();
-    } else {
-      _run();
-    }
-  }
-
-  // --- gestures ------------------------------------------------------------
-
-  double get _stripWidth => _stripSize.width;
-  bool get _rtl => Directionality.of(context) == TextDirection.rtl;
-
-  /// Tab index (clamped) under local x.
-  int _indexAt(double dx) {
+  double _indexAt(double dx) {
     final n = widget.items.length;
-    final width = _stripWidth;
-    if (width <= 0) return widget.selected;
-    var i = (dx / (width / n)).floor();
-    if (_rtl) i = n - 1 - i;
-    return i.clamp(0, n - 1);
-  }
-
-  /// Fractional lens centre (in tab-index units) for a finger at [dx].
-  double _centreAt(double dx) {
-    final n = widget.items.length;
-    final width = _stripWidth;
-    if (width <= 0) return widget.selected.toDouble();
-    var f = dx / (width / n) - .5;
-    if (_rtl) f = (n - 1) - f;
-    return f.clamp(0.0, n - 1.0);
+    final position = dx / _stripSize.width * n - .5;
+    return (_rtl ? n - 1 - position : position).clamp(0.0, n - 1.0);
   }
 
   void _onDown(PointerDownEvent e) {
     if (_pointer != null) return;
     _pointer = e.pointer;
     _downX = e.localPosition.dx;
-    _dragging = false;
     _hover = widget.selected;
-    // Pressing the lens lifts it, like touching a UISegmentedControl thumb.
-    if (_indexAt(_downX) == widget.selected) _setLift(1);
   }
 
   void _onMove(PointerMoveEvent e) {
     if (e.pointer != _pointer) return;
     final dx = e.localPosition.dx;
-    if (!_dragging) {
-      if ((dx - _downX).abs() <= _scrubSlop) return;
-      _dragging = true;
-      _setLift(1);
-    }
-    final index = _indexAt(dx);
-    if (index != _hover) {
-      _hover = index;
+    if (!_dragging && (dx - _downX).abs() <= 6) return;
+    _dragging = true;
+    final position = _indexAt(dx);
+    _position.value = position;
+    if (position.round() != _hover) {
+      _hover = position.round();
       HapticFeedback.selectionClick();
     }
-    final target = _centreAt(dx);
-    final current = _lens.centre;
-    if ((target - current).abs() > .002) _springTo(target, tracking: true);
   }
 
   void _onUp(PointerUpEvent e) {
     if (e.pointer != _pointer) return;
-    _pointer = null;
     final inside = _stripSize.contains(e.localPosition);
+    _pointer = null;
     if (_dragging) {
       _dragging = false;
-      _setLift(0);
-      _springTo(_hover.toDouble());
-      if (_hover != widget.selected) widget.onSelect(_hover);
-      return;
+      // Return to the committed page even when the owner declines a change.
+      _settle();
+      if (inside && _hover != widget.selected) widget.onSelect(_hover);
+    } else if (inside) {
+      _tap(_indexAt(e.localPosition.dx).round());
     }
-    _setLift(0);
-    if (inside) _tap(_indexAt(e.localPosition.dx));
   }
 
   void _onCancel(PointerCancelEvent e) {
     if (e.pointer != _pointer) return;
     _pointer = null;
     _dragging = false;
-    _setLift(0);
-    _springTo(widget.selected.toDouble());
+    _settle();
   }
 
   void _tap(int index) {
@@ -341,79 +150,52 @@ class AppTabBarState extends State<AppTabBar>
     widget.onSelect(index);
   }
 
-  // --- painting ------------------------------------------------------------
-
-  static Rect _lensRect(
-    Size size,
-    int count,
-    double start,
-    double end,
-    double lift,
-    bool rtl,
-  ) {
-    if (count == 0 || size.isEmpty) return Rect.zero;
-    final tabWidth = size.width / count;
-    final markerWidth = math.min(52.0, math.max(0.0, tabWidth - 8));
-    var x0 = (start + .5) * tabWidth - markerWidth / 2;
-    var x1 = (end + .5) * tabWidth + markerWidth / 2;
-    if (rtl) {
-      final flipped = size.width - x1;
-      x1 = size.width - x0;
-      x0 = flipped;
-    }
-    final grow = 3 * lift.clamp(0.0, 1.3);
-    return Rect.fromLTRB(
-      (x0 - grow).clamp(-4.0, size.width + 4),
-      1 - grow,
-      (x1 + grow).clamp(-4.0, size.width + 4),
-      math.min(size.height, 31.0) + grow,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final liquid = context.glassStyle.isLiquid;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    final idle = p.text2;
     final items = widget.items;
-    final lens = _lens;
-
-    Widget cell(int i) => AnimatedBuilder(
-      animation: lens,
-      builder: (context, _) {
-        // 1 under the centre of the lens, 0 one tab away.
-        final w = (1 - (_lens.centre - i).abs()).clamp(0.0, 1.0);
-        final color = Color.lerp(idle, p.primary, w)!;
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                w > .5 ? items[i].selectedIcon : items[i].icon,
-                size: 23,
-                color: color,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                items[i].label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11,
-                  height: 1.2,
-                  letterSpacing: 0,
-                  fontWeight: w > .5 ? FontWeight.w600 : FontWeight.w400,
+    final large = MediaQuery.textScalerOf(context).scale(12) > 14;
+    Widget cell(int i) {
+      final selected = widget.selected == i;
+      final color = selected ? p.primary : p.text2;
+      return Expanded(
+        child: Semantics(
+          key: ValueKey('tab-$i'),
+          selected: selected,
+          button: true,
+          enabled: true,
+          onTap: () => _tap(i),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  selected ? items[i].selectedIcon : items[i].icon,
+                  size: 23,
                   color: color,
                 ),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  items[i].label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.2,
+                    letterSpacing: 0,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
           ),
-        );
-      },
-    );
+        ),
+      );
+    }
 
     final strip = Listener(
       key: _stripKey,
@@ -423,128 +205,62 @@ class AppTabBarState extends State<AppTabBar>
       onPointerUp: _onUp,
       onPointerCancel: _onCancel,
       child: RepaintBoundary(
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: CustomPaint(
-                key: const ValueKey('tab-lens'),
-                painter: _LensPainter(
-                  model: _lens,
-                  count: items.length,
-                  rtl: rtl,
-                  palette: p,
-                  liquid: liquid,
-                ),
-              ),
+        child: CustomPaint(
+          key: const ValueKey('tab-lens'),
+          painter: _MarkerPainter(_position, items.length, _rtl, p.primarySoft),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (var i = 0; i < items.length; i++) cell(i)],
             ),
-            Row(
-              children: [
-                for (var i = 0; i < items.length; i++)
-                  Expanded(
-                    child: KeyedSubtree(
-                      key: ValueKey('tab-$i'),
-                      child: Semantics(
-                        selected: widget.selected == i,
-                        button: true,
-                        enabled: true,
-                        onTap: () => _tap(i),
-                        child: cell(i),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
-    final scaled = MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.3,
-      child: strip,
-    );
-    // The transparent margin is included in the bottom navigation inset, so
-    // content can scroll clear of the floating bar on both glass styles.
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final side = large ? 6.0 : 16.0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 4, 16, bottom > 12 ? bottom - 12 : 8),
-      child: AppGlass(
-        kind: AppGlassKind.floating,
-        borderRadius: AppGlass.capsule,
-        child: Padding(padding: const EdgeInsets.all(4), child: scaled),
+      padding: EdgeInsets.fromLTRB(side, 6, side, math.max(12.0, bottom - 8.0)),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: AppGlass.capsule,
+          boxShadow: p.floatingShadow,
+        ),
+        child: AppGlass(
+          kind: AppGlassKind.floating,
+          borderRadius: AppGlass.capsule,
+          blur: true,
+          tint: p.barBg,
+          child: Padding(padding: const EdgeInsets.all(4), child: strip),
+        ),
       ),
     );
   }
 }
 
-/// Paints the lens; repaints on every animation tick without rebuilding.
-class _LensPainter extends CustomPainter {
-  _LensPainter({
-    required this.model,
-    required this.count,
-    required this.rtl,
-    required this.palette,
-    required this.liquid,
-  }) : super(repaint: model);
+Rect _markerRect(Size size, int count, double position, bool rtl) {
+  if (count == 0 || size.isEmpty) return Rect.zero;
+  final width = size.width / count;
+  final index = rtl ? count - 1 - position : position;
+  return Rect.fromLTWH(index * width, 0, width, size.height).deflate(2);
+}
 
-  final _LensModel model;
+class _MarkerPainter extends CustomPainter {
+  _MarkerPainter(this.position, this.count, this.rtl, this.color)
+    : super(repaint: position);
+
+  final Animation<double> position;
   final int count;
   final bool rtl;
-  final AppPalette palette;
-  final bool liquid;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final lifted = model.lift.x.clamp(0.0, 1.0);
-    final rect = AppTabBarState._lensRect(
-      size,
-      count,
-      model.start.x,
-      model.end.x,
-      model.lift.x,
-      rtl,
-    );
-    if (rect.isEmpty) return;
-    final dark = palette.isDark;
-    final rrect = RRect.fromRectAndRadius(
-      rect,
-      Radius.circular(rect.shortestSide / 2),
-    );
-
-    final rest = palette.primarySoft;
-    final raised = Color.lerp(palette.primarySoft, palette.primary, .14)!;
-
-    if (lifted > 0.01) {
-      canvas.drawRRect(
-        rrect.shift(const Offset(0, 2)),
-        Paint()
-          ..color = Colors.black.withValues(alpha: (dark ? .30 : .12) * lifted)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
-      );
-    }
-    canvas.drawRRect(rrect, Paint()..color = Color.lerp(rest, raised, lifted)!);
-    if (liquid && lifted > 0.01) {
-      canvas.drawRRect(
-        rrect.deflate(.5),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white.withValues(alpha: (dark ? .45 : .95) * lifted),
-              Colors.white.withValues(alpha: 0.05 * lifted),
-              Colors.white.withValues(alpha: (dark ? .18 : .5) * lifted),
-            ],
-          ).createShader(rect),
-      );
-    }
+    final rect = _markerRect(size, count, position.value, rtl);
+    canvas.drawRRect(AppGlass.capsule.toRRect(rect), Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(_LensPainter old) =>
-      old.count != count ||
-      old.rtl != rtl ||
-      old.palette != palette ||
-      old.liquid != liquid;
+  bool shouldRepaint(_MarkerPainter old) =>
+      old.count != count || old.rtl != rtl || old.color != color;
 }

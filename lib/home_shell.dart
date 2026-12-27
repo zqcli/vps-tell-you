@@ -8,12 +8,11 @@ import 'servers/server_list.dart';
 import 'settings/settings_page.dart';
 import 'tools_page.dart';
 
-/// Root shell with the four tabs and an iOS 26/27 glass tab bar.
-///
-/// Tabs are created lazily and keep their state (scroll position, search
-/// text) while hidden; switching has no slide, only a very short dissolve
-/// ([AppTabPages]). Tapping the selected tab scrolls its page to the top.
-/// Pushed pages are full-screen routes above the shell.
+/// Root shell with the four balanced tabs:
+/// 0: Servers (Asset Ledger)
+/// 1: Ledger (Costs, Calendar, Payments, Live Valuation)
+/// 2: Ops (Quick Launch SSH/SFTP, Diagnostics, Snippets, Connection Security)
+/// 3: Settings (Preferences, Terminal, Reminders, Currencies, Backup)
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.controller});
   final LedgerController controller;
@@ -38,8 +37,6 @@ class _HomeShellState extends State<HomeShell> {
     0 => ServerList(
       controller: widget.controller,
       onOpenCosts: () {
-        // The home metric always covers the entire ledger. Ordinary tab
-        // switches, in contrast, should keep the last group and position.
         _costsKey.currentState?.showAllGroups();
         if (tab != 1) _select(1);
         _pagesKey.currentState?.scrollToTop(1);
@@ -54,8 +51,6 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      // Every tab page is an [AppScaffold], which pads its end by the inset
-      // this adds, so content can scroll under the translucent tab bar.
       extendBody: true,
       body: AppTabPages(
         key: _pagesKey,
@@ -74,18 +69,18 @@ class _HomeShellState extends State<HomeShell> {
             label: l10n.servers,
           ),
           AppTabItem(
-            icon: Icons.bar_chart_rounded,
-            selectedIcon: Icons.bar_chart_rounded,
-            label: l10n.costs,
+            icon: Icons.account_balance_wallet_outlined,
+            selectedIcon: Icons.account_balance_wallet_rounded,
+            label: l10n.v2TabLedger,
           ),
           AppTabItem(
-            icon: Icons.build_outlined,
-            selectedIcon: Icons.build_rounded,
-            label: l10n.tools,
+            icon: Icons.terminal_outlined,
+            selectedIcon: Icons.terminal_rounded,
+            label: l10n.v2TabOps,
           ),
           AppTabItem(
-            icon: Icons.settings_outlined,
-            selectedIcon: Icons.settings_rounded,
+            icon: Icons.tune_outlined,
+            selectedIcon: Icons.tune_rounded,
             label: l10n.settings,
           ),
         ],

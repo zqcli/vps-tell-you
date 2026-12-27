@@ -6,9 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
+import '../core/app_theme.dart' show showFailure;
 import '../core/background_grace.dart';
 import '../core/ui/ui.dart';
 import '../l10n/locale_preference.dart';
+import '../servers/ledger_controller.dart';
 import 'sftp_editor_page.dart';
 import 'sftp_identity.dart';
 import 'sftp_row_widgets.dart';
@@ -35,11 +37,15 @@ class SftpBrowserPage extends StatefulWidget {
     this.onClosed,
     this.label,
     this.identity,
+    this.ledger,
+    this.serverId,
   });
   final SftpIdentity? identity;
   final SftpSession session;
   final bool sheet;
   final SftpLocalFiles localFiles;
+  final LedgerController? ledger;
+  final String? serverId;
 
   /// `user@host:port`, named in the message when the app stayed too long in
   /// the background.
@@ -64,6 +70,10 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
   SftpSort _sort = SftpSort.name;
   bool _showHidden = false;
   int _limit = _pageSize, _working = 0;
+  bool _selecting = false;
+  bool _bookmarkBusy = false;
+  int _directoryVersion = 0;
+  final Set<String> _selectedPaths = <String>{};
   String _requested = '/';
   _DirectoryLoad? _directoryLoad;
   bool _displayedDirectoryDirty = false;
@@ -175,6 +185,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
       return current.done;
     }
     final request = _DirectoryLoad(path);
+    _directoryVersion++;
     _directoryLoad = request;
     _requested = path;
     return request.done = _loadDirectory(request);
@@ -185,7 +196,13 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
     try {
       do {
         request.dirty = false;
-        setState(() => _loading = true);
+        setState(() {
+          _loading = true;
+          if (path != _path) {
+            _selectedPaths.clear();
+            _selecting = false;
+          }
+        });
         try {
           final list = await _session.list(path);
           if (!mounted || !identical(_directoryLoad, request)) return;
@@ -200,6 +217,7 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
             _displayedDirectoryDirty = false;
             _limit = _pageSize;
             if (changed) _search.clear();
+            _selectedPaths.retainAll(list.map((entry) => entry.path));
           });
           if (changed && scroll != null && scroll.hasClients) scroll.jumpTo(0);
         } on SftpException catch (problem) {
@@ -745,6 +763,158 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
       ? Icons.link_rounded
       : Icons.insert_drive_file_outlined;
 
+  bool get _canBookmark => widget.ledger != null && widget.serverId != null;
+
+  List<String> get _bookmarks =>
+      _canBookmark ? widget.ledger!.sftpBookmarks(widget.serverId!) : const [];
+
+  Future<void> _toggleBookmark() async {
+    if (!_canBookmark || _bookmarkBusy || !isLive || !_loaded || _loading) {
+      return;
+    }
+    setState(() => _bookmarkBusy = true);
+    try {
+      if (_bookmarks.contains(_path)) {
+        await widget.ledger!.removeSftpBookmark(widget.serverId!, _path);
+      } else {
+        await widget.ledger!.addSftpBookmark(widget.serverId!, _path);
+      }
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    } finally {
+      if (mounted) setState(() => _bookmarkBusy = false);
+    }
+  }
+
+  bool get _canBatchDelete =>
+      isLive &&
+      _selecting &&
+      !_loading &&
+      _working == 0 &&
+      _selectedPaths.isNotEmpty;
+
+  Future<void> _batchDelete() async {
+    if (!_canBatchDelete) return;
+    final version = _directoryVersion;
+    bool current() =>
+        mounted && isLive && !_loading && version == _directoryVersion;
+    final l10n = context.l10n;
+    final targets = _entries
+        .where((e) => _selectedPaths.contains(e.path))
+        .toList();
+    if (targets.length != _selectedPaths.length) return;
+    final summary = [
+      l10n.v2SftpBatchDeleteConfirm(targets.length),
+      for (final entry in targets.take(5))
+        '• ${escapedCommandPreview(entry.name)}',
+      if (targets.length > 5) '…',
+    ].join('\n');
+    final ok = await showAppConfirm(
+      context,
+      title: l10n.v2SftpBatchDelete,
+      message: sftpOperation(widget.identity, _path, summary),
+      action: l10n.r3SftpDelete,
+      dangerous: true,
+    );
+    if (!ok ||
+        !current() ||
+        !_canBatchDelete ||
+        targets.length != _selectedPaths.length ||
+        targets.any((entry) => !_selectedPaths.contains(entry.path))) {
+      return;
+    }
+    var anyDeleted = false;
+    final nonEmptyDirs = <SftpEntry>[];
+    setState(() => _working++);
+    try {
+      for (final entry in targets) {
+        if (!current()) break;
+        if (entry.isDir && !entry.isLink) {
+          try {
+            await _session.deleteEmptyDirectory(entry.path);
+            anyDeleted = true;
+            _selectedPaths.remove(entry.path);
+          } on SftpException catch (problem) {
+            if (problem.kind == SftpErrorKind.notEmpty) {
+              nonEmptyDirs.add(entry);
+            } else {
+              rethrow;
+            }
+          }
+        } else {
+          await _session.deleteFile(entry.path);
+          anyDeleted = true;
+          _selectedPaths.remove(entry.path);
+        }
+      }
+    } on SftpException catch (problem) {
+      if (mounted) {
+        if (_isLost(problem)) {
+          _markEnded();
+        } else {
+          showAppToast(context, sftpErrorText(l10n, problem));
+          if (anyDeleted) unawaited(_open(_path));
+        }
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _working--);
+    }
+    for (final dir in nonEmptyDirs) {
+      if (!mounted || !current()) break;
+      final confirmRecursive = await showAppConfirm(
+        context,
+        title: l10n.r3SftpDeleteRecursiveTitle,
+        message: sftpOperation(
+          widget.identity,
+          dir.path,
+          l10n.r3SftpDeleteRecursiveMessage(
+            escapedCommandPreview(dir.name),
+            sftpDefaultRecursiveLimit,
+          ),
+        ),
+        action: l10n.r3SftpDeleteRecursiveAction,
+        dangerous: true,
+      );
+      if (!confirmRecursive ||
+          !current() ||
+          !_selectedPaths.contains(dir.path)) {
+        continue;
+      }
+      setState(() => _working++);
+      try {
+        await _session.deleteRecursive(dir.path);
+        anyDeleted = true;
+        _selectedPaths.remove(dir.path);
+      } on SftpException catch (problem) {
+        if (mounted) {
+          if (_isLost(problem)) {
+            _markEnded();
+          } else {
+            showAppToast(
+              context,
+              sftpErrorText(
+                l10n,
+                problem,
+                maxEntries: sftpDefaultRecursiveLimit,
+              ),
+            );
+          }
+        }
+        break;
+      } finally {
+        if (mounted) setState(() => _working--);
+      }
+    }
+    if (!current()) return;
+    if (_selectedPaths.isEmpty) {
+      setState(() => _selecting = false);
+    }
+    if (anyDeleted) {
+      await _open(_path);
+    }
+  }
+
   Widget _row(SftpEntry e) {
     final l10n = context.l10n;
     final enabled = isLive && !_loading && _working == 0;
@@ -758,6 +928,51 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
       if (detail.isNotEmpty) detail,
       if (e.mode.length > 1) e.mode.substring(1),
     ].join('\n');
+    final checked = _selectedPaths.contains(e.path);
+    if (_selecting) {
+      return AppRow.custom(
+        key: ValueKey('sftp-select-${e.name}'),
+        leading: Icon(
+          checked
+              ? Icons.check_circle_rounded
+              : Icons.radio_button_unchecked_rounded,
+          color: checked ? context.palette.primary : context.palette.text3,
+          size: 22,
+        ),
+        onTap: enabled
+            ? () => setState(() {
+                if (!checked) {
+                  _selectedPaths.add(e.path);
+                } else {
+                  _selectedPaths.remove(e.path);
+                }
+              })
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                escapedCommandPreview(e.name),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 16, color: context.palette.text),
+              ),
+              if (subtitle.isNotEmpty)
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: context.palette.text2,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     return AppSwipeRow(
       key: ValueKey('sftp-entry-${e.name}'),
       separatorInset: 52,
@@ -938,6 +1153,19 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
             actions: _ended
                 ? const []
                 : [
+                    if (_loaded && !_loading && _entries.isNotEmpty)
+                      AppNavButton.icon(
+                        _selecting
+                            ? Icons.close_rounded
+                            : Icons.checklist_rounded,
+                        key: const ValueKey('sftp-multi-select'),
+                        tooltip: l10n.v2SftpMultiSelect,
+                        color: _selecting ? context.palette.primary : null,
+                        onPressed: () => setState(() {
+                          _selecting = !_selecting;
+                          _selectedPaths.clear();
+                        }),
+                      ),
                     AppNavButton.icon(
                       Icons.add_rounded,
                       key: const ValueKey('sftp-add'),
@@ -952,7 +1180,31 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
                     ),
                   ],
             onRefresh: _ended ? null : _refresh,
-            bottomBar: _queue.items.isEmpty
+            bottomBar: _selecting
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.v2SftpSelectedCount(_selectedPaths.length),
+                            style: context.cardTitleStyle,
+                          ),
+                        ),
+                        AppButton(
+                          key: const ValueKey('sftp-batch-delete'),
+                          label: l10n.v2SftpBatchDelete,
+                          destructive: true,
+                          compact: true,
+                          onPressed: _canBatchDelete ? _batchDelete : null,
+                        ),
+                      ],
+                    ),
+                  )
+                : _queue.items.isEmpty
                 ? null
                 : SftpTransferBar(
                     key: const ValueKey('sftp-transfer-bar'),
@@ -963,7 +1215,46 @@ class _SftpBrowserPageState extends State<SftpBrowserPage>
               if (widget.identity case final identity?)
                 SftpConnectionDetails(identity: identity),
               if (!_ended) ...[
-                SftpBreadcrumb(path: _path, onOpen: _open),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SftpBreadcrumb(path: _path, onOpen: _open),
+                    ),
+                    if (_canBookmark)
+                      IconButton(
+                        key: const ValueKey('sftp-bookmark-toggle'),
+                        tooltip: _bookmarks.contains(_path)
+                            ? l10n.v2SftpBookmarkRemove
+                            : l10n.v2SftpBookmarkAdd,
+                        icon: Icon(
+                          _bookmarks.contains(_path)
+                              ? Icons.bookmark_rounded
+                              : Icons.bookmark_border_rounded,
+                          size: 20,
+                          color: _bookmarks.contains(_path)
+                              ? context.palette.amberSolid
+                              : context.palette.text2,
+                        ),
+                        onPressed: _bookmarkBusy || !_loaded || _loading
+                            ? null
+                            : _toggleBookmark,
+                      ),
+                  ],
+                ),
+                if (_bookmarks.isNotEmpty) ...[
+                  AppFilterBar(
+                    children: [
+                      for (final bm in _bookmarks)
+                        AppFilterPill(
+                          label: bm,
+                          icon: Icons.folder_special_outlined,
+                          selected: bm == _path,
+                          onTap: () => _open(bm),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 AppSearchField(
                   controller: _search,
                   placeholder: l10n.r3SftpSearch,

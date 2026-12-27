@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
+import 'package:vps_tell_you/core/ui/ui.dart';
 import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/finance/payment_pages.dart';
@@ -138,6 +139,7 @@ void main() {
         find.descendant(
           of: find.byKey(ValueKey(key)),
           matching: find.byType(TextField),
+          matchRoot: true,
         ),
       )
       .controller!
@@ -233,7 +235,10 @@ void main() {
     'Due opens an unsaved payment draft; outside taps close actions',
     (tester) async {
       await mount(tester);
-      await tester.tap(find.text('到期'));
+      final schedule = find.byKey(const ValueKey('filter-cat-due'));
+      await tester.ensureVisible(schedule);
+      await tester.pumpAndSettle();
+      await tester.tap(schedule);
       await tester.pumpAndSettle();
       await swipe(tester, 200);
       final record = find.byKey(const ValueKey('server-swipe-payment-src'));
@@ -350,7 +355,10 @@ void main() {
     await tester.tap(row());
     await tester.pumpAndSettle();
     expect(find.byType(ServerDetail), findsOneWidget);
-    expect(find.text('root@203.0.113.10:22').hitTestable(), findsOneWidget);
+    expect(
+      find.text('root@203.0.113.10:22 · 直连').hitTestable(),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const ValueKey('server-quick-ssh')).hitTestable(),
       findsOneWidget,
@@ -384,7 +392,7 @@ void main() {
     await mount(tester);
     await tester.tap(row());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('编辑'));
+    await tester.tap(find.widgetWithText(AppNavButton, '编辑'));
     await tester.pumpAndSettle();
     expect(find.text('已有续费付款：计费方式、周期和日期已锁定。'), findsOneWidget);
     expect(find.text('0 表示免费。'), findsOneWidget);
@@ -429,9 +437,18 @@ void main() {
       await mount(tester);
       await tester.tap(find.byKey(const ValueKey('server-missing')));
       await tester.pumpAndSettle();
-      expect(find.text('费用待补充'), findsOneWidget);
-      expect(find.text('未填写的金额不会按 0 计算。'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('server-fill-costs')));
+      final fill = find.byKey(const ValueKey('server-fill-costs'));
+      expect(
+        find.descendant(of: fill, matching: find.text('费用待补充')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: fill, matching: find.text('补填')),
+        findsOneWidget,
+      );
+      expect(tester.widget<AppRow>(fill).subtitle, isNull);
+      expect(find.textContaining('0.00'), findsNothing);
+      await tester.tap(fill);
       await tester.pumpAndSettle();
       expect(find.byType(ServerForm), findsOneWidget);
       await tester.tap(find.text('取消'));
@@ -464,10 +481,18 @@ void main() {
     await mount(tester);
     await tester.tap(find.byKey(const ValueKey('server-metered')));
     await tester.pumpAndSettle();
-    expect(find.text('月费用估算'), findsOneWidget);
     expect(find.text('按量计费'), findsOneWidget);
     expect(find.text(r'$12.34'), findsOneWidget);
     expect(find.byKey(const ValueKey('server-quick-payment')), findsNothing);
+    final l10n = AppLocalizations.of(tester.element(find.byType(ServerDetail)));
+    final help = find.byWidgetPredicate(
+      (w) => w is AppHelpButton && w.title == l10n.r22DetailValuation,
+    );
+    await tester.ensureVisible(help);
+    await tester.pumpAndSettle();
+    await tester.tap(help);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.serverMeteredValueHelp), findsOneWidget);
   });
 
   testWidgets('duplicate opens a prefilled form; save creates a clean copy', (

@@ -11,6 +11,10 @@ import 'package:xterm/xterm.dart';
 import '../core/app_theme.dart';
 import '../core/background_grace.dart';
 import '../core/ui/ui.dart';
+import '../data/ledger_store.dart';
+import '../security/host_trust.dart';
+import '../security/proxy_models.dart';
+import '../security/security_models.dart';
 import '../servers/ledger_controller.dart';
 import 'error_details.dart';
 import 'error_details_ui.dart';
@@ -37,16 +41,79 @@ class TerminalFailure {
   final ErrorDetails? details;
 }
 
+/// Metadata reviewed before opening a saved SSH target. A later refresh must
+/// not substitute another endpoint, credential or proxy for this session.
+class SavedSshSnapshot {
+  const SavedSshSnapshot._(this.config, this.credential, this.proxy);
+
+  final SshConfiguration config;
+  final CredentialMetadata credential;
+  final ProxyRecord? proxy;
+
+  static SavedSshSnapshot? capture(LedgerController ledger, String id) {
+    final security = ledger.security;
+    final config = security.configFor(id);
+    if (config == null || config.credentialId == null) return null;
+    final credential = security.credentials
+        .where((c) => c.id == config.credentialId)
+        .firstOrNull;
+    final proxy = security.proxyById(config.proxyId);
+    if (credential == null || proxy?.id != config.proxyId) return null;
+    return SavedSshSnapshot._(config, credential, proxy);
+  }
+
+  bool matches(SshTarget target) =>
+      config.serverId == target.serverId &&
+      normalizedHost(config.host) == normalizedHost(target.host) &&
+      config.port == target.port &&
+      config.username == target.username &&
+      credential.id == target.credentialId &&
+      config.proxyId == target.proxyId;
+
+  Future<bool> isCurrent(LedgerController ledger) async {
+    final id = config.serverId;
+    final store = ledger.store;
+    final route = proxy;
+    if (!await store.isCredentialCurrent(credential) ||
+        (route != null && !await store.isProxyCurrent(route))) {
+      return false;
+    }
+    final saved = (await store.sshConfigurations())
+        .where((c) => c.serverId == id)
+        .firstOrNull;
+    if (!mapEquals(saved?.toMap(), config.toMap()) ||
+        !await store.isConnectableServer(id)) {
+      return false;
+    }
+    final server = ledger.byId(id);
+    final security = ledger.security;
+    final latest = capture(ledger, id);
+    return server != null &&
+        !server.archived &&
+        !server.isDemo &&
+        security.loaded &&
+        !security.needsReload &&
+        latest != null &&
+        mapEquals(latest.config.toMap(), config.toMap()) &&
+        mapEquals(latest.credential.toMap(), credential.toMap()) &&
+        mapEquals(latest.proxy?.toMap(), route?.toMap());
+  }
+}
+
 class TerminalPage extends StatefulWidget {
   const TerminalPage({
     super.key,
     required this.ledger,
     required this.target,
+    this.fromSavedConfig = false,
     this.powerMode = false,
     this.serviceFactory,
   });
   final LedgerController ledger;
   final SshTarget target;
+
+  /// A server association alone does not mean the user saved this endpoint.
+  final bool fromSavedConfig;
   final bool powerMode;
   final SshServiceFactory? serviceFactory;
   @override
@@ -57,9 +124,11 @@ class _TerminalPageState extends State<TerminalPage>
     with WidgetsBindingObserver
     implements BackgroundSession {
   late final SshService _service;
-  late final SftpIdentity _sftpIdentity;
-  late final Terminal _terminal;
-  late final TerminalHighlighter _highlighter;
+  late SftpIdentity _sftpIdentity;
+  late final SavedSshSnapshot? _savedTarget;
+  bool _checkingTarget = false;
+  late Terminal _terminal;
+  late TerminalHighlighter _highlighter;
   final _draft = TextEditingController();
   final _terminalFocus = FocusNode();
   var _terminalViewKey = GlobalKey<TerminalViewState>();
@@ -91,6 +160,8 @@ class _TerminalPageState extends State<TerminalPage>
   // Why the local side ends the session (background, target change); shown as
   // a toast on the previous page. Remote/network ends use the service error.
   LocalizedMessage? _endReason;
+  String? _disconnectedMessage;
+  ErrorDetails? _disconnectedDetails;
   Object? _notice;
   int? _powerIssuedGeneration;
 
@@ -99,6 +170,7 @@ class _TerminalPageState extends State<TerminalPage>
     super.initState();
     registerTerminalFontLicense();
     terminalSchemeChoice.addListener(_schemeChanged);
+    terminalFontSize.addListener(_schemeChanged);
     terminalSmartHighlight.addListener(_highlightToggled);
     WidgetsBinding.instance.addObserver(this);
     BackgroundGrace.instance.register(this);
@@ -106,6 +178,10 @@ class _TerminalPageState extends State<TerminalPage>
     _service =
         widget.serviceFactory?.call(widget.ledger.security) ??
         NativeSshService(security: widget.ledger.security);
+    final id = widget.target.serverId;
+    _savedTarget = !widget.fromSavedConfig || id == null
+        ? null
+        : SavedSshSnapshot.capture(widget.ledger, id);
     _createTerminal();
     _service.addListener(_changed);
     _output = _service.output.listen((text) {
@@ -204,9 +280,7 @@ class _TerminalPageState extends State<TerminalPage>
     BackgroundGrace.instance.refresh();
   }
 
-  /// A session that ended (remote close, network drop, cancel, failure) closes
-  /// the page; there is no offline state to linger in. Never pops from inside
-  /// the notification: it may arrive while another route is building.
+  /// Defer overlay dismissal: a disconnect can arrive during route build.
   void _queueSessionEnd() {
     if (_endQueued || _closing) {
       return;
@@ -232,40 +306,124 @@ class _TerminalPageState extends State<TerminalPage>
     final error = _service.errorFor(l10n);
     final details = _service.errorDetails;
     if (_hasConnected) {
-      // Established session ended: say so on the page we return to. The
-      // toast outlives this page, so its details action opens from the
-      // navigator, which stays.
-      final navigator = Navigator.of(context).context;
+      // Preserve the terminal canvas and scrollback so logs/errors remain
+      // readable & copyable, offering explicit in-place Reconnect or Close,
+      // while clearing any unsent draft and closing overlays stacked above it
+      // (command drawer, power confirmation, SFTP modal, passphrase prompts).
+      _draft.clear();
+      _closeKeyboard();
+      final route = ModalRoute.of(context);
+      if (route != null && !route.isCurrent) {
+        Navigator.of(context).popUntil((candidate) => candidate == route);
+      }
       final exit = _service.exitStatus;
-      showAppToast(
-        context,
-        error ??
-            localizedText(
-              _endReason ??
-                  (exit == null
-                      ? LocalizedText((l) => l.terminalDisconnected)
-                      : LocalizedText(
-                          (l) => exit == 0
-                              ? l.r17SessionExited
-                              : l.r17SessionExitedStatus(exit),
-                        )),
-              l10n,
-            ),
-        actionLabel: details == null ? null : l10n.r14ErrorDetails,
-        duration: details == null ? null : const Duration(seconds: 8),
-        onAction: details == null
-            ? null
-            : () {
-                if (navigator.mounted) showErrorDetails(navigator, details);
-              },
-      );
-      _leave();
+      final reason =
+          error ??
+          localizedText(
+            _endReason ??
+                (exit == null
+                    ? LocalizedText((l) => l.terminalDisconnected)
+                    : LocalizedText(
+                        (l) => exit == 0
+                            ? l.r17SessionExited
+                            : l.r17SessionExitedStatus(exit),
+                      )),
+            l10n,
+          );
+      setState(() {
+        _commandsOpen = false;
+        _commandsRoute = null;
+        _commandsEpoch++;
+        _exitPromptOpen = false;
+        _ctrlArmed = false;
+        _disconnectedMessage = reason;
+        _disconnectedDetails = details;
+      });
     } else if (_service.status == SshStatus.failed || error != null) {
       // Never established (auth, host key, timeout): the connect page shows it.
       _leave(failure: TerminalFailure(error ?? l10n.terminalFailed, details));
     } else {
       _leave();
     }
+  }
+
+  void _resetTerminalForReconnect() {
+    _highlighter.dispose();
+    _terminal.onOutput = null;
+    _terminal.onResize = null;
+    _terminalController.clearSelection();
+    _terminalViewKey = GlobalKey<TerminalViewState>();
+    _viewportEpoch++;
+    _lastViewportSize = null;
+    _scrolledBack = false;
+    _hasOutput = false;
+    _createTerminal();
+  }
+
+  Future<bool> _canReconnectTarget() async {
+    final target = widget.target;
+    final ledger = widget.ledger;
+    if (widget.fromSavedConfig) {
+      final snapshot = _savedTarget;
+      return snapshot != null &&
+          snapshot.matches(target) &&
+          await snapshot.isCurrent(ledger);
+    }
+    // A one-off target may differ from the saved configuration. Check only
+    // the resources it actually uses, without substituting the saved target.
+    final store = ledger.store;
+    final serverId = target.serverId;
+    final proxyId = target.proxyId;
+    return await store.credentialById(target.credentialId) != null &&
+        (proxyId == null || await store.proxyById(proxyId) != null) &&
+        (serverId == null || await store.isConnectableServer(serverId));
+  }
+
+  Future<void> _reconnect() async {
+    if (_checkingTarget ||
+        _closing ||
+        _targetInvalidated ||
+        _backgrounded ||
+        _connected ||
+        _service.status.isConnecting ||
+        _disconnectedMessage == null) {
+      return;
+    }
+    final generation = _service.generation;
+    setState(() => _checkingTarget = true);
+    final bool current;
+    try {
+      current = await _canReconnectTarget();
+    } catch (_) {
+      if (mounted && !_closing) {
+        showAppToast(context, context.l10n.connectionReadFailed);
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _checkingTarget = false);
+    }
+    if (!mounted ||
+        _closing ||
+        _targetInvalidated ||
+        _backgrounded ||
+        generation != _service.generation ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    if (!current) {
+      showAppToast(context, context.l10n.terminalTargetChanged);
+      return;
+    }
+    _resetTerminalForReconnect();
+    _draft.clear();
+    _ctrlArmed = false;
+    setState(() {
+      _disconnectedMessage = null;
+      _disconnectedDetails = null;
+      _endReason = null;
+      _hasConnected = false;
+    });
+    await _connect();
   }
 
   void _scrollChanged() {
@@ -520,7 +678,11 @@ class _TerminalPageState extends State<TerminalPage>
   }
 
   Future<Object?> _pasteToDraft() async {
-    if (_pasteBusy || _closing || _targetInvalidated || _exitPromptOpen) {
+    if (_pasteBusy ||
+        !_connected ||
+        _closing ||
+        _targetInvalidated ||
+        _exitPromptOpen) {
       return null;
     }
     final route = _commandsOpen ? _commandsRoute : ModalRoute.of(context);
@@ -609,7 +771,7 @@ class _TerminalPageState extends State<TerminalPage>
   }
 
   Future<void> _openCommands() async {
-    if (_commandsOpen || _closing || _targetInvalidated) {
+    if (_commandsOpen || !_connected || _closing || _targetInvalidated) {
       return;
     }
     _closeKeyboard();
@@ -617,6 +779,24 @@ class _TerminalPageState extends State<TerminalPage>
       _commandsOpen = true;
       _commandsEpoch++;
     });
+    final generation = _service.generation;
+    final epoch = _commandsEpoch;
+    List<CommandSnippet> savedSnippets = const [];
+    var snippetsLoadFailed = false;
+    try {
+      savedSnippets = await widget.ledger.store.snippets();
+    } catch (_) {
+      snippetsLoadFailed = true;
+    }
+    if (!mounted || epoch != _commandsEpoch) return;
+    if (_closing ||
+        _targetInvalidated ||
+        !_connected ||
+        generation != _service.generation ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      setState(() => _commandsOpen = false);
+      return;
+    }
     final sent = await showModalBottomSheet<bool>(
       context: _dialogContext,
       backgroundColor: _scheme.chrome,
@@ -640,12 +820,14 @@ class _TerminalPageState extends State<TerminalPage>
               sendDraft: _sendDraft,
               pasteDraft: _pasteToDraft,
               target: widget.target.label,
+              savedSnippets: savedSnippets,
+              snippetsLoadFailed: snippetsLoadFailed,
             ),
           ),
         );
       },
     );
-    if (!mounted) {
+    if (!mounted || epoch != _commandsEpoch) {
       return;
     }
     setState(() {
@@ -654,13 +836,12 @@ class _TerminalPageState extends State<TerminalPage>
       _commandsEpoch++;
     });
     if (sent == true) {
-      final generation = _service.generation;
-      final epoch = _commandsEpoch;
+      final closedEpoch = _commandsEpoch;
       // Rebuild readOnly=false before asking an already-visible IME to attach.
       await WidgetsBinding.instance.endOfFrame;
       if (mounted &&
           generation == _service.generation &&
-          epoch == _commandsEpoch) {
+          closedEpoch == _commandsEpoch) {
         _requestKeyboard();
       }
     }
@@ -705,6 +886,8 @@ class _TerminalPageState extends State<TerminalPage>
         session: session!,
         sheet: true,
         identity: _sftpIdentity,
+        ledger: widget.ledger,
+        serverId: widget.target.serverId,
       ),
     );
     await session.close();
@@ -784,7 +967,10 @@ class _TerminalPageState extends State<TerminalPage>
   @override
   void didUpdateWidget(TerminalPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.target.label != widget.target.label ||
+    if (oldWidget.fromSavedConfig != widget.fromSavedConfig ||
+        oldWidget.target.label != widget.target.label ||
+        oldWidget.target.serverId != widget.target.serverId ||
+        oldWidget.target.proxyId != widget.target.proxyId ||
         oldWidget.target.credentialId != widget.target.credentialId) {
       _targetInvalidated = true;
       _closeKeyboard();
@@ -825,6 +1011,7 @@ class _TerminalPageState extends State<TerminalPage>
   @override
   void dispose() {
     terminalSchemeChoice.removeListener(_schemeChanged);
+    terminalFontSize.removeListener(_schemeChanged);
     terminalSmartHighlight.removeListener(_highlightToggled);
     _highlighter.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -847,7 +1034,7 @@ class _TerminalPageState extends State<TerminalPage>
     if (_closing ||
         _targetInvalidated ||
         kIsWeb ||
-        _service.status != SshStatus.idle ||
+        _service.status.isConnecting ||
         _connected) {
       return;
     }
@@ -1069,7 +1256,14 @@ class _TerminalPageState extends State<TerminalPage>
                   Expanded(
                     child: LayoutBuilder(
                       builder: (context, viewport) {
-                        _viewportChanged(viewport.biggest, scale.scale(14));
+                        final fontSize = terminalFontSize.value.clamp(
+                          11.0,
+                          20.0,
+                        );
+                        _viewportChanged(
+                          viewport.biggest,
+                          scale.scale(fontSize),
+                        );
                         return Stack(
                           children: [
                             Positioned.fill(
@@ -1105,7 +1299,9 @@ class _TerminalPageState extends State<TerminalPage>
                                     ): CopySelectionTextIntent.copy,
                                   },
                                   theme: scheme.theme,
-                                  textStyle: const CodingTerminalStyle(),
+                                  textStyle: CodingTerminalStyle(
+                                    fontSize: fontSize,
+                                  ),
                                   padding: EdgeInsets.symmetric(
                                     horizontal: 8,
                                     vertical: compactChrome ? 4 : 8,
@@ -1129,7 +1325,9 @@ class _TerminalPageState extends State<TerminalPage>
                                   ),
                                 ),
                               ),
-                            if (_showBanner || _notice != null)
+                            if (_showBanner ||
+                                _notice != null ||
+                                _disconnectedMessage != null)
                               Positioned(
                                 top: 0,
                                 left: 0,
@@ -1146,6 +1344,88 @@ class _TerminalPageState extends State<TerminalPage>
                                           TerminalConnectionBanner(
                                             scheme: scheme,
                                             onCancel: _service.disconnect,
+                                          ),
+                                        if (_disconnectedMessage != null)
+                                          Material(
+                                            key: const ValueKey(
+                                              'terminal-disconnected-banner',
+                                            ),
+                                            color: scheme.chrome,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 8,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                border: Border(
+                                                  bottom: BorderSide(
+                                                    color: scheme.hairline,
+                                                  ),
+                                                ),
+                                              ),
+                                              child: Wrap(
+                                                spacing: 8,
+                                                runSpacing: 6,
+                                                crossAxisAlignment:
+                                                    WrapCrossAlignment.center,
+                                                children: [
+                                                  Icon(
+                                                    Icons.link_off_rounded,
+                                                    size: 16,
+                                                    color: scheme.theme.yellow,
+                                                  ),
+                                                  Text(
+                                                    context.l10n
+                                                        .v2TerminalDisconnectedBanner(
+                                                          _disconnectedMessage!,
+                                                        ),
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      color: scheme
+                                                          .theme
+                                                          .foreground,
+                                                    ),
+                                                  ),
+                                                  if (_disconnectedDetails !=
+                                                      null)
+                                                    TextButton(
+                                                      onPressed: () =>
+                                                          showErrorDetails(
+                                                            context,
+                                                            _disconnectedDetails!,
+                                                          ),
+                                                      child: Text(
+                                                        context
+                                                            .l10n
+                                                            .r14ErrorDetails,
+                                                      ),
+                                                    ),
+                                                  FilledButton.tonal(
+                                                    key: const ValueKey(
+                                                      'terminal-reconnect',
+                                                    ),
+                                                    onPressed: _checkingTarget
+                                                        ? null
+                                                        : _reconnect,
+                                                    child: Text(
+                                                      context
+                                                          .l10n
+                                                          .v2TerminalReconnect,
+                                                    ),
+                                                  ),
+                                                  TextButton(
+                                                    key: const ValueKey(
+                                                      'terminal-disconnect-close',
+                                                    ),
+                                                    onPressed: _leave,
+                                                    child: Text(
+                                                      context.l10n.v2Close,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
                                           ),
                                         if (_notice != null)
                                           TerminalNoticeBanner(

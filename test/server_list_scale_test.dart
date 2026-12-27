@@ -82,7 +82,10 @@ void main() {
     await tester.pump();
     expect(find.byType(ServerRow).evaluate().length, lessThan(60));
 
-    await tester.tap(find.text('Due'));
+    final schedule = find.byKey(const ValueKey('filter-cat-due'));
+    await tester.ensureVisible(schedule);
+    await tester.pumpAndSettle();
+    await tester.tap(schedule);
     await tester.pumpAndSettle();
     expect(ledger.projection.overdue, 500);
     expect(ledger.projection.upcoming, 500);

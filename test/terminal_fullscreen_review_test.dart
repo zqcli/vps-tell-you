@@ -484,7 +484,7 @@ void main() {
   });
 
   testWidgets(
-    'review: remote close in keyboard-shrunken landscape closes cleanly',
+    'review: remote close in keyboard-shrunken landscape keeps readable output',
     (tester) async {
       await mount(tester, size: const Size(844, 390), scale: 2);
       tester.view.viewInsets = const FakeViewPadding(bottom: 220);
@@ -494,10 +494,12 @@ void main() {
       ssh.disconnect();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      // No offline banner: the page closes and the previous page says why.
-      expect(find.byType(TerminalView), findsNothing);
-      expect(find.text('Open review terminal'), findsOneWidget);
-      expect(find.text('合成的连接结束说明；请在重连后核实远端任务状态。'), findsOneWidget);
+      expect(find.byType(TerminalView), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('terminal-disconnected-banner')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('合成的连接结束说明；请在重连后核实远端任务状态。'), findsOneWidget);
       expect(ssh.writes, isEmpty);
     },
   );
@@ -628,10 +630,15 @@ void main() {
     expect(ssh.writes, isEmpty);
     ssh.disconnect();
     await tester.pumpAndSettle();
-    expect(find.byType(TerminalView), findsNothing);
-    expect(find.text('Open review terminal'), findsOneWidget);
+    expect(
+      tester.widget<TerminalView>(find.byType(TerminalView)).readOnly,
+      isTrue,
+    );
     expect(ssh.writes, isEmpty);
     expect(tester.testTextInput.hasAnyClients, isFalse);
+    await tester.tap(find.byKey(const ValueKey('terminal-disconnect-close')));
+    await tester.pumpAndSettle();
+    expect(find.text('Open review terminal'), findsOneWidget);
     expect(original.mounted, isFalse);
     expect(tester.takeException(), isNull);
   });

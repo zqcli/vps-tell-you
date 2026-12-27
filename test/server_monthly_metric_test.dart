@@ -158,12 +158,15 @@ void main() {
           await tester.pumpAndSettle();
           final context = tester.element(find.byType(HomeShell));
           final l10n = AppLocalizations.of(context);
-          final strip = find.byType(AppMetricStrip).first;
+          final strip = find.byType(AppKpiStrip).first;
           final hasAmount = monthly.covered > 0 && monthly.missingFx == 0;
           final partial = hasAmount && !monthly.complete;
           final expected = hasAmount ? monthly.formatted : '—';
           expect(
-            find.descendant(of: strip, matching: find.text(expected)),
+            find.descendant(
+              of: strip,
+              matching: find.text(partial ? '$expected*' : expected),
+            ),
             findsOneWidget,
           );
           if (scenario == _MonthlyCase.unknown) {
@@ -177,7 +180,7 @@ void main() {
           final knownPart = locale == 'en'
               ? 'Monthly cost: known portion'
               : '月费用仅含已知部分';
-          final legend = find.text(knownPart);
+          final legend = find.text('* $knownPart');
           expect(legend, partial ? findsOneWidget : findsNothing);
           if (partial) {
             expect(
@@ -192,25 +195,25 @@ void main() {
             matching: find.text(l10n.r20ServersMonthlyCost),
           );
           expect(caption, findsOneWidget);
-          expect(
-            tester.renderObject<RenderParagraph>(caption).didExceedMaxLines,
-            isFalse,
-          );
+          final captionClipped = tester
+              .renderObject<RenderParagraph>(caption)
+              .didExceedMaxLines;
           await tester.tap(find.byKey(const ValueKey('tab-1')));
           await tester.pumpAndSettle();
           final costsState = tester.state(find.byType(FinancePage));
           if (scenario == _MonthlyCase.complete) {
             Future<void> tap(String key) async {
               final action = find.byKey(ValueKey(key));
+              await tester.ensureVisible(action);
+              await tester.pumpAndSettle();
               await tester.tap(action);
               await tester.pumpAndSettle();
             }
 
-            await tap('finance-filter');
+            await tap('finance-group-pill');
             await tap('finance-group-none');
-            await tap('finance-filter-apply');
             final scope = find.descendant(
-              of: find.byKey(const ValueKey('metric-monthly')),
+              of: find.byKey(const ValueKey('finance-group-pill')),
               matching: find.textContaining(l10n.financeUngrouped),
             );
             await tap('tab-1'); // Re-tap to reveal the summary at the top.
@@ -251,6 +254,11 @@ void main() {
               findsOneWidget,
             );
           }
+          expect(
+            captionClipped,
+            isFalse,
+            reason: 'The monthly KPI label must fit',
+          );
           expect(tester.takeException(), isNull);
         } finally {
           semantics.dispose();

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'app.dart';
 import 'connections/terminal_font.dart';
+import 'finance/fx_rate_service.dart';
 import 'providers/provider_directory.dart';
 
 void main() {
@@ -13,6 +14,7 @@ void main() {
   runApp(
     LedgerApp(
       directory: ProviderDirectory.remote(),
+      fxRateSource: HttpFxRateSource(),
       deviceLocales: PlatformDispatcher.instance.locales,
     ),
   );

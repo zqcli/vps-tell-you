@@ -97,6 +97,8 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, Finder target) async {
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
@@ -105,14 +107,16 @@ void main() {
     'directory uses management order, keeps sort within groups and remembers collapse',
     (tester) async {
       await mount(tester);
-      final z = key('server-group:z');
+      final z = key('server-group-header:z');
       expect(z, findsNothing);
-      await tap(tester, key('server-list-more'));
       await tap(tester, key('server-toggle-grouping'));
       double y(Finder target) => tester.getTopLeft(target).dy;
-      expect(y(z), lessThan(y(key('server-group:a'))));
-      expect(y(key('server-group:a')), lessThan(y(find.text('Ungrouped'))));
-      expect(key('server-group:empty'), findsNothing);
+      expect(y(z), lessThan(y(key('server-group-header:a'))));
+      expect(
+        y(key('server-group-header:a')),
+        lessThan(y(find.text('Ungrouped'))),
+      );
+      expect(key('server-group-header:empty'), findsNothing);
       expect(
         tester
             .getSemantics(z)
@@ -137,11 +141,21 @@ void main() {
       ledger.listState.setGroup('z');
       await tester.pumpAndSettle();
       await tap(tester, key('server-search'));
-      expect(find.textContaining('IPv6'), findsOneWidget);
+      expect(find.text('Search name or address'), findsOneWidget);
       await tester.enterText(key('server-search'), 'backup');
       await tester.pumpAndSettle();
-      expect(find.textContaining('IPv6'), findsNothing);
-      expect(find.text('Favorites · Zulu'), findsOneWidget);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        'backup',
+      );
+      expect(
+        find.descendant(
+          of: key('server-filter-state'),
+          matching: find.text('Zulu'),
+        ),
+        findsOneWidget,
+      );
+      expect(ledger.listState.filter, ServerFilter.favorites);
       expect(find.text('1 match'), findsOneWidget);
       expect(
         tester
@@ -158,7 +172,6 @@ void main() {
       await mount(tester);
       await tap(tester, z);
       expect(row('C'), findsOneWidget);
-      await tap(tester, key('server-list-more'));
       await tap(tester, key('server-toggle-grouping'));
       expect(z, findsNothing);
       expect(row('C'), findsOneWidget);
@@ -169,7 +182,7 @@ void main() {
     'date order splits only two populated upcoming windows, preserving day boundaries',
     (tester) async {
       await mount(tester);
-      await tap(tester, find.text('Due'));
+      await tap(tester, key('filter-cat-due'));
       final week = find.text('Next 7 days');
       final later = find.text('Later');
       final month = find.text('Next 30 days');
@@ -263,7 +276,7 @@ void main() {
       await mount(tester, controller: other);
       expect(row('F'), findsNothing);
       expect(row('New'), findsOneWidget);
-      await tap(tester, key('server-group:a'));
+      await tap(tester, key('server-group-header:a'));
       expect(row('New'), findsNothing);
     },
   );
@@ -280,6 +293,6 @@ void main() {
     await mount(tester);
     expect(row('host-0'), findsOneWidget);
     expect(find.byType(ServerRow).evaluate().length, lessThan(30));
-    expect(key('server-group:499'), findsNothing);
+    expect(key('server-group-header:499'), findsNothing);
   });
 }

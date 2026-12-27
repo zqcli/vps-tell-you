@@ -298,7 +298,8 @@ void main() {
           target.label.substring(0, 5),
         );
         await change(tester, 'en');
-        expect(find.text('Shut Down (2/2)'), findsOneWidget);
+        expect(find.text('Power Control · Shut Down'), findsOneWidget);
+        expect(find.text(target.label), findsOneWidget);
         expect(
           tester
               .widget<TextField>(

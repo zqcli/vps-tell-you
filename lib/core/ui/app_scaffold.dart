@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart'
         CupertinoPageScaffoldBackgroundColor,
         CupertinoSliverRefreshControl,
         showCupertinoSheet;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show HapticFeedback, SystemUiOverlayStyle;
@@ -20,7 +21,7 @@ import 'app_scroll_edge.dart';
 ///
 /// * **Secondary** (default): monochrome – the glyph / label uses the text
 ///   colour. Neighbouring secondary buttons of `AppScaffold.actions` are
-///   grouped into ONE capsule (glass on iOS ≥ 26, a subtle fill otherwise).
+///   grouped into one solid capsule.
 /// * **Primary** (`primary: true`): the single prominent action ("+", "Save")
 ///   – an accent-tinted capsule with an on-accent glyph. It is never grouped.
 /// * **Bare** (`bare: true`): a plain accent glyph for use inside rows (not in
@@ -33,7 +34,7 @@ import 'app_scroll_edge.dart';
 /// ], …)
 /// ```
 class AppNavButton extends StatelessWidget {
-  /// Icon button (40 × 36 inside its capsule).
+  /// Icon button with a 44 pt target around a 36 pt circle.
   const AppNavButton.icon(
     IconData this.icon, {
     super.key,
@@ -90,9 +91,11 @@ class AppNavButton extends StatelessWidget {
     final fg = _foreground(p);
     final Widget child = icon != null
         ? SizedBox(
-            width: primary ? 38 : 40,
+            width: _height,
             height: _height,
-            child: Center(child: Icon(icon, size: 22, color: fg)),
+            child: Center(
+              child: Icon(icon, size: bare ? 24 : 22, color: fg),
+            ),
           )
         : Padding(
             padding: EdgeInsets.symmetric(horizontal: primary ? 12 : 9),
@@ -100,16 +103,19 @@ class AppNavButton extends StatelessWidget {
               height: _height,
               child: Center(
                 widthFactor: 1,
-                child: Text(
-                  label!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: bold || primary
-                        ? FontWeight.w600
-                        : FontWeight.w400,
-                    color: fg,
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.25,
+                  child: Text(
+                    label!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: bold || primary
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: fg,
+                    ),
                   ),
                 ),
               ),
@@ -117,7 +123,7 @@ class AppNavButton extends StatelessWidget {
           );
     final button = CupertinoButton(
       padding: EdgeInsets.zero,
-      minimumSize: const Size(36, _height),
+      minimumSize: const Size.square(44),
       onPressed: onPressed,
       child: child,
     );
@@ -127,28 +133,17 @@ class AppNavButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Inside a shared capsule only the glyph is drawn.
-    if (context.getInheritedWidgetOfExactType<_NavGroupScope>() != null) {
-      return _item(context);
-    }
-    if (bare) {
-      final p = context.palette;
-      final fg = _foreground(p);
-      final button = CupertinoButton(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        minimumSize: const Size(40, 40),
-        onPressed: onPressed,
-        child: icon != null
-            ? Icon(icon, size: 24, color: fg)
-            : Text(label!, style: TextStyle(fontSize: 17, color: fg)),
-      );
-      return tooltip == null
-          ? button
-          : Tooltip(message: tooltip!, child: button);
-    }
-    return _NavCapsule(
-      primary: primary,
-      enabled: onPressed != null,
-      children: [_item(context)],
+    final scope = context.getInheritedWidgetOfExactType<_NavGroupScope>();
+    final item = _item(context);
+    return Semantics(
+      container: true,
+      child: bare || scope != null
+          ? item
+          : _NavCapsule(
+              primary: primary,
+              enabled: onPressed != null,
+              children: [item],
+            ),
     );
   }
 }
@@ -177,30 +172,23 @@ class _NavCapsule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final row = _NavGroupScope(
-      child: Row(mainAxisSize: MainAxisSize.min, children: children),
-    );
-    final Widget capsule;
-    if (primary) {
-      capsule = DecoratedBox(
-        decoration: BoxDecoration(
-          color: enabled ? p.primary : Color.alphaBlend(p.fill, p.surface),
-          borderRadius: AppGlass.capsule,
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: primary ? (enabled ? p.primary : p.fill) : p.surface,
+                borderRadius: AppGlass.capsule,
+              ),
+            ),
+          ),
         ),
-        child: row,
-      );
-    } else {
-      capsule = AppGlass(
-        kind: AppGlassKind.control,
-        borderRadius: AppGlass.capsule,
-        blur: false,
-        frostedFill: p.fill,
-        child: row,
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: capsule,
+        _NavGroupScope(
+          child: Row(mainAxisSize: MainAxisSize.min, children: children),
+        ),
+      ],
     );
   }
 }
@@ -251,11 +239,8 @@ class _BackButton extends StatelessWidget {
           padding: EdgeInsets.zero,
           minimumSize: const Size(44, 44),
           onPressed: () => Navigator.maybePop(context),
-          child: AppGlass(
-            kind: AppGlassKind.control,
-            borderRadius: AppGlass.capsule,
-            blur: false,
-            frostedFill: p.fill,
+          child: DecoratedBox(
+            decoration: BoxDecoration(shape: BoxShape.circle, color: p.surface),
             child: SizedBox(
               width: 36,
               height: 36,
@@ -419,6 +404,14 @@ class AppScaffold extends StatefulWidget {
 }
 
 class _AppScaffoldState extends State<AppScaffold> {
+  final _scrollPixels = ValueNotifier<double>(0);
+
+  @override
+  void dispose() {
+    _scrollPixels.dispose();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -436,6 +429,17 @@ class _AppScaffoldState extends State<AppScaffold> {
     if (TickerMode.valuesOf(context).enabled) {
       AppRouteTitles.register(context, widget.title);
     }
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth == 0) {
+      final pixels = notification.metrics.pixels.clamp(0.0, 200.0);
+      if ((pixels - _scrollPixels.value).abs() >= .5 ||
+          (pixels == 0 && _scrollPixels.value != 0)) {
+        _scrollPixels.value = pixels;
+      }
+    }
+    return false;
   }
 
   @override
@@ -469,7 +473,7 @@ class _AppScaffoldState extends State<AppScaffold> {
 
     if (leading != null) {
       leading = Padding(
-        padding: const EdgeInsetsDirectional.only(start: 8),
+        padding: EdgeInsetsDirectional.only(start: widget.modal ? 12 : 12),
         child: leading,
       );
     }
@@ -497,16 +501,8 @@ class _AppScaffoldState extends State<AppScaffold> {
     final trailing = grouped.isEmpty
         ? null
         : Padding(
-            padding: const EdgeInsetsDirectional.only(end: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < grouped.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  grouped[i],
-                ],
-              ],
-            ),
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: Row(mainAxisSize: MainAxisSize.min, children: grouped),
           );
 
     // Large titles keep a line of the (clamped) text scale, like iOS.
@@ -531,36 +527,40 @@ class _AppScaffoldState extends State<AppScaffold> {
         revealTitleOnScroll: widget.revealTitleOnScroll,
         modal: widget.modal,
         largeExtent: largeExtent,
+        scrollPixels: _scrollPixels,
       ),
     );
 
-    final scroll = CustomScrollView(
-      controller: widget.controller,
-      // Dragging the page puts the keyboard away (iOS "interactive" dismiss).
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      physics: const BouncingScrollPhysics(
-        parent: AlwaysScrollableScrollPhysics(),
-      ),
-      slivers: [
-        bar,
-        if (widget.onRefresh != null)
-          CupertinoSliverRefreshControl(onRefresh: widget.onRefresh),
-        if (widget.subtitle != null)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-              child: Text(
-                widget.subtitle!,
-                style: TextStyle(fontSize: 13, height: 1.4, color: p.text2),
+    final scroll = NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: CustomScrollView(
+        controller: widget.controller,
+        // Dragging the page puts the keyboard away (iOS "interactive" dismiss).
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
+        slivers: [
+          bar,
+          if (widget.onRefresh != null)
+            CupertinoSliverRefreshControl(onRefresh: widget.onRefresh),
+          if (widget.subtitle != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                child: Text(
+                  widget.subtitle!,
+                  style: TextStyle(fontSize: 13, height: 1.4, color: p.text2),
+                ),
               ),
             ),
-          ),
-        if (widget.slivers != null)
-          ...widget.slivers!
-        else
-          SliverList(delegate: SliverChildListDelegate(widget.children)),
-        SliverToBoxAdapter(child: SizedBox(height: bottomInset + 28)),
-      ],
+          if (widget.slivers != null)
+            ...widget.slivers!
+          else
+            SliverList(delegate: SliverChildListDelegate(widget.children)),
+          SliverToBoxAdapter(child: SizedBox(height: bottomInset + 28)),
+        ],
+      ),
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -609,7 +609,9 @@ class _BottomBar extends StatelessWidget {
   );
 }
 
-const double _kLargeTitleExtent = 52;
+const double _kBarHeight = 44;
+const double _kRootLargeTopGap = 14;
+const double _kLargeTitleExtent = 54;
 const double _kLargeTitleSize = 32;
 
 /// Linear 0…1 ramp of [v] between [from] and [to].
@@ -618,19 +620,22 @@ double _ramp(double v, double from, double to) =>
 
 /// Pinned navigation bar of [AppScaffold].
 ///
-/// Everything is a continuous function of the scroll offset (no toggles):
+/// The scroll offset drives the layout and title handoff:
 ///
-/// * the **large title** lives at the bottom of the header, so it scrolls
-///   with the content; while it slides under the bar it fades and shrinks a
-///   little, anchored at its leading baseline (and stretches slightly on
-///   overscroll);
+/// * on root large-title pages (`leading == null`), the large title and
+///   trailing action sit near the top below the status bar (avoiding an empty
+///   44 px band above them) and glide smoothly into the compact 44 px bar;
+/// * on pushed large-title pages (`leading != null`), the back button and
+///   trailing actions share the top 44 px row and the full-width large title
+///   sits underneath;
 /// * the centred **inline title** fades in as the large one disappears;
 /// * the **scroll-edge effect** ([AppScrollEdge]) – blur / tint / soft edge,
 ///   or the classic bar fill without glass – grows while content passes under
 ///   the bar.
 ///
-/// Small-title pages (`largeExtent == 0`, sheets) show the inline title at once
-/// and ramp the scroll-edge effect over the first 24 px of scrolling.
+/// Small-title pages (`largeExtent == 0`, sheets) read the true scroll offset
+/// from [scrollPixels] so `revealTitleOnScroll` and the edge blur reach full
+/// opacity even when `topInset == 0` (landscape or modals).
 class _BarDelegate extends SliverPersistentHeaderDelegate {
   _BarDelegate({
     required this.topInset,
@@ -641,6 +646,7 @@ class _BarDelegate extends SliverPersistentHeaderDelegate {
     required this.revealTitleOnScroll,
     required this.modal,
     required this.largeExtent,
+    required this.scrollPixels,
   });
 
   final double topInset;
@@ -649,16 +655,22 @@ class _BarDelegate extends SliverPersistentHeaderDelegate {
   final AppPalette palette;
   final bool revealTitleOnScroll, modal;
   final double largeExtent;
+  final ValueListenable<double> scrollPixels;
 
   // A page sheet starts below the status bar, so it needs no top inset.
   double get _top => modal ? 0 : topInset;
-  double get _toolbar => _top + 44;
+  double get _toolbar => _top + _kBarHeight;
+  bool get _rootLarge => largeExtent > 0 && leading == null;
 
   @override
   double get minExtent => _toolbar;
 
   @override
-  double get maxExtent => _toolbar + largeExtent;
+  double get maxExtent => largeExtent > 0
+      ? (_rootLarge
+            ? _top + _kRootLargeTopGap + largeExtent
+            : _toolbar + largeExtent)
+      : _toolbar;
 
   @override
   Widget build(
@@ -666,58 +678,59 @@ class _BarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    // A pinned header whose min and max extent are equal never reports
-    // `overlapsContent`; the scroll offset (shrinkOffset) is the reliable signal.
     final s = shrinkOffset;
     final large = largeExtent;
+    final rootLarge = _rootLarge;
+    final collapse = maxExtent - minExtent;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    final double edge;
-    final double inlineOpacity;
-    if (large > 0) {
-      // Content only reaches the bar once the large title is gone.
-      edge = _ramp(s, large - 8, large + 16);
-      inlineOpacity = _ramp(s, large - 22, large - 2);
-    } else {
-      edge = _ramp(s, 0, 24);
-      inlineOpacity = revealTitleOnScroll ? _ramp(s, 40, 70) : 1;
-    }
+    Widget buildBar(double pixels) {
+      final scroll = math.max(s, pixels);
+      final double edge;
+      final double inlineOpacity;
+      if (large > 0) {
+        edge = _ramp(scroll, collapse * .45, collapse + 20);
+        // Pushed titles lose their space below the toolbar much earlier.
+        final handoff = rootLarge ? collapse * .68 : 10.0;
+        inlineOpacity = reduceMotion
+            ? (scroll >= handoff ? 1 : 0)
+            : _ramp(scroll, handoff - 3, handoff + 3);
+      } else {
+        edge = _ramp(scroll, 0, 24);
+        inlineOpacity = revealTitleOnScroll ? _ramp(scroll, 40, 70) : 1;
+      }
 
-    Widget? largeTitle;
-    if (large > 0) {
-      final slide = _ramp(s, large * .25, large * .85);
-      final stretch = s < 0 ? (-s).clamp(0.0, 90.0) / 90 * .06 : 0.0;
-      final scale = 1 - .06 * slide + stretch;
-      // Clipped at the toolbar: the title slides *under* the bar.
-      largeTitle = ClipRect(
-        child: Align(
-          alignment: AlignmentDirectional.bottomStart,
-          child: Opacity(
-            opacity: 1 - slide,
-            child: Transform.scale(
-              scale: scale,
-              alignment: AlignmentDirectional.bottomStart,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: 20,
-                  end: 20,
-                  bottom: 8,
-                ),
-                child: ExcludeSemantics(
-                  excluding: inlineOpacity >= .5,
-                  child: Semantics(
-                    header: true,
-                    child: MediaQuery.withClampedTextScaling(
-                      maxScaleFactor: 1.3,
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: _kLargeTitleSize,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: .2,
-                          color: palette.text,
-                        ),
+      final progress = large > 0 && collapse > 0 ? _ramp(s, 0, collapse) : 1.0;
+      // With Reduce Motion both items simply centre in the available height.
+      final gap = reduceMotion ? 0.0 : _kRootLargeTopGap * (1 - progress);
+      final trailingOffset = rootLarge
+          ? (collapse * (1 - progress) + gap) / 2
+          : 0.0;
+      final largeTitleTop = rootLarge ? _top + gap : _toolbar;
+
+      Widget? largeTitle;
+      if (large > 0) {
+        // The inline title owns the single persistent heading node.
+        largeTitle = ClipRect(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Opacity(
+              opacity: 1 - inlineOpacity,
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.3,
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: _kLargeTitleSize,
+                        height: 1.15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: .2,
+                        color: palette.text,
                       ),
                     ),
                   ),
@@ -725,27 +738,28 @@ class _BarDelegate extends SliverPersistentHeaderDelegate {
               ),
             ),
           ),
-        ),
-      );
-    }
+        );
+      }
 
-    return Stack(
-      clipBehavior: Clip.none,
-      fit: StackFit.expand,
-      children: [
-        Positioned.fill(child: AppScrollEdge(amount: edge)),
-        Positioned.fill(
-          child: _BarToolbar(
-            topInset: _top,
-            trailingOffset: large > 0 ? math.max(0, large - s) : 0,
-            leading: leading,
-            trailing: trailing,
-            largeTitle: largeTitle,
-            middle: Opacity(
-              opacity: inlineOpacity,
-              child: ExcludeSemantics(
-                excluding: inlineOpacity < .5,
+      return Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(child: AppScrollEdge(amount: edge)),
+          Positioned.fill(
+            child: _BarToolbar(
+              topInset: _top,
+              rootLarge: rootLarge,
+              largeTitleTop: largeTitleTop,
+              trailingOffset: trailingOffset,
+              leading: leading,
+              trailing: trailing,
+              largeTitle: largeTitle,
+              middle: Opacity(
+                opacity: inlineOpacity,
+                alwaysIncludeSemantics: large > 0,
                 child: Semantics(
+                  container: true,
                   header: true,
                   // Bars keep a dynamic-type ceiling, like UIKit's.
                   child: MediaQuery.withClampedTextScaling(
@@ -756,9 +770,17 @@ class _BarDelegate extends SliverPersistentHeaderDelegate {
               ),
             ),
           ),
-        ),
-      ],
-    );
+        ],
+      );
+    }
+
+    if (large == 0) {
+      return ValueListenableBuilder<double>(
+        valueListenable: scrollPixels,
+        builder: (context, pixels, _) => buildBar(pixels),
+      );
+    }
+    return buildBar(0);
   }
 
   @override
@@ -770,7 +792,8 @@ class _BarDelegate extends SliverPersistentHeaderDelegate {
       palette != old.palette ||
       revealTitleOnScroll != old.revealTitleOnScroll ||
       modal != old.modal ||
-      largeExtent != old.largeExtent;
+      largeExtent != old.largeExtent ||
+      scrollPixels != old.scrollPixels;
 }
 
 /// Opens [builder] (usually returning an [AppScaffold.modal]) as an iOS page
@@ -818,6 +841,8 @@ Future<T?> showAppModal<T>(
 class _BarToolbar extends StatelessWidget {
   const _BarToolbar({
     required this.topInset,
+    required this.rootLarge,
+    required this.largeTitleTop,
     required this.trailingOffset,
     this.leading,
     this.middle,
@@ -825,7 +850,8 @@ class _BarToolbar extends StatelessWidget {
     this.largeTitle,
   });
 
-  final double topInset, trailingOffset;
+  final double topInset, largeTitleTop, trailingOffset;
+  final bool rootLarge;
   final Widget? leading, middle, trailing, largeTitle;
 
   @override
@@ -833,6 +859,8 @@ class _BarToolbar extends StatelessWidget {
     delegate: _BarToolbarLayout(
       Directionality.of(context),
       topInset,
+      rootLarge,
+      largeTitleTop,
       trailingOffset,
     ),
     children: [
@@ -845,12 +873,19 @@ class _BarToolbar extends StatelessWidget {
 }
 
 class _BarToolbarLayout extends MultiChildLayoutDelegate {
-  _BarToolbarLayout(this.direction, this.topInset, this.trailingOffset);
+  _BarToolbarLayout(
+    this.direction,
+    this.topInset,
+    this.rootLarge,
+    this.largeTitleTop,
+    this.trailingOffset,
+  );
 
   final TextDirection direction;
-  final double topInset, trailingOffset;
+  final bool rootLarge;
+  final double topInset, largeTitleTop, trailingOffset;
   static const _gap = 6.0;
-  static const _barHeight = 44.0;
+  static const _barHeight = _kBarHeight;
 
   @override
   void performLayout(Size size) {
@@ -866,7 +901,7 @@ class _BarToolbarLayout extends MultiChildLayoutDelegate {
           ? 0.0
           : math.min(
               trailingOffset,
-              math.max(0, size.height - topInset - _barHeight),
+              math.max(0.0, size.height - topInset - _barHeight),
             );
       positionChild(
         id,
@@ -881,12 +916,15 @@ class _BarToolbarLayout extends MultiChildLayoutDelegate {
     final lead = place(#leading, atStart: true);
     final trail = place(#trailing, atStart: false);
     if (hasChild(#large)) {
-      final width = math.max(0.0, size.width - (trail > 0 ? trail + _gap : 0));
-      final height = math.max(0.0, size.height - topInset - _barHeight);
+      final width = math.max(
+        0.0,
+        size.width - (rootLarge && trail > 0 ? trail + _gap : 0),
+      );
+      final height = math.max(0.0, size.height - largeTitleTop);
       layoutChild(#large, BoxConstraints.tight(Size(width, height)));
       positionChild(
         #large,
-        Offset(rtl ? size.width - width : 0, topInset + _barHeight),
+        Offset(rtl ? size.width - width : 0, largeTitleTop),
       );
     }
     if (!hasChild(#middle)) return;
@@ -913,6 +951,8 @@ class _BarToolbarLayout extends MultiChildLayoutDelegate {
   bool shouldRelayout(_BarToolbarLayout old) =>
       old.direction != direction ||
       old.topInset != topInset ||
+      old.rootLarge != rootLarge ||
+      old.largeTitleTop != largeTitleTop ||
       old.trailingOffset != trailingOffset;
 }
 

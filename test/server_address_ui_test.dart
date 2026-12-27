@@ -146,16 +146,25 @@ void main() {
     expect(ledger.byId('e')!.primaryAddress, isEmpty);
   });
 
+  Future<void> expand(WidgetTester tester) async {
+    final expand = find.byKey(const ValueKey('server-hardware-expand'));
+    await tester.scrollUntilVisible(
+      expand,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(expand);
+    await tester.pumpAndSettle();
+  }
+
   group('detail page', () {
     testWidgets(
       'primary address is shown and copyable before connection actions',
       (tester) async {
         mockClipboard(tester);
         await mount(tester, ServerDetail(controller: ledger, id: 'a'));
-        expect(
-          find.byKey(const ValueKey('server-saved-address')),
-          findsNothing,
-        );
+        expect(find.text('Saved address'), findsNothing);
         final address = find.byKey(const ValueKey('server-primary-address'));
         expect(
           find.descendant(of: address, matching: find.text('192.0.2.10')),
@@ -169,21 +178,23 @@ void main() {
                 .dy,
           ),
         );
-        await tester.tap(find.byKey(const ValueKey('server-copy-host')));
+        await tester.tap(find.byKey(const ValueKey('server-primary-address')));
         await tester.pumpAndSettle();
         expect(copied, '192.0.2.10');
-        await tester.tap(find.byKey(const ValueKey('server-hardware-expand')));
-        await tester.pumpAndSettle();
         final hardware = find.byType(HardwareInformationCard);
-        await tester.scrollUntilVisible(
-          hardware,
-          300,
-          scrollable: find.byType(Scrollable).first,
-        );
         expect(
-          find.descendant(of: hardware, matching: find.text('192.0.2.10')),
+          tester.widget<HardwareInformationCard>(hardware).showAddresses,
+          isFalse,
+        );
+        await expand(tester);
+        expect(
+          find.descendant(
+            of: find.byType(AppKeyValueRow),
+            matching: find.text('192.0.2.10'),
+          ),
           findsOneWidget,
         );
+        expect(find.text('Saved address'), findsNothing);
       },
     );
 
@@ -192,17 +203,12 @@ void main() {
     ) async {
       mockClipboard(tester);
       await mount(tester, ServerDetail(controller: ledger, id: 'b'));
-      final card = find.byKey(const ValueKey('server-saved-address'));
-      expect(card, findsOneWidget);
-      expect(
-        find.descendant(of: card, matching: find.text('Ledger address')),
-        findsOneWidget,
-      );
+      final card = find.byKey(const ValueKey('server-primary-address'));
       expect(
         find.descendant(of: card, matching: find.text('legacy.example')),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(const ValueKey('server-saved-address-copy')));
+      await tester.tap(card);
       await tester.pumpAndSettle();
       expect(copied, 'legacy.example');
     });
@@ -228,8 +234,8 @@ void main() {
         width: 320,
         scale: 2,
       );
-      expect(find.text('2001:db8::c'), findsNothing);
-      final target = find.text('ops@[2001:db8::c]:2222');
+      expect(find.text('2001:db8::c'), findsOneWidget);
+      final target = find.text('ops@[2001:db8::c]:2222 · Direct');
       expect(
         tester.renderObject<RenderParagraph>(target).didExceedMaxLines,
         isFalse,
@@ -240,7 +246,7 @@ void main() {
           tester.getTopLeft(find.byKey(const ValueKey('server-quick-ssh'))).dy,
         ),
       );
-      await tester.tap(find.byKey(const ValueKey('server-copy-host')));
+      await tester.tap(find.byKey(const ValueKey('server-primary-address')));
       await tester.pumpAndSettle();
       expect(copied, '2001:db8::c');
     });
@@ -266,7 +272,7 @@ void main() {
       final paragraph = tester.renderObject<RenderParagraph>(text);
       expect(paragraph.didExceedMaxLines, isFalse);
       expect(paragraph.size.height, greaterThan(40));
-      await tester.tap(find.byKey(const ValueKey('server-copy-host')));
+      await tester.tap(find.byKey(const ValueKey('server-primary-address')));
       await tester.pumpAndSettle();
       expect(copied, address);
       expect(tester.takeException(), isNull);
@@ -277,13 +283,13 @@ void main() {
     ) async {
       await mount(tester, ServerDetail(controller: ledger, id: 'd'));
       expect(find.text('198.51.100.7'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('server-saved-address')),
-        300,
-        scrollable: find.byType(Scrollable).first,
+      await expand(tester);
+      expect(
+        find.widgetWithText(AppKeyValueRow, 'Saved address'),
+        findsOneWidget,
       );
       expect(
-        find.byKey(const ValueKey('server-saved-address')),
+        find.widgetWithText(AppKeyValueRow, '198.51.100.7'),
         findsOneWidget,
       );
       expect(find.text('old.example'), findsOneWidget);

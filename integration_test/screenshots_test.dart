@@ -18,6 +18,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart' as mobile;
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:vps_tell_you/app.dart';
+import 'package:vps_tell_you/core/ui/ui.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/finance/finance_snapshot.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
@@ -158,10 +159,9 @@ Future<void> main() async {
     await ensureSsh(tester);
     await record(tester, 'terminal', () async {
       await tap(tester, find.textContaining('hk-01'));
-      await tap(tester, find.byKey(const ValueKey('server-quick-ssh')));
       await tap(
         tester,
-        find.byKey(const ValueKey('connect-start')),
+        find.byKey(const ValueKey('server-quick-ssh')),
         wait: 2200,
       );
       expect(tester.takeException(), isNull);
@@ -169,7 +169,7 @@ Future<void> main() async {
       await settle(tester, 1800);
       await runCommand(tester, 'uptime');
       await runCommand(tester, 'df');
-      // Ends on the default again: the scheme is process-wide until restart.
+      // Restore the persisted scheme before the subsequent tours.
       for (final scheme in ['Dracula', 'GitHub Light', 'Tokyo Night']) {
         await tap(tester, find.byTooltip(t('终端菜单', 'Terminal Menu')));
         await tap(tester, find.text(t('配色与高亮', 'Colors & Highlighting')));
@@ -180,6 +180,10 @@ Future<void> main() async {
 
   // ---- Screenshots --------------------------------------------------------
   tour('servers', (tester) async {
+    expect(
+      tester.widget<AppKpiStrip>(find.byType(AppKpiStrip)).items,
+      hasLength(3),
+    );
     await shot(tester, 'servers');
   });
 
@@ -187,14 +191,8 @@ Future<void> main() async {
     final ledger = _ledger(tester);
     final l10n = AppLocalizations.of(tester.element(find.byType(HomeShell)));
     expect(ledger.listState.filter, ServerFilter.all);
-    await tap(
-      tester,
-      find.descendant(
-        of: find.byKey(const ValueKey('server-category')),
-        matching: find.text(l10n.r22ListDue),
-      ),
-      ensure: false, // Keep the summary above the segment in the screenshot.
-    );
+    await tap(tester, find.byKey(const ValueKey('filter-cat-due')));
+    await scrollToTop(tester);
     expect(ledger.listState.filter, ServerFilter.pending);
     expect(ledger.listState.dueFilter, DueFilter.all);
     expect(ledger.visible, isNotEmpty);
@@ -212,30 +210,52 @@ Future<void> main() async {
       expect(monthly.missingFx, 0);
       expect(monthly.complete, isFalse);
       final l10n = AppLocalizations.of(tester.element(find.byType(HomeShell)));
-      expect(find.text(monthly.formatted), findsOneWidget);
-      expect(find.text(l10n.r21ServersMonthlyKnownPart), findsOneWidget);
+      expect(find.text('${monthly.formatted}*'), findsOneWidget);
+      expect(find.text('* ${l10n.r21ServersMonthlyKnownPart}'), findsOneWidget);
       await shot(tester, 'servers-partial');
     });
   }
 
   tour('servers-filter', (tester) async {
-    await tap(tester, find.byKey(const ValueKey('server-filter')));
+    final group = find.byKey(const ValueKey('server-filter-group'));
+    await tap(tester, group);
     await shot(tester, 'servers-filter');
-    await tap(tester, find.byKey(const ValueKey('server-filter-due:next30')));
+    await tap(
+      tester,
+      find.byKey(const ValueKey('server-filter-group-ungrouped')),
+    );
+    expect(_ledger(tester).listState.groupFilter, '');
+    await tap(tester, group);
     await shot(tester, 'servers-filter-selected');
-    await tap(tester, find.byKey(const ValueKey('server-filter-apply')));
-    expect(_ledger(tester).listState.dueFilter, DueFilter.next30);
+    await leave(tester);
+    await scrollToTop(tester);
     expect(find.byKey(const ValueKey('server-filter-state')), findsOneWidget);
     await shot(tester, 'servers-filter-applied');
     await tap(tester, find.byKey(const ValueKey('server-clear-filters')));
     final l10n = AppLocalizations.of(tester.element(find.byType(HomeShell)));
-    await tap(tester, find.text(l10n.uiServersDueSoon));
+    await scrollToTop(tester);
+    await tap(
+      tester,
+      find.descendant(
+        of: find.byType(AppKpiStrip),
+        matching: find.text(l10n.uiServersDueSoon),
+      ),
+      ensure: false,
+    );
     expect(_ledger(tester).listState.dueFilter, DueFilter.next30);
     expect(_ledger(tester).visible, isNotEmpty);
     expect(find.byKey(const ValueKey('server-filter-state')), findsOneWidget);
     await shot(tester, 'servers-metric-next30');
     await tap(tester, find.byKey(const ValueKey('server-clear-filters')));
-    await tap(tester, find.text(l10n.r21ServersOverdueShort));
+    await scrollToTop(tester);
+    await tap(
+      tester,
+      find.descendant(
+        of: find.byType(AppKpiStrip),
+        matching: find.text(l10n.r21ServersOverdueShort),
+      ),
+      ensure: false,
+    );
     final ledger = _ledger(tester);
     expect(ledger.listState.filter, ServerFilter.all);
     expect(ledger.listState.dueFilter, DueFilter.overdue);
@@ -270,6 +290,10 @@ Future<void> main() async {
 
   tour('detail', (tester) async {
     await tap(tester, find.textContaining('hk-01'));
+    expect(
+      find.byKey(const ValueKey('server-primary-address')),
+      findsOneWidget,
+    );
     await shot(tester, 'detail');
   });
 
@@ -294,12 +318,19 @@ Future<void> main() async {
     );
     await typeText(tester, find.byKey(const ValueKey('field-os')), 'Debian 12');
     unfocus();
+    await scrollToTop(tester);
     await shot(tester, 'form');
   });
 
   tour('costs', (tester) async {
     await tab(tester, 'costs');
     await shot(tester, 'costs');
+    await tap(tester, find.text(t('日历', 'Calendar')).first);
+    await shot(tester, 'costs-calendar');
+    await tap(tester, find.text(t('付款', 'Payments')).first);
+    await shot(tester, 'costs-payments');
+    await tap(tester, find.text(t('估值', 'Valuation')).first);
+    await shot(tester, 'costs-valuation');
   });
 
   if (_incomplete) {
@@ -308,15 +339,22 @@ Future<void> main() async {
       expect(monthly.unknown, greaterThan(0));
       expect(monthly.missingFx, greaterThan(0));
       await tab(tester, 'costs');
-      expect(find.byKey(const ValueKey('finance-incomplete')), findsOneWidget);
+      await tap(
+        tester,
+        find.byKey(const ValueKey('finance-health-toggle')),
+        ensure: false,
+      );
+      expect(find.byKey(const ValueKey('finance-fix-data')), findsOneWidget);
       await shot(tester, 'costs-incomplete');
-      await tap(tester, find.byKey(const ValueKey('finance-incomplete')));
+      await tap(tester, find.byKey(const ValueKey('finance-fix-data')));
       await shot(tester, 'costs-incomplete-detail');
     });
   }
 
   tour('tools', (tester) async {
+    await ensureSsh(tester);
     await tab(tester, 'tools');
+    expect(find.byKey(const ValueKey('tools-sftp')), findsOneWidget);
     await shot(tester, 'tools');
   });
 
@@ -327,13 +365,9 @@ Future<void> main() async {
 
   tour('calculator', (tester) async {
     await tap(tester, find.textContaining('la-ci'));
-    await tap(tester, find.byKey(const ValueKey('server-term-expand')));
     await tap(tester, find.byKey(const ValueKey('server-valuation')));
-    await tap(
-      tester,
-      find.byKey(const ValueKey('calculate-value')),
-      wait: 1500,
-    );
+    expect(find.byKey(const ValueKey('calc-live-hero')), findsOneWidget);
+    expect(find.byKey(const ValueKey('calc-live-amount')), findsOneWidget);
     await shot(tester, 'calculator');
   });
 
@@ -370,8 +404,11 @@ Future<void> main() async {
   tour('terminal', (tester) async {
     await ensureSsh(tester);
     await tap(tester, find.textContaining('hk-01'));
-    await tap(tester, find.byKey(const ValueKey('server-quick-ssh')));
-    await tap(tester, find.byKey(const ValueKey('connect-start')), wait: 2200);
+    await tap(
+      tester,
+      find.byKey(const ValueKey('server-quick-ssh')),
+      wait: 2200,
+    );
     expect(tester.takeException(), isNull);
     await acceptHostKey(tester);
     await settle(tester, 2000);
@@ -384,7 +421,13 @@ Future<void> main() async {
   tour('sftp', (tester) async {
     await ensureSsh(tester);
     await tap(tester, find.textContaining('hk-01'));
-    expect(find.textContaining('127.0.0.1:$_sshPort'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('server-ssh-endpoint')),
+        matching: find.textContaining('127.0.0.1:$_sshPort'),
+      ),
+      findsOneWidget,
+    );
     await shot(tester, 'detail-configured');
     await tap(tester, find.byKey(const ValueKey('server-sftp')), wait: 2500);
     expect(tester.takeException(), isNull);
@@ -433,6 +476,10 @@ Future<void> main() async {
       find.byKey(const ValueKey('settings-appearance')),
     );
     await visit('language', find.byKey(const ValueKey('language-setting')));
+    await visit(
+      'terminal-display',
+      find.byKey(const ValueKey('settings-terminal')),
+    );
     await visit('backup', find.byKey(const ValueKey('settings-backup')));
     await visit('privacy', find.byKey(const ValueKey('settings-privacy')));
     await visit(
@@ -461,6 +508,33 @@ Future<void> main() async {
     await tab(tester, 'tools');
     await shot(tester, 'audit-tools');
     await visit('snippets', find.byKey(const ValueKey('tools-snippets')));
+
+    await tab(tester, 'costs');
+    final l10n = AppLocalizations.of(tester.element(find.byType(HomeShell)));
+    final ledgerTabs = find
+        .byWidgetPredicate((widget) => widget is AppSubTabs)
+        .first;
+    for (final (name, label) in [
+      ('calendar', l10n.v2LedgerTabCalendar),
+      ('payments', l10n.v2LedgerTabPayments),
+      ('valuation', l10n.v2LedgerTabValuation),
+    ]) {
+      await tap(
+        tester,
+        find.descendant(of: ledgerTabs, matching: find.text(label)),
+      );
+      if (name == 'valuation') {
+        await typeText(
+          tester,
+          find.byKey(const ValueKey('calc-price')),
+          '49.99',
+        );
+        unfocus();
+        await scrollToTop(tester);
+        expect(find.byKey(const ValueKey('calc-live-amount')), findsOneWidget);
+      }
+      await shot(tester, 'audit-ledger-$name');
+    }
 
     await tab(tester, 'servers');
     await tap(tester, find.textContaining('hk-01'));
@@ -529,7 +603,7 @@ Future<void> main() async {
         find.byKey(const ValueKey('server-quick-payment')),
         wait: 1800,
       );
-      await tap(tester, find.byKey(const ValueKey('pay-confirm')), wait: 1200);
+      expect(find.byKey(const ValueKey('pay-until')), findsOneWidget);
       final save = find.byKey(const ValueKey('save-payment'));
       expect(save, findsOneWidget);
       await tap(tester, save, wait: 2500);
@@ -632,6 +706,14 @@ Future<void> back(WidgetTester tester, {int wait = 900}) => tap(
   ensure: false,
 );
 
+Future<void> scrollToTop(WidgetTester tester) async {
+  final scroll = tester
+      .stateList<ScrollableState>(find.byType(Scrollable))
+      .firstWhere((s) => s.axisDirection == AxisDirection.down);
+  scroll.position.jumpTo(scroll.position.minScrollExtent);
+  await settle(tester, 400);
+}
+
 Future<void> tap(
   WidgetTester tester,
   Finder finder, {
@@ -639,16 +721,21 @@ Future<void> tap(
   bool ensure = true,
 }) async {
   if (finder.evaluate().isEmpty) {
-    // Lazily built list rows: scroll the page until the row exists.
+    // An earlier visit may have scrolled beyond a lazy row.
+    await scrollToTop(tester);
     await tester.scrollUntilVisible(
       finder,
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
     );
   }
   expect(finder, findsAtLeastNWidgets(1), reason: 'missing $finder');
-  if (ensure) {
-    await tester.ensureVisible(finder.first);
+  if (ensure && finder.first.hitTestable().evaluate().isEmpty) {
+    await Scrollable.ensureVisible(tester.element(finder.first), alignment: .5);
     await settle(tester, 300);
   }
   await tester.tap(finder.first);
@@ -660,11 +747,18 @@ void unfocus() => FocusManager.instance.primaryFocus?.unfocus();
 Future<void> tab(WidgetTester tester, String which) async {
   final labels = {
     'servers': t('服务器', 'Servers'),
-    'costs': t('费用', 'Costs'),
-    'tools': t('工具', 'Tools'),
+    'costs': t('账本', 'Ledger'),
+    'tools': t('运维', 'Ops'),
     'settings': t('设置', 'Settings'),
   };
-  await tap(tester, find.text(labels[which]!).last);
+  final item = find.byKey(
+    ValueKey('tab-${labels.keys.toList().indexOf(which)}'),
+  );
+  expect(
+    find.descendant(of: item, matching: find.text(labels[which]!)),
+    findsOneWidget,
+  );
+  await tap(tester, item, ensure: false);
 }
 
 /// Types like a person: the field grows one character at a time.
@@ -722,7 +816,11 @@ Future<void> acceptHostKey(WidgetTester tester, {bool slow = false}) async {
 
 /// Opens the Commands drawer, picks a built-in command and sends it with Enter.
 Future<void> runCommand(WidgetTester tester, String id) async {
-  await tap(tester, find.text(t('命令', 'Commands')).first, wait: 1200);
+  await tap(
+    tester,
+    find.byKey(const ValueKey('terminal-commands')).first,
+    wait: 1200,
+  );
   await tap(tester, find.byKey(ValueKey('builtin-$id')), wait: 800);
   await tap(
     tester,

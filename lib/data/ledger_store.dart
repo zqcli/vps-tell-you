@@ -54,7 +54,7 @@ class LedgerStore {
   /// Existing ledgers, including upgraded ones, are never new.
   final bool isNewLedger;
   final DateTime Function() clock;
-  static const schemaVersion = 14;
+  static const schemaVersion = 15;
   // Shared by both credential controllers using this store. A durable journal
   // reservation is not an orphan while its native write/DB commit is active.
   final Set<String> _activeSecretReservations = {};
@@ -69,7 +69,8 @@ class LedgerStore {
       path,
       options: OpenDatabaseOptions(
         version: schemaVersion,
-        onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = OFF'),
+        onOpen: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, version) async {
           created = true;
           await createSchema(db);

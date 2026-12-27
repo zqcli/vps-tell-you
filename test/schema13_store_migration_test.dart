@@ -54,19 +54,21 @@ Future<void> _populate(Database db) async {
     ('s5', null, false),
   ]) {
     await db.insert('servers', {
-      ...ServerRecord(
-        id: id,
-        name: 'Synthetic $id',
-        vendor: 'Vendor text $id',
-        host: '192.0.2.40',
-        groupId: 'group',
-        providerId: provider,
-        notes: 'Local note\r\nkept byte-for-byte',
-        favorite: id == 's1',
-        createdAt: fixtureTime,
-        updatedAt: fixtureTime,
-        revision: 6,
-      ).toMap(),
+      ...(ServerRecord(
+          id: id,
+          name: 'Synthetic $id',
+          vendor: 'Vendor text $id',
+          host: '192.0.2.40',
+          groupId: 'group',
+          providerId: provider,
+          notes: 'Local note\r\nkept byte-for-byte',
+          favorite: id == 's1',
+          createdAt: fixtureTime,
+          updatedAt: fixtureTime,
+          revision: 6,
+        ).toMap()
+        ..remove('panel_url')
+        ..remove('tags_json')),
       'resources_json': _resources,
       'package_id': packaged ? 'example-cloud-small' : null,
       'package_snapshot': packaged ? _snapshot : null,
@@ -224,7 +226,7 @@ void main() {
       );
       db = await openRawLedger(path);
       expect(await db!.getVersion(), LedgerStore.schemaVersion);
-      expect(LedgerStore.schemaVersion, 14);
+      expect(LedgerStore.schemaVersion, 15);
       expect(await db!.rawQuery('PRAGMA foreign_key_check'), isEmpty);
 
       // Package links are gone; the retired columns stay but are never used.
@@ -246,6 +248,8 @@ void main() {
       expect(serversAfter, hasLength(5));
       for (var i = 0; i < serversAfter.length; i++) {
         final old = Map.of(serversBefore[i])
+          ..['panel_url'] = ''
+          ..['tags_json'] = '[]'
           ..remove('package_id')
           ..remove('package_snapshot');
         final now = Map.of(serversAfter[i])

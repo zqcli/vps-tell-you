@@ -32,9 +32,18 @@ class SecurityController extends ChangeNotifier {
   List<ProxyRecord> proxies = const [];
   List<HostTrustRecord> hostTrusts = const [];
   bool _working = false, _disposed = false, _authenticating = false;
+  bool _loaded = false;
   bool get busy => _working || _authenticating;
+  bool get loaded => _loaded;
   bool get authenticating => _authenticating;
   bool needsReload = false;
+
+  /// Marks cached security metadata stale immediately (e.g. after a restore)
+  /// so no direct connection can read outdated SSH/proxy/credential bindings.
+  void invalidate() {
+    needsReload = true;
+    _notify();
+  }
   int cleanupCount = 0;
   bool get cleanupPending => cleanupCount > 0;
   LocalizedMessage? _error;
@@ -93,6 +102,7 @@ class SecurityController extends ChangeNotifier {
     proxies = List.unmodifiable(nextProxies);
     hostTrusts = List.unmodifiable(nextTrusts);
     cleanupCount = cleanup.length;
+    _loaded = true;
     needsReload = false;
   }
 

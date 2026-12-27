@@ -1,6 +1,3 @@
-import '../l10n/localized_message.dart';
-import '../l10n/locale_preference.dart';
-
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart' show showFailure;
@@ -8,13 +5,17 @@ import '../core/ui/ui.dart';
 import '../data/ledger_store.dart';
 import '../finance/finance_snapshot.dart';
 import '../l10n/generated/app_localizations.dart';
+import '../l10n/locale_preference.dart';
+import '../l10n/localized_message.dart';
 import '../providers/provider_lists.dart';
-import 'server_management_pages.dart';
+import '../settings/reminder_page.dart';
+import '../settings/reminder_scheduler.dart';
 import 'ledger_controller.dart';
-import 'server_list_state.dart';
 import 'refresh_failure_notice.dart';
-import 'server_record.dart';
 import 'server_add.dart';
+import 'server_list_state.dart';
+import 'server_management_pages.dart';
+import 'server_record.dart';
 import 'server_row.dart';
 
 String _sortLabel(AppLocalizations l10n, ServerSort sort) => switch (sort) {
@@ -40,6 +41,7 @@ class _ServerListState extends State<ServerList> {
   double _beforeSearch = 0;
   bool openingCloud = false;
   bool openingAdd = false;
+
   Future<void> openAdd() async {
     if (openingAdd) return;
     openingAdd = true;
@@ -51,9 +53,7 @@ class _ServerListState extends State<ServerList> {
   }
 
   Future<void> openProviders() async {
-    if (openingCloud) {
-      return;
-    }
+    if (openingCloud) return;
     openingCloud = true;
     try {
       await Navigator.push<void>(
@@ -65,32 +65,133 @@ class _ServerListState extends State<ServerList> {
     }
   }
 
+  Future<void> _clearDemo() async {
+    final l10n = context.l10n;
+    final ok = await showAppConfirm(
+      context,
+      title: l10n.v2ClearDemoTitle,
+      message: l10n.v2ClearDemoMessage,
+      action: l10n.v2ClearDemo,
+      dangerous: true,
+    );
+    if (!ok || !mounted) return;
+    try {
+      await c.clearDemoData();
+      if (mounted) showAppToast(context, l10n.v2ClearDemoDone);
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    }
+  }
+
   void openMore() {
+    final l10n = context.l10n;
+    final hasDemo = c.records.any((s) => s.isDemo);
     showAppActionMenu<void>(
       context,
+      title: l10n.v2NavManage,
       actions: [
         AppMenuAction(
-          key: const ValueKey('server-toggle-grouping'),
-          label: c.listState.grouped
-              ? context.l10n.r25ListFlat
-              : context.l10n.r25ListGroup,
-          onPressed: c.listState.toggleGrouping,
-        ),
-        AppMenuAction(
           key: const ValueKey('manage-providers'),
-          label: context.l10n.providerUiTitle,
+          label: l10n.providerUiTitle,
           onPressed: openProviders,
         ),
         AppMenuAction(
           key: const ValueKey('manage-groups'),
-          label: context.l10n.manageGroups,
+          label: l10n.manageGroups,
           onPressed: () => Navigator.push<void>(
             context,
             MaterialPageRoute(builder: (_) => GroupsPage(controller: c)),
           ),
         ),
+        AppMenuAction(
+          key: const ValueKey('manage-archived'),
+          label: '${l10n.archivedRecords} (${c.archived.length})',
+          onPressed: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(builder: (_) => ArchivePage(controller: c)),
+          ),
+        ),
+        if (hasDemo && c.canMutate)
+          AppMenuAction(
+            key: const ValueKey('server-clear-demo'),
+            label: l10n.v2ClearDemo,
+            destructive: true,
+            onPressed: _clearDemo,
+          ),
       ],
     );
+  }
+
+  Future<void> _pickGroup() async {
+    final l10n = context.l10n;
+    const allSentinel = '\u0000all';
+    final picked = await showAppPicker<String>(
+      context,
+      title: l10n.serverGroup,
+      selected: c.listState.groupFilter ?? allSentinel,
+      options: [
+        AppPickerOption(
+          key: const ValueKey('server-filter-group-all'),
+          value: allSentinel,
+          title: l10n.serverAllGroups,
+        ),
+        for (final g in c.groups)
+          AppPickerOption(
+            key: ValueKey('server-filter-group:${g.id}'),
+            value: g.id,
+            title: g.name,
+            icon: Icons.folder_outlined,
+          ),
+        AppPickerOption(
+          key: const ValueKey('server-filter-group-ungrouped'),
+          value: '',
+          title: l10n.ungrouped,
+          icon: Icons.folder_off_outlined,
+        ),
+      ],
+    );
+    if (picked == null || !mounted) return;
+    c.listState.setGroup(picked == allSentinel ? null : picked);
+  }
+
+  Future<void> _pickTag(List<String> allTags) async {
+    final l10n = context.l10n;
+    const allSentinel = '\u0000all';
+    final picked = await showAppPicker<String>(
+      context,
+      title: l10n.v2FilterTag,
+      selected: c.listState.tagFilter ?? allSentinel,
+      options: [
+        AppPickerOption(value: allSentinel, title: l10n.v2FilterAllTags),
+        for (final tag in allTags)
+          AppPickerOption(
+            value: tag,
+            title: '#$tag',
+            icon: Icons.sell_outlined,
+          ),
+      ],
+    );
+    if (picked == null || !mounted) return;
+    c.listState.setTagFilter(picked == allSentinel ? null : picked);
+  }
+
+  Future<void> _pickSort() async {
+    final picked = await showAppPicker<ServerSort>(
+      context,
+      titleBuilder: (l10n) => l10n.serverSort,
+      selected: c.listState.sort,
+      optionsBuilder: (l10n) => [
+        for (final sort in ServerSort.values)
+          AppPickerOption(
+            key: ValueKey('server-sort:${sort.name}'),
+            value: sort,
+            title: _sortLabel(l10n, sort),
+          ),
+      ],
+    );
+    if (picked != null && mounted) {
+      c.listState.updateFilters(order: picked);
+    }
   }
 
   @override
@@ -135,20 +236,8 @@ class _ServerListState extends State<ServerList> {
     try {
       await c.mutate(c.store.loadDemo);
     } catch (error) {
-      if (mounted) {
-        showFailure(context, error);
-      }
+      if (mounted) showFailure(context, error);
     }
-  }
-
-  Future<void> openFilters() async {
-    final result = await showAppSheet<_FilterResult>(
-      context,
-      title: context.l10n.serverFilterTitle,
-      builder: (_) => _FilterSheet(controller: c),
-    );
-    if (result == null || !mounted) return;
-    c.listState.applyPanel(result.group, result.due);
   }
 
   void selectCategory(ServerFilter category) {
@@ -163,38 +252,52 @@ class _ServerListState extends State<ServerList> {
     if (wasSearching == searching || scroll == null || !scroll.hasClients) {
       return;
     }
-    if (searching) _beforeSearch = scroll.offset;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !scroll.hasClients) return;
-      final position = scroll.position;
-      position.jumpTo(
-        (searching ? 0.0 : _beforeSearch).clamp(
-          position.minScrollExtent,
-          position.maxScrollExtent,
-        ),
-      );
-    });
+    if (searching) {
+      _beforeSearch = scroll.offset;
+      scroll.jumpTo(0);
+    } else {
+      final restore = _beforeSearch;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !scroll.hasClients) return;
+        scroll.jumpTo(restore.clamp(0, scroll.position.maxScrollExtent));
+      });
+    }
   }
 
-  void selectDue(DueFilter due) {
-    c.listState.updateFilters(category: ServerFilter.all, due: due);
+  void toggleDue(DueFilter due) {
+    final next = c.listState.dueFilter == due ? DueFilter.all : due;
+    c.listState.updateFilters(category: ServerFilter.all, due: next);
   }
 
-  void clearFilters() {
-    c.listState.resetFilters();
-  }
+  void clearFilters() => c.listState.resetFilters();
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([c, c.listState]),
     builder: (context, _) {
       final l10n = context.l10n;
+      final p = context.palette;
       final all = c.active;
       final empty = all.isEmpty && c.records.isEmpty;
+      final hasReminderAlert =
+          c.reminders.state == ReminderSyncState.denied ||
+          c.reminders.notCovered.isNotEmpty;
       return AppScaffold(
         controller: PrimaryScrollController.maybeOf(context),
         title: l10n.servers,
         actions: [
+          AppNavButton.icon(
+            hasReminderAlert
+                ? Icons.notifications_active_outlined
+                : Icons.notifications_none_rounded,
+            key: const ValueKey('server-list-reminders'),
+            tooltip: l10n.v2NavReminders,
+            color: hasReminderAlert ? p.amber : null,
+            onPressed: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute(builder: (_) => NotificationPage(controller: c)),
+            ),
+          ),
           AppNavButton.icon(
             Icons.more_horiz_rounded,
             key: const ValueKey('server-list-more'),
@@ -248,8 +351,6 @@ class _ServerListState extends State<ServerList> {
     ];
   }
 
-  /// The ledger as slivers: the controls and stats above the list, then the
-  /// rows (built lazily, only those on screen), then the hint.
   List<Widget> _ledger(BuildContext context, List<ServerRecord> all) {
     final l10n = context.l10n;
     final p = context.palette;
@@ -258,33 +359,31 @@ class _ServerListState extends State<ServerList> {
     final agenda = c.listState.filter == ServerFilter.pending;
     final searching = c.listState.search.trim().isNotEmpty;
     final today = c.today;
-    final filterCount =
-        (c.listState.groupFilter != null ? 1 : 0) +
-        (c.listState.dueFilter != DueFilter.all ? 1 : 0);
-    final showStats =
-        c.listState.filter != ServerFilter.favorites &&
-        c.listState.groupFilter == null &&
-        !searching &&
-        c.listState.dueFilter == DueFilter.all;
-    final monthly = showStats && all.isNotEmpty
-        ? FinanceScope.of(c, null).monthly
-        : null;
+    final monthly = all.isNotEmpty ? FinanceScope.of(c, null).monthly : null;
     final showMonthlyAmount =
         monthly != null && monthly.covered > 0 && monthly.missingFx == 0;
     final partialMonthly =
         monthly != null && showMonthlyAmount && !monthly.complete;
     final big = MediaQuery.textScalerOf(context).scale(14) > 20;
+    final hasDemo = all.any((s) => s.isDemo);
+    final allTags = {
+      for (final s in all) ...s.tags,
+    }.toList()..sort();
+
+    final groupLabel = c.listState.groupFilter == null
+        ? l10n.serverGroup
+        : c.groupName(c.listState.groupFilter, l10n: l10n);
+    final sortShort = switch (c.listState.sort) {
+      ServerSort.favorites => l10n.r22ListSortFavorites,
+      ServerSort.due => l10n.r22ListSortDue,
+      ServerSort.name => l10n.serverSortName,
+      ServerSort.updated => l10n.r22ListSortUpdated,
+    };
+
     final activeFilters = <String>[
-      if (searching &&
-          (c.listState.filter != ServerFilter.all ||
-              c.listState.groupFilter == null))
-        switch (c.listState.filter) {
-          ServerFilter.all => l10n.serverAllServers,
-          ServerFilter.favorites => l10n.serverFavorites,
-          ServerFilter.pending => l10n.r22ListDue,
-        },
       if (c.listState.groupFilter != null)
         c.groupName(c.listState.groupFilter, l10n: l10n),
+      if (c.listState.tagFilter != null) '#${c.listState.tagFilter}',
       if (c.listState.dueFilter != DueFilter.all)
         switch (c.listState.dueFilter) {
           DueFilter.overdue => l10n.serverExpired,
@@ -293,217 +392,194 @@ class _ServerListState extends State<ServerList> {
           DueFilter.all => l10n.serverAllStatuses,
         },
     ];
-    final sortLabel = switch (c.listState.sort) {
-      ServerSort.favorites => l10n.r22ListSortFavorites,
-      ServerSort.due => l10n.r22ListSortDue,
-      ServerSort.name => l10n.serverSortName,
-      ServerSort.updated => l10n.r22ListSortUpdated,
-    };
-    final sortButton = Tooltip(
-      message: l10n.serverSort,
-      child: AppChoiceMenu<ServerSort>(
-        key: const ValueKey('server-sort'),
-        label: sortLabel,
-        icon: Icons.swap_vert_rounded,
-        value: c.listState.sort,
-        options: {
-          for (final sort in ServerSort.values) sort: _sortLabel(l10n, sort),
-        },
-        itemKey: (sort) => ValueKey('server-sort:${sort.name}'),
-        onChanged: (sort) => c.listState.updateFilters(order: sort),
-      ),
-    );
-    final categories = {
-      ServerFilter.all: '${l10n.serverAll} ${summary.total}',
-      ServerFilter.favorites: '${l10n.serverFavorites} ${summary.favorites}',
-      ServerFilter.pending: l10n.r22ListDue,
-    };
-    Widget segment(int lines) => AppSegmented<ServerFilter>(
-      key: const ValueKey('server-category'),
-      margin: EdgeInsets.zero,
-      maxLines: lines,
-      options: categories,
-      value: c.listState.filter,
-      onChanged: selectCategory,
-    );
-    final searchBar = Padding(
-      key: const ValueKey('server-search-bar'),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: AppSearchField(
-              key: const ValueKey('server-search'),
-              margin: EdgeInsets.zero,
-              controller: search,
-              focusNode: _searchFocus,
-              placeholder: big
-                  ? MaterialLocalizations.of(context).searchFieldLabel
-                  : l10n.r22ListSearch,
-              onChanged: searchChanged,
+
+    final top = <Widget>[
+      if (c.refreshFailed) RefreshFailureNotice(controller: c),
+      if (monthly != null) ...[
+        const SizedBox(height: 6),
+        AppKpiStrip(
+          items: [
+            AppKpiItem(
+              label: l10n.r21ServersOverdueShort,
+              value: '${summary.overdue}',
+              dotColor: summary.overdue > 0 ? p.red : p.text3,
+              valueColor: summary.overdue > 0 ? p.red : null,
+              highlighted: c.listState.dueFilter == DueFilter.overdue,
+              semanticLabel: l10n.r21ServersOverdueSemantics(summary.overdue),
+              onTap: () => toggleDue(DueFilter.overdue),
+            ),
+            AppKpiItem(
+              label: l10n.uiServersDueSoon,
+              value: '${summary.upcoming}',
+              dotColor: summary.upcoming > 0 ? p.amberSolid : p.text3,
+              valueColor: summary.upcoming > 0 ? p.amber : null,
+              highlighted: c.listState.dueFilter == DueFilter.next30,
+              semanticLabel: l10n.r21ServersDueSoonSemantics(summary.upcoming),
+              onTap: () => toggleDue(DueFilter.next30),
+            ),
+            AppKpiItem(
+              label: l10n.r20ServersMonthlyCost,
+              value: showMonthlyAmount
+                  ? '${monthly.formatted}${partialMonthly ? '*' : ''}'
+                  : '—',
+              dotColor: p.primary,
+              semanticLabel: partialMonthly
+                  ? '${l10n.r21ServersMonthlyKnownPart} ${monthly.formatted}'
+                  : showMonthlyAmount
+                  ? '${l10n.financeMonthlyReference} ${monthly.formatted}'
+                  : '${l10n.financeMonthlyReference}. ${l10n.financeUnknownZeroNote}',
+              onTap: widget.onOpenCosts,
+            ),
+          ],
+        ),
+        if (partialMonthly)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            child: Text(
+              '* ${l10n.r21ServersMonthlyKnownPart}',
+              textAlign: TextAlign.end,
+              style: TextStyle(fontSize: 11.5, color: p.amber),
             ),
           ),
-          const SizedBox(width: 8),
-          IconButton(
-            key: const ValueKey('server-filter'),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-            tooltip: l10n.serverFilterLabel(
-              filterCount > 0 ? l10n.serverFilterSelectedSuffix : '',
+      ],
+      const SizedBox(height: 10),
+      AppSearchField(
+        key: const ValueKey('server-search'),
+        controller: search,
+        focusNode: _searchFocus,
+        placeholder: big
+            ? MaterialLocalizations.of(context).searchFieldLabel
+            : l10n.r22ListSearch,
+        onChanged: searchChanged,
+      ),
+      const SizedBox(height: 10),
+      AppFilterBar(
+        trailing: agenda
+            ? null
+            : Tooltip(
+                message: c.listState.grouped
+                    ? l10n.r25ListFlat
+                    : l10n.r25ListGroup,
+                child: Material(
+                  color: c.listState.grouped ? p.primarySoft : p.surface,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    side: BorderSide(
+                      color: c.listState.grouped ? p.primary : p.border,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: const ValueKey('server-toggle-grouping'),
+                    onTap: c.listState.toggleGrouping,
+                    child: SizedBox(
+                      width: 36,
+                      height: 34,
+                      child: Icon(
+                        c.listState.grouped
+                            ? Icons.folder_copy_rounded
+                            : Icons.view_agenda_outlined,
+                        size: 18,
+                        color: c.listState.grouped ? p.primary : p.text2,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+        children: [
+          AppFilterPill(
+            key: const ValueKey('filter-cat-all'),
+            label: '${l10n.serverAll} ${summary.total}',
+            selected: c.listState.filter == ServerFilter.all,
+            onTap: () => selectCategory(ServerFilter.all),
+          ),
+          AppFilterPill(
+            key: const ValueKey('filter-cat-favorites'),
+            label: '${l10n.serverFavorites} ${summary.favorites}',
+            icon: Icons.star_rounded,
+            selected: c.listState.filter == ServerFilter.favorites,
+            onTap: () => selectCategory(ServerFilter.favorites),
+          ),
+          AppFilterPill(
+            key: const ValueKey('filter-cat-due'),
+            label: l10n.v2FilterDueSchedule,
+            icon: Icons.event_outlined,
+            selected: c.listState.filter == ServerFilter.pending,
+            onTap: () => selectCategory(ServerFilter.pending),
+          ),
+          AppFilterPill(
+            key: const ValueKey('server-filter-group'),
+            label: groupLabel,
+            dropdown: true,
+            selected: c.listState.groupFilter != null,
+            onTap: _pickGroup,
+          ),
+          if (allTags.isNotEmpty || c.listState.tagFilter != null)
+            AppFilterPill(
+              key: const ValueKey('server-filter-tag'),
+              label: c.listState.tagFilter == null
+                  ? l10n.v2FilterTag
+                  : '#${c.listState.tagFilter}',
+              dropdown: true,
+              selected: c.listState.tagFilter != null,
+              onTap: () => _pickTag(allTags),
             ),
-            icon: const Icon(Icons.tune_rounded, size: 21),
-            color: filterCount > 0 ? p.primary : p.text2,
-            onPressed: openFilters,
+          if (summary.unknown > 0 || c.listState.dueFilter == DueFilter.unknown)
+            AppFilterPill(
+              key: const ValueKey('server-filter-due-unknown'),
+              label: l10n.serverCostDateUnknown,
+              selected: c.listState.dueFilter == DueFilter.unknown,
+              onTap: () => toggleDue(DueFilter.unknown),
+            ),
+          Tooltip(
+            message: l10n.serverSort,
+            child: AppFilterPill(
+              key: const ValueKey('server-sort'),
+              label: sortShort,
+              icon: Icons.swap_vert_rounded,
+              dropdown: true,
+              onTap: _pickSort,
+            ),
           ),
         ],
       ),
-    );
-    final top = [
-      if (c.refreshFailed) RefreshFailureNotice(controller: c),
-      if (monthly != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppMetricStrip(
-                keepRow: true,
-                metrics: [
-                  AppMetric(
-                    label: l10n.r21ServersOverdueShort,
-                    value: '${summary.overdue}',
-                    semanticLabel: l10n.r21ServersOverdueSemantics(
-                      summary.overdue,
-                    ),
-                    valueColor: summary.overdue > 0 ? p.red : null,
-                    onTap: () => selectDue(DueFilter.overdue),
-                  ),
-                  AppMetric(
-                    label: l10n.uiServersDueSoon,
-                    value: '${summary.upcoming}',
-                    semanticLabel: l10n.r21ServersDueSoonSemantics(
-                      summary.upcoming,
-                    ),
-                    valueColor: summary.upcoming > 0 ? p.amber : null,
-                    onTap: () => selectDue(DueFilter.next30),
-                  ),
-                  AppMetric(
-                    label: l10n.r20ServersMonthlyCost,
-                    value: showMonthlyAmount ? monthly.formatted : '—',
-                    semanticLabel: partialMonthly
-                        ? '${l10n.r21ServersMonthlyKnownPart} ${monthly.formatted}'
-                        : showMonthlyAmount
-                        ? '${l10n.financeMonthlyReference} ${monthly.formatted}'
-                        : '${l10n.financeMonthlyReference}. ${l10n.financeUnknownZeroNote}',
-                    onTap: widget.onOpenCosts,
-                  ),
-                ],
-              ),
-              if (partialMonthly)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: ExcludeSemantics(
-                    child: Text(
-                      l10n.r21ServersMonthlyKnownPart,
-                      textAlign: TextAlign.end,
-                      style: TextStyle(fontSize: 12.5, color: p.amber),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+      if (hasDemo && !searching && c.canMutate) ...[
+        const SizedBox(height: 10),
+        AppBanner(
+          key: const ValueKey('demo-clear-banner'),
+          tone: AppTone.blue,
+          icon: Icons.science_outlined,
+          text: '${l10n.serverDemo} · ${l10n.v2ClearDemo}',
+          onTap: _clearDemo,
         ),
-      searchBar,
-      if (!searching)
-        ListenableBuilder(
-          listenable: _searchFocus,
-          builder: (context, _) => _searchFocus.hasFocus
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                  child: Text(l10n.r25ListFields, style: context.footnoteStyle),
-                )
-              : const SizedBox.shrink(),
-        ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final style = DefaultTextStyle.of(context).style.merge(
-              TextStyle(
-                fontSize: 13.5,
-                fontWeight: MediaQuery.boldTextOf(context)
-                    ? FontWeight.w700
-                    : FontWeight.w600,
-              ),
-            );
-            double measure(String label) {
-              final painter = TextPainter(
-                text: TextSpan(text: label, style: style),
-                textDirection: Directionality.of(context),
-                textScaler: MediaQuery.textScalerOf(context),
-                maxLines: 1,
-              )..layout();
-              final width = painter.width;
-              painter.dispose();
-              return width * 1.02;
-            }
-
-            final widestLabel = categories.values
-                .map(measure)
-                .reduce((a, b) => a > b ? a : b);
-            final segmentWidth = (widestLabel + 15) * categories.length;
-            final stack =
-                big || segmentWidth + measure(sortLabel) + 30 > box.maxWidth;
-            final category = segment(
-              segmentWidth > box.maxWidth ? (big ? 3 : 2) : 1,
-            );
-            // Keep the menu anchor mounted when a locale change wraps the row.
-            return Flex(
-              direction: stack ? Axis.vertical : Axis.horizontal,
-              children: [
-                SizedBox(
-                  width: stack ? box.maxWidth : segmentWidth,
-                  child: category,
-                ),
-                SizedBox(width: stack ? 0 : 8, height: 0),
-                SizedBox(
-                  width: stack ? box.maxWidth : box.maxWidth - segmentWidth - 8,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: sortButton,
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
-      if (activeFilters.isNotEmpty)
+      ],
+      if (activeFilters.isNotEmpty || searching)
         Padding(
           key: const ValueKey('server-filter-state'),
-          padding: const EdgeInsets.fromLTRB(20, 0, 12, 6),
+          padding: const EdgeInsets.fromLTRB(20, 8, 12, 2),
           child: Row(
             children: [
-              Icon(Icons.filter_alt_outlined, size: 16, color: p.primary),
+              Icon(Icons.filter_alt_outlined, size: 15, color: p.primary),
               const SizedBox(width: 6),
               Expanded(
-                child: Semantics(
-                  liveRegion: searching,
-                  child: DefaultTextStyle(
-                    style: DefaultTextStyle.of(context).style
-                        .copyWith(fontSize: 13, color: p.text2),
-                    child: Wrap(
-                      spacing: 8,
-                      children: [
-                        Text(activeFilters.join(' · ')),
-                        if (searching)
-                          Text(
-                            l10n.r25ListMatches(visible.length),
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                      ],
-                    ),
-                  ),
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    if (activeFilters.isNotEmpty)
+                      Text(
+                        activeFilters.join(' · '),
+                        style: TextStyle(fontSize: 13, color: p.text2),
+                      ),
+                    if (searching)
+                      Text(
+                        l10n.r25ListMatches(visible.length),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: p.text,
+                        ),
+                      ),
+                  ],
                 ),
               ),
               if (visible.isNotEmpty)
@@ -515,7 +591,8 @@ class _ServerListState extends State<ServerList> {
             ],
           ),
         ),
-      if (visible.isEmpty && agenda && showStats && all.isNotEmpty)
+      const SizedBox(height: 8),
+      if (visible.isEmpty && agenda && all.isNotEmpty)
         AppEmptyState(
           compact: true,
           title: l10n.r22ListNoDue,
@@ -550,6 +627,7 @@ class _ServerListState extends State<ServerList> {
           ],
         ),
     ];
+
     Widget row(ServerRecord record, int i, int count) => AppGroupedRow(
       first: i == 0,
       last: i == count - 1,
@@ -572,7 +650,7 @@ class _ServerListState extends State<ServerList> {
     );
     Widget heading(String title, int count, String note) => SliverToBoxAdapter(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 8),
         child: Wrap(
           alignment: WrapAlignment.spaceBetween,
           spacing: 10,
@@ -589,8 +667,8 @@ class _ServerListState extends State<ServerList> {
                     title,
                     style: TextStyle(
                       color: p.text,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(l10n.r25ListCount(count), style: context.footnoteStyle),
@@ -602,6 +680,7 @@ class _ServerListState extends State<ServerList> {
         ),
       ),
     );
+
     final split = summary.laterStart;
     return [
       SliverToBoxAdapter(
@@ -646,25 +725,17 @@ class _ServerListState extends State<ServerList> {
         SliverToBoxAdapter(
           child: AppSection(
             children: [
-              AppRow(
-                key: const ValueKey('server-agenda-missing'),
-                title: l10n.r22ListMissing,
-                value: '${summary.unknown}',
-                chevron: true,
-                onTap: () => selectDue(DueFilter.unknown),
+              Semantics(
+                button: true,
+                child: AppRow(
+                  key: const ValueKey('server-agenda-missing'),
+                  title: l10n.r22ListMissing,
+                  value: '${summary.unknown}',
+                  chevron: true,
+                  onTap: () => toggleDue(DueFilter.unknown),
+                ),
               ),
             ],
-          ),
-        ),
-      if (visible.isNotEmpty)
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(32, 10, 32, 0),
-            child: Text(
-              agenda ? l10n.r22ListOther : l10n.uiServersRowHint,
-              textAlign: TextAlign.center,
-              style: context.footnoteStyle,
-            ),
           ),
         ),
     ];
@@ -674,63 +745,68 @@ class _ServerListState extends State<ServerList> {
     BuildContext context,
     ServerListProjection projection,
     bool searching,
-    Widget Function(ServerRecord, int, int) row,
+    Widget Function(ServerRecord, int, int) buildRow,
   ) {
+    final p = context.palette;
     final l10n = context.l10n;
-    final state = c.listState;
-    // The projection tracks rows, filters, sort and date. Group edits replace
-    // the group list independently. Search always expands every match.
     final key = (
       projection,
       c.groups,
-      searching ? null : state.collapseRevision,
+      searching ? null : c.listState.collapseRevision,
     );
-    if (_groupedIndex?.key != key) {
-      _groupedIndex = _GroupedIndex(key, state);
+    var index = _groupedIndex;
+    if (index == null || index.key != key) {
+      index = _groupedIndex = _GroupedIndex(key, c.listState);
     }
-    final directory = _groupedIndex!;
     return SliverList.builder(
-      itemCount: directory.items.length,
-      itemBuilder: (context, index) {
-        final (id, i) = directory.items[index];
-        final records = directory.buckets[id]!;
-        if (i != null) return row(records[i], i, records.length);
-        final expanded = !state.isCollapsed(id);
-        final p = context.palette;
-        return Semantics(
-          key: ValueKey('server-group:$id'),
-          header: true,
-          button: !searching,
-          expanded: searching ? null : expanded,
-          child: InkWell(
-            onTap: searching ? null : () => state.toggleGroup(id),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      directory.names[id] ?? l10n.ungrouped,
-                      style: TextStyle(
-                        color: p.text,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+      itemCount: index.items.length,
+      itemBuilder: (context, i) {
+        final (groupId, rowIndex) = index!.items[i];
+        final records = index.buckets[groupId]!;
+        if (rowIndex != null) {
+          return buildRow(records[rowIndex], rowIndex, records.length);
+        }
+        final name = index.names[groupId] ?? l10n.ungrouped;
+        final expanded = searching || !c.listState.isCollapsed(groupId);
+        return Padding(
+          padding: EdgeInsets.fromLTRB(22, i == 0 ? 4 : 16, 18, 6),
+          child: Semantics(
+            button: !searching,
+            expanded: expanded,
+            child: InkWell(
+              key: ValueKey('server-group-header:$groupId'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: searching ? null : () => c.listState.toggleGroup(groupId),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.folder_outlined,
+                      size: 16,
+                      color: p.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: p.text,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
+                    Text(
                       l10n.r25ListCount(records.length),
                       style: context.footnoteStyle,
                     ),
-                  ),
-                  if (!searching) ...[
-                    const SizedBox(width: 6),
-                    AppDisclosureIcon(expanded: expanded),
+                    if (!searching) ...[
+                      const SizedBox(width: 4),
+                      AppDisclosureIcon(expanded: expanded),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -740,7 +816,6 @@ class _ServerListState extends State<ServerList> {
   }
 }
 
-// Flatten only indices. A sliver per group would eagerly build every first row.
 class _GroupedIndex {
   final (ServerListProjection, List<ServerGroup>, int?) key;
   final names = <String, String?>{};
@@ -752,7 +827,7 @@ class _GroupedIndex {
     for (final group in groups) {
       names[group.id] = group.name;
     }
-    names[''] = null; // Resolve the ungrouped label in the current locale.
+    names[''] = null;
     for (final record in projection.rows) {
       final id = names.containsKey(record.groupId) ? record.groupId! : '';
       (buckets[id] ??= []).add(record);
@@ -766,121 +841,5 @@ class _GroupedIndex {
         items.add((id, i));
       }
     }
-  }
-}
-
-class _FilterResult {
-  const _FilterResult(this.group, this.due);
-  final String? group;
-  final DueFilter due;
-}
-
-/// Group / due-status chips. Nothing reaches the controller
-/// until "Show N" is pressed.
-class _FilterSheet extends StatefulWidget {
-  const _FilterSheet({required this.controller});
-  final LedgerController controller;
-  @override
-  State<_FilterSheet> createState() => _FilterSheetState();
-}
-
-class _FilterSheetState extends State<_FilterSheet> {
-  late String? group = widget.controller.listState.groupFilter;
-  late DueFilter due = widget.controller.listState.dueFilter;
-
-  /// Result count with the pending selection.
-  int get count => widget.controller.countMatching(group: group, due: due);
-
-  Widget _label(String text) => Padding(
-    padding: const EdgeInsets.fromLTRB(32, 12, 16, 8),
-    child: Text(
-      text,
-      style: TextStyle(fontSize: 13, color: context.palette.text2),
-    ),
-  );
-
-  Widget _chips(List<Widget> chips) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    child: Wrap(spacing: 8, runSpacing: 8, children: chips),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final c = widget.controller;
-    final dues = [
-      (DueFilter.all, l10n.serverAllStatuses),
-      (DueFilter.overdue, l10n.serverExpired),
-      (DueFilter.next30, l10n.serverDueNext30),
-      (DueFilter.unknown, l10n.serverCostDateUnknown),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _label(l10n.serverGroup),
-        _chips([
-          AppChip(
-            key: const ValueKey('server-filter-group-all'),
-            label: l10n.serverAllGroups,
-            selected: group == null,
-            onTap: () => setState(() => group = null),
-          ),
-          for (final g in c.groups)
-            AppChip(
-              key: ValueKey('server-filter-group:${g.id}'),
-              label: g.name,
-              selected: group == g.id,
-              onTap: () => setState(() => group = g.id),
-            ),
-          AppChip(
-            key: const ValueKey('server-filter-group-ungrouped'),
-            label: l10n.ungrouped,
-            selected: group == '',
-            onTap: () => setState(() => group = ''),
-          ),
-        ]),
-        _label(l10n.serverDueStatus),
-        _chips([
-          for (final (value, label) in dues)
-            AppChip(
-              key: ValueKey('server-filter-due:${value.name}'),
-              label: label,
-              wrap: true,
-              selected: due == value,
-              onTap: () => setState(() => due = value),
-            ),
-        ]),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  key: const ValueKey('server-filter-reset'),
-                  label: l10n.uiServersReset,
-                  kind: AppButtonKind.tonal,
-                  expand: true,
-                  onPressed: () => setState(() {
-                    group = null;
-                    due = DueFilter.all;
-                  }),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 2,
-                child: AppButton(
-                  key: const ValueKey('server-filter-apply'),
-                  label: l10n.uiServersShowCount(count),
-                  expand: true,
-                  onPressed: () =>
-                      Navigator.pop(context, _FilterResult(group, due)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
   }
 }

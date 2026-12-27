@@ -312,7 +312,10 @@ void main() {
         await add('d$day', days: day, months: 3);
       }
       await mount(tester);
-      await tester.tap(find.text('到期'));
+      final schedule = find.byKey(const ValueKey('filter-cat-due'));
+      await tester.ensureVisible(schedule);
+      await tester.pumpAndSettle();
+      await tester.tap(schedule);
       await tester.pumpAndSettle();
       expect(find.text('2027'), findsOneWidget);
       for (final (day, text) in [
@@ -330,7 +333,7 @@ void main() {
         expect(tester.getCenter(due).dy, lessThan(tester.getCenter(price).dy));
         final style = tester.widget<Text>(due).style!;
         expect(style.color, tester.element(due).palette.tone(AppTone.amber).$1);
-        expect(style.fontWeight, day < 7 ? FontWeight.w600 : FontWeight.w500);
+        expect(style.fontWeight, day < 7 ? FontWeight.w700 : FontWeight.w600);
         expect(
           style.fontSize,
           greaterThan(

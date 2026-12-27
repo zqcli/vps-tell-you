@@ -9,10 +9,19 @@ extension LedgerFinance on LedgerStore {
     'payments',
     orderBy: 'paid_date DESC, created_at DESC, id',
   )).map(PaymentRecord.fromMap).toList(growable: false);
-  Future<FxSettings> fxSettings() async => FxSettings.fromMap(
-    (await _db.query('finance_settings', where: 'id = 1')).single,
+  Future<FxSettings> fxSettings() => _db.transaction(
+    (txn) async => FxSettings.fromMap(
+      (await txn.query('finance_settings', where: 'id = 1')).single,
+      ratesToCny: Map.unmodifiable({
+        for (final row in await txn.query('fx_rates'))
+          row['currency'] as String: row['rate_to_cny'] as String,
+      }),
+    ),
   );
-  Future<void> saveFx(FxSettings settings) async {
+  Future<void> saveFx(
+    FxSettings settings, {
+    Map<String, String> preferences = const {},
+  }) async {
     final error = settings.validate();
     if (error != null) {
       throw LocalizedArgumentError((l10n) => settings.validate(l10n: l10n)!);
@@ -21,7 +30,27 @@ extension LedgerFinance on LedgerStore {
         settings.rateDate!.compareTo(LedgerDate.today(clock())) > 0) {
       throw LocalizedArgumentError((l10n) => l10n.futureRateDate);
     }
-    await _db.update('finance_settings', settings.toMap(), where: 'id = 1');
+    final rates = settings.ratesToCny;
+    final row = settings.toMap();
+    await _db.transaction((txn) async {
+      if (await txn.update('finance_settings', row, where: 'id=1') != 1) {
+        throw const LedgerConflict();
+      }
+      await txn.delete('fx_rates');
+      for (final entry in rates.entries) {
+        await txn.insert('fx_rates', {
+          'currency': entry.key,
+          'rate_to_cny': entry.value,
+        });
+      }
+      // Rates and their provenance must always describe the same snapshot.
+      for (final entry in preferences.entries) {
+        await txn.insert('app_preferences', {
+          'key': entry.key,
+          'value': entry.value,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    });
   }
 
   void _validatePayment(

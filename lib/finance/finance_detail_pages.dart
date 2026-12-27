@@ -381,17 +381,19 @@ class RenewalsPage extends StatefulWidget {
     required this.controller,
     this.groupId,
     this.month,
+    this.initialCalendar = false,
   });
   final LedgerController controller;
   final String? groupId;
   final LedgerDate? month;
+  final bool initialCalendar;
 
   @override
   State<RenewalsPage> createState() => _RenewalsPageState();
 }
 
 class _RenewalsPageState extends State<RenewalsPage> {
-  bool calendar = false;
+  late bool calendar = widget.initialCalendar;
   LedgerDate? selected;
 
   @override
@@ -515,11 +517,12 @@ class _RenewalsPageState extends State<RenewalsPage> {
                 ),
                 if (calendar) ...[
                   const SizedBox(height: 12),
-                  _RenewalCalendar(
+                  RenewalCalendar(
                     key: ValueKey((month, groupId, c)),
                     firstMonth: month ?? LedgerDate(today.year, today.month, 1),
                     start: start,
                     end: end,
+                    today: today,
                     byDay: byDay,
                     selected: day,
                     onChanged: (value) => setState(() => selected = value),

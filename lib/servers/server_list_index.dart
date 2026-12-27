@@ -24,6 +24,8 @@ enum ServerRowField {
   region,
   address,
   historicalVendor,
+  tag,
+  panelUrl,
 }
 
 /// Lookup tables over one snapshot of the records, groups and providers.
@@ -97,6 +99,10 @@ class _LedgerIndex {
     final upcoming = <ServerRecord>[];
     for (var i = 0; i < active.length; i++) {
       final s = active[i];
+      if (listState.tagFilter != null &&
+          !s.tags.contains(listState.tagFilter)) {
+        continue;
+      }
       if (groupFilter != null && (s.groupId ?? '') != groupFilter) continue;
       if (query.isNotEmpty) {
         final hit = _match(i, query, canonicalQuery);
@@ -247,6 +253,8 @@ class _LedgerIndex {
         (ServerRowField.region, s.region),
         (ServerRowField.purpose, s.purpose),
         (ServerRowField.name, s.name),
+        for (final tag in s.tags) (ServerRowField.tag, tag),
+        (ServerRowField.panelUrl, s.panelUrl),
         for (final address in s.addressFields)
           (ServerRowField.address, address),
         if (vendor != legacyUnknownVendor && vendor != provider)

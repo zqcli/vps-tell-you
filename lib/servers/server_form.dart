@@ -127,6 +127,8 @@ class _ServerFormState extends State<ServerForm> {
     if (selectedProvider == null) pendingCatalog = widget.catalogProvider;
     fields = {
       'name': TextEditingController(text: s?.name),
+      'panelUrl': TextEditingController(text: s?.panelUrl),
+      'tags': TextEditingController(text: s?.tags.join(', ') ?? ''),
       'region': TextEditingController(text: s?.region),
       'purpose': TextEditingController(text: s?.purpose),
       'os': TextEditingController(text: s?.os),
@@ -184,6 +186,9 @@ class _ServerFormState extends State<ServerForm> {
     final text = value?.trim() ?? '';
     if (required && text.isEmpty) {
       return context.l10n.serverRequiredField(label);
+    }
+    if (id == 'panelUrl' && !ServerRecord.validPanelUrl(text)) {
+      return context.l10n.v2PanelUrlInvalid;
     }
     if (id == 'amount' &&
         billing != BillingKind.unknown &&
@@ -684,6 +689,11 @@ class _ServerFormState extends State<ServerForm> {
           '',
       providerId: selectedProvider?.id,
       host: legacy.host,
+      panelUrl: text('panelUrl'),
+      tags: [
+        for (final part in text('tags').split(RegExp(r'[,，]')))
+          if (part.trim().isNotEmpty) part.trim(),
+      ].take(10).toList(),
       region: text('region'),
       purpose: text('purpose'),
       os: text('os'),
@@ -792,12 +802,24 @@ class _ServerFormState extends State<ServerForm> {
                         header: l10n.serverBasicData,
                         topSpacing: 8,
                         children: [
-                          _textRow(
-                            'name',
-                            l10n.serverName,
-                            semanticLabel: l10n.serverName,
-                            hint: l10n.uiFormNameHint,
-                            required: true,
+                          FormField<void>(
+                            validator: (_) => _validateField(
+                              'name',
+                              l10n.serverName,
+                              fields['name']!.text,
+                              required: true,
+                            ),
+                            builder: (state) => AppFieldBox(
+                              fieldKey: const ValueKey('field-name'),
+                              label: l10n.serverName,
+                              controller: fields['name']!,
+                              hint: l10n.uiFormNameHint,
+                              required: true,
+                              enabled: !saving,
+                              maxLength: 80,
+                              errorText: state.errorText,
+                              textInputAction: TextInputAction.next,
+                            ),
                           ),
                           AppFormRow.pick(
                             key: const ValueKey('form-provider'),
@@ -805,6 +827,12 @@ class _ServerFormState extends State<ServerForm> {
                             value: providerName,
                             placeholder: l10n.r7FormProviderNone,
                             onTap: canSave ? _pickProvider : null,
+                          ),
+                          AppFormRow.pick(
+                            key: const ValueKey('field-group'),
+                            label: l10n.serverGroup,
+                            value: groupName,
+                            onTap: saving ? null : _pickGroup,
                           ),
                           ...addresses,
                         ],
@@ -835,11 +863,35 @@ class _ServerFormState extends State<ServerForm> {
                         title: l10n.r22FormDetails,
                         toggleKey: const ValueKey('form-details-toggle'),
                         children: [
-                          AppFormRow.pick(
-                            key: const ValueKey('field-group'),
-                            label: l10n.serverGroup,
-                            value: groupName,
-                            onTap: saving ? null : _pickGroup,
+                          AppFieldBox(
+                            fieldKey: const ValueKey('field-tags'),
+                            label: l10n.v2TagsLabel,
+                            controller: fields['tags']!,
+                            hint: l10n.v2TagsHint,
+                            enabled: !saving,
+                            maxLength: 200,
+                            textInputAction: TextInputAction.next,
+                          ),
+                          FormField<void>(
+                            validator: (_) => _validateField(
+                              'panelUrl',
+                              l10n.v2PanelUrlLabel,
+                              fields['panelUrl']!.text,
+                            ),
+                            builder: (state) => AppFieldBox(
+                              fieldKey: const ValueKey('field-panel-url'),
+                              label: l10n.v2PanelUrlLabel,
+                              controller: fields['panelUrl']!,
+                              hint: l10n.v2PanelUrlHint,
+                              enabled: !saving,
+                              mono: true,
+                              maxLength: 500,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              keyboardType: TextInputType.url,
+                              errorText: state.errorText,
+                              textInputAction: TextInputAction.next,
+                            ),
                           ),
                           _textRow(
                             'purpose',
@@ -865,23 +917,17 @@ class _ServerFormState extends State<ServerForm> {
                         title: l10n.serverNotes,
                         footer: l10n.serverNotesSafety,
                         children: [
-                          AppRow.custom(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: AppTextField(
-                                key: const ValueKey('field-notes'),
-                                controller: fields['notes'],
-                                enabled: !saving,
-                                maxLength: 4000,
-                                minLines: 3,
-                                maxLines: 8,
-                                hint: l10n.uiFormOptional,
-                                label: l10n.serverOptionalNotes,
-                                textAlign: TextAlign.start,
-                                keyboardType: TextInputType.multiline,
-                                textInputAction: TextInputAction.newline,
-                              ),
-                            ),
+                          AppFieldBox(
+                            fieldKey: const ValueKey('field-notes'),
+                            label: l10n.serverOptionalNotes,
+                            controller: fields['notes']!,
+                            enabled: !saving,
+                            maxLength: 4000,
+                            minLines: 3,
+                            maxLines: 8,
+                            hint: l10n.uiFormOptional,
+                            keyboardType: TextInputType.multiline,
+                            textInputAction: TextInputAction.newline,
                           ),
                         ],
                       ),

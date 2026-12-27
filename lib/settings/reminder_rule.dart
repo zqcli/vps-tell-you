@@ -64,3 +64,41 @@ class ReminderRule {
     for (final day in allowedLeadDays) notificationIdFor(day),
   ];
 }
+
+class DefaultReminderTemplate {
+  const DefaultReminderTemplate({
+    this.enabled = true,
+    this.leadDays = const [7, 3, 1],
+    this.minuteOfDay = 540,
+    this.usagePlan = UsagePlan.continueUsing,
+  });
+  final bool enabled;
+  final List<int> leadDays;
+  final int minuteOfDay;
+  final UsagePlan usagePlan;
+
+  ReminderRule forServer(String serverId, {int id = 1}) => ReminderRule(
+    id: id,
+    serverId: serverId,
+    enabled: enabled,
+    leadDays: leadDays,
+    minuteOfDay: minuteOfDay,
+    usagePlan: usagePlan,
+  );
+  Map<String, Object> toJson() => {
+    'enabled': enabled,
+    'lead_days': forServer('template').leadDays,
+    'minute_of_day': minuteOfDay,
+    'usage_plan': usagePlan.name,
+  };
+  factory DefaultReminderTemplate.fromJson(Map<String, dynamic> row) {
+    final template = DefaultReminderTemplate(
+      enabled: row['enabled'] as bool,
+      leadDays: List<int>.unmodifiable(row['lead_days'] as List),
+      minuteOfDay: row['minute_of_day'] as int,
+      usagePlan: UsagePlan.values.byName(row['usage_plan'] as String),
+    );
+    template.forServer('template');
+    return template;
+  }
+}

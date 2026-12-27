@@ -1,6 +1,52 @@
 part of 'ledger_store.dart';
 
+const _demoGroupKey = 'demo_group_id';
+
 extension LedgerServers on LedgerStore {
+  Future<void> clearDemoData() => _db.transaction((txn) async {
+    await _deleteServers(txn, 'is_demo=1', []);
+    await txn.delete(
+      'server_groups',
+      where: 'id=(SELECT value FROM app_preferences WHERE key=?) AND NOT EXISTS (SELECT 1 FROM servers WHERE group_id=server_groups.id)',
+      whereArgs: [_demoGroupKey],
+    );
+    await txn.delete(
+      'app_preferences',
+      where: 'key=?',
+      whereArgs: [_demoGroupKey],
+    );
+  });
+  Future<void> permanentlyDeleteArchivedServer(ServerRecord record) =>
+      _db.transaction((txn) async {
+        if (!record.archived) throw const LedgerConflict();
+        if (await _deleteServers(
+              txn,
+              'id=? AND revision=? AND archived_at IS NOT NULL',
+              [record.id, record.revision],
+            ) !=
+            1) {
+          throw const LedgerConflict();
+        }
+      });
+  // SSH configurations and reminder rules cascade; credentials are independent.
+  Future<int> _deleteServers(
+    Transaction txn,
+    String where,
+    List<Object> args,
+  ) async {
+    final ids = '(SELECT id FROM servers WHERE $where)';
+    for (final table in ['service_periods', 'payments']) {
+      await txn.delete(table, where: 'server_id IN $ids', whereArgs: args);
+    }
+    await txn.delete(
+      'app_preferences',
+      where:
+          "key IN (SELECT '$_bookmarkPrefix' || id FROM servers WHERE $where)",
+      whereArgs: args,
+    );
+    return txn.delete('servers', where: where, whereArgs: args);
+  }
+
   Future<bool> isConnectableServer(String id) async => (await _db.query(
     'servers',
     columns: ['id'],
@@ -97,6 +143,21 @@ extension LedgerServers on LedgerStore {
       if (isNew) {
         map['revision'] = 0;
         await txn.insert('servers', map);
+        final rule = (await _loadTemplate(txn)).forServer(record.id);
+        if (await txn.update(
+              'reminder_rules',
+              {
+                'enabled': rule.enabled ? 1 : 0,
+                'lead_days': jsonEncode(rule.leadDays),
+                'minute_of_day': rule.minuteOfDay,
+                'usage_plan': rule.usagePlan.name,
+              },
+              where: 'server_id=?',
+              whereArgs: [record.id],
+            ) !=
+            1) {
+          throw const LedgerConflict();
+        }
       } else {
         map.remove('id');
         map.remove('created_at');
@@ -204,6 +265,11 @@ extension LedgerServers on LedgerStore {
         [clock().toUtc().toIso8601String(), id],
       );
       await txn.delete('server_groups', where: 'id = ?', whereArgs: [id]);
+      await txn.delete(
+        'app_preferences',
+        where: 'key=? AND value=?',
+        whereArgs: [_demoGroupKey, id],
+      );
     });
   }
 
@@ -236,12 +302,19 @@ extension LedgerServers on LedgerStore {
       }
       final existing = await txn.query(
         'server_groups',
-        where: 'name = ?',
-        whereArgs: ['演示'],
+        where: 'name IN (?,?)',
+        whereArgs: ['演示', 'Demo'],
+        orderBy: 'position,id',
+        limit: 1,
       );
       final groupId = existing.isEmpty
           ? newLocalId()
           : existing.first['id'] as String;
+      await txn.delete(
+        'app_preferences',
+        where: 'key=?',
+        whereArgs: [_demoGroupKey],
+      );
       if (existing.isEmpty) {
         final rows = await txn.rawQuery(
           'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM server_groups',
@@ -250,6 +323,10 @@ extension LedgerServers on LedgerStore {
           'id': groupId,
           'name': '演示',
           'position': rows.first['next'],
+        });
+        await txn.insert('app_preferences', {
+          'key': _demoGroupKey,
+          'value': groupId,
         });
       }
       final now = clock();

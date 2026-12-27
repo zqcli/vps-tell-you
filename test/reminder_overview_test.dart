@@ -112,8 +112,20 @@ void main() {
       expect(find.text('请在系统设置中开启通知。'), findsNothing);
       expect(find.text('明天'), findsOneWidget);
       expect(find.text('7 天内'), findsOneWidget);
-      expect(find.text('Alpha'), findsNWidgets(3));
-      expect(find.textContaining('提前 7 天'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ReminderEntryRow),
+          matching: find.text('Alpha'),
+        ),
+        findsNWidgets(3),
+      );
+      expect(
+        find.descendant(
+          of: find.byType(ReminderEntryRow),
+          matching: find.textContaining('提前 7 天'),
+        ),
+        findsOneWidget,
+      );
       expect(find.byType(StatusPill), findsNothing);
       // Three servers produce nothing: no date, metered, demo.
       final overview = ReminderOverview.of(controller);
@@ -128,6 +140,17 @@ void main() {
       expect(find.text('未提醒的服务器'), findsOneWidget);
       expect(find.text('显示全部（3）'), findsNothing);
 
+      final scroll = find.byType(Scrollable).first;
+      for (final key in ['reminder-default-enabled', 'reminder-toggle-a']) {
+        final toggle = find.byKey(ValueKey(key));
+        await tester.scrollUntilVisible(toggle, 200, scrollable: scroll);
+        await tester.pumpAndSettle();
+        expect(toggle.hitTestable(), findsOneWidget);
+      }
+      expect(find.text('全部开启'), findsOneWidget);
+      expect(find.text('全部关闭'), findsOneWidget);
+      tester.state<ScrollableState>(scroll).position.jumpTo(0);
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('未提醒的服务器'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('未提醒的服务器'));
@@ -215,7 +238,14 @@ void main() {
     expect(find.byType(ReminderOverviewBlock), findsNothing);
     expect(find.text('请在系统设置中开启通知。'), findsOneWidget);
     expect(find.text('申请系统通知权限'), findsOneWidget);
-    expect(find.text('Alpha'), findsNothing);
+    expect(find.byType(ReminderEntryRow), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('reminder-toggle-a')),
+        matching: find.text('Alpha'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets(

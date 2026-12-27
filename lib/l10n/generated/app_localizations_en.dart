@@ -10,6 +10,78 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get v2FxDisplayModeTitle => 'Multi-currency display';
+
+  @override
+  String get v2FxModeConvertedWithOriginal => 'Converted + original';
+
+  @override
+  String get v2FxModeConvertedOnly => 'Converted only';
+
+  @override
+  String get v2FxModeOriginalOnly => 'Original currency only';
+
+  @override
+  String get v2FxAutoUpdate => 'Auto-update on launch';
+
+  @override
+  String get v2FxRefreshNow => 'Refresh rates';
+
+  @override
+  String get v2FxRefreshing => 'Updating rates…';
+
+  @override
+  String get v2FxUpdated => 'Public rates updated';
+
+  @override
+  String get v2FxRefreshFailed => 'Failed to update rates; kept cached values';
+
+  @override
+  String get v2FxRefreshFailedNoCache =>
+      'Failed to fetch rates; no cached rates available';
+
+  @override
+  String get v2FxSavedReloadFailed =>
+      'Rates were saved, but reloading failed. Tap Retry.';
+
+  @override
+  String get v2FxDiscardDraftConfirm =>
+      'You have unsaved manual rate edits. Refreshing will replace them with public rates. Continue?';
+
+  @override
+  String get v2FxSaveConflictConfirm =>
+      'Rates changed while you were editing. Saving will overwrite the latest rates with this form. Continue?';
+
+  @override
+  String v2FxOverviewSource(String source, String date) {
+    return '$source · $date';
+  }
+
+  @override
+  String get v2FxSourcePublic => 'Public rates';
+
+  @override
+  String get v2FxSourceManual => 'Manual rates';
+
+  @override
+  String get v2FxSourceNone => 'No rates yet';
+
+  @override
+  String v2FxStatusLine(String source, String date) {
+    return '$source · $date';
+  }
+
+  @override
+  String get v2FxManualOverride => 'Edit rates manually';
+
+  @override
+  String get v2FxRatesPreview => 'Current rates (to CNY)';
+
+  @override
+  String get v2FxNotConfiguredShort =>
+      'Tap Refresh rates to fetch all 10 currencies';
+
+  @override
   String get r25RowMonthly => '/mo';
 
   @override
@@ -151,7 +223,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get r22ListOther => 'Later dates and metered servers are in All.';
 
   @override
-  String get r22DetailNotifications => 'Notifications & Reminders';
+  String get r22DetailNotifications => 'Notifications';
 
   @override
   String get r22DetailDenied => 'Notifications not allowed';
@@ -865,7 +937,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String restoreConfirmation(String p0) {
-    return '$p0\nOriginal IDs, amounts, and voided payments are kept. Manual reference exchange rates are replaced. Notes, connections, security data, and reminder rules aren’t restored, and reminders for imported servers stay off. Restoring never connects to or renews servers.';
+    return '$p0\nOriginal IDs, amounts, and voided payments are kept. Reference exchange rates are replaced. Notes, connections, security data, and reminder rules aren’t restored, and reminders for imported servers stay off. Restoring never connects to or renews servers.';
   }
 
   @override
@@ -897,7 +969,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupContentsWarning =>
-      'Includes server names, providers, addresses, regions, purposes, operating systems, specifications, hardware details, groups, amounts, dates, payments, and manual exchange rates. The file is unencrypted: store it safely and share it only with trusted destinations. Anything sensitive you typed into these fields is exported too.';
+      'Includes server names, providers, addresses, regions, purposes, operating systems, specifications, hardware details, groups, amounts, dates, payments, and reference exchange rates. The file is unencrypted: store it safely and share it only with trusted destinations. Anything sensitive you typed into these fields is exported too.';
 
   @override
   String get notIncluded => 'Not included:';
@@ -936,7 +1008,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreContentsHelp =>
-      'Only ledger records and manual rates are restored. The items listed above aren’t in the backup.';
+      'Only ledger records and reference rates are restored. The items listed above aren’t in the backup.';
 
   @override
   String get restoreToEmptyLedger => 'Restore to Empty Ledger';
@@ -966,7 +1038,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get archivedRecords => 'Archived Records';
 
   @override
-  String get currenciesReferenceRates => 'Currencies & Reference Rates';
+  String get currenciesReferenceRates => 'Currency & Rates';
 
   @override
   String get notSet => 'Not set';
@@ -1158,11 +1230,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get financeCurrentPeriod => 'Current period';
 
   @override
-  String get financeFxTitle => 'Currencies & Reference Rates';
+  String get financeFxTitle => 'Currency & Rates';
 
   @override
   String get financeFxScope =>
-      'Manual rates are for estimates only. No live rates are fetched.';
+      'Use public rates or enter reference rates manually. You can turn off automatic updates on launch. Conversions are estimates and never change your original records.';
 
   @override
   String get financeDisplayCurrency => 'Currency for totals';
@@ -1812,7 +1884,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String financeFxSource(String date) {
-    return 'Manual exchange rate · $date · Not a live quote';
+    return 'Reference rate · $date · Not a live quote';
   }
 
   @override
@@ -1970,7 +2042,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String financeFxOverview(String date) {
-    return 'Manual rates · $date';
+    return 'Reference rates · $date';
   }
 
   @override
@@ -5257,7 +5329,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get r11AboutFootnote =>
-      'Free and open source. No ads, no purchases, no account. Your ledger stays on this device. The app downloads the public provider directory, and connects over the network only when you start an SSH, SFTP, or TCP connection.';
+      'Free and open source. No ads, no purchases, no account. Your ledger stays on this device. The app can download the public provider directory and exchange rates. You can turn off launch updates for either. You can also enter rates manually. Conversions never change your original records. Only you can start SSH, SFTP, or TCP connections.';
 
   @override
   String get r11AboutTrademark =>
@@ -5331,7 +5403,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get r11OssAboutXterm => 'Terminal view';
 
   @override
-  String get r11OssAboutCrypto => 'Hashes and digests';
+  String get r11OssAboutCrypto => 'Hashes, digests and backup encryption';
 
   @override
   String get r11OssAboutFileSelector => 'System file open and save dialogs';
@@ -5346,7 +5418,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get r11OssAboutSharePlus => 'System share sheet';
 
   @override
-  String get r11OssAboutHttp => 'Downloads the provider directory';
+  String get r11OssAboutHttp =>
+      'Downloads the provider directory and public exchange rates';
 
   @override
   String get r11OssAboutXml => 'XML parsing';
@@ -5767,5 +5840,424 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String r20ServerExpiredShort(int p0) {
     return 'Expired ${p0}d · Check';
+  }
+
+  @override
+  String get v2TabLedger => 'Ledger';
+
+  @override
+  String get v2TabOps => 'Ops';
+
+  @override
+  String get v2NavManage => 'Manage';
+
+  @override
+  String get v2NavReminders => 'Reminders';
+
+  @override
+  String get v2FilterViewFlat => 'Flat';
+
+  @override
+  String get v2FilterViewGrouped => 'Grouped';
+
+  @override
+  String get v2FilterDueSchedule => 'Schedule';
+
+  @override
+  String get v2FilterAllTags => 'All tags';
+
+  @override
+  String get v2FilterTag => 'Tag';
+
+  @override
+  String get v2ClearDemo => 'Clear demo data';
+
+  @override
+  String get v2ClearDemoTitle => 'Clear demo data?';
+
+  @override
+  String get v2ClearDemoMessage =>
+      'Removes all demo servers and auto-created empty demo groups. Real records and user-created groups stay untouched.';
+
+  @override
+  String get v2ClearDemoDone => 'Demo data cleared';
+
+  @override
+  String get v2ArchivePermanentDelete => 'Delete permanently';
+
+  @override
+  String v2ArchiveDeleteTitle(String name) {
+    return 'Permanently delete \"$name\"?';
+  }
+
+  @override
+  String get v2ArchiveDeleteMessage =>
+      'Permanently removes this local record, its payments, reminders, and SSH configuration. Cannot be undone. Remote service and billing are unaffected.';
+
+  @override
+  String get v2ArchiveDeleted => 'Permanently deleted';
+
+  @override
+  String get v2SmartAddressLabel => 'Primary address';
+
+  @override
+  String get v2SmartAddressHint => 'Auto-detects IPv4, IPv6, or hostname';
+
+  @override
+  String get v2MoreAddresses => 'All addresses (IPv4 / IPv6 / Hostname)';
+
+  @override
+  String get v2PanelUrlLabel => 'Provider panel URL';
+
+  @override
+  String get v2PanelUrlHint => 'https://panel.example.com';
+
+  @override
+  String get v2PanelUrlInvalid => 'Enter a valid http:// or https:// URL';
+
+  @override
+  String get v2PanelUrlCopy => 'Copy panel URL';
+
+  @override
+  String get v2PanelUrlCopied => 'Panel URL copied';
+
+  @override
+  String get v2TagsLabel => 'Tags';
+
+  @override
+  String get v2TagsHint => 'Comma-separated, e.g. CN2, Web, Core';
+
+  @override
+  String get v2HardwareSpecs => 'Hardware Specs';
+
+  @override
+  String get v2DirectSsh => 'SSH';
+
+  @override
+  String get v2CustomConnect => 'Custom connect';
+
+  @override
+  String get v2QuickConnect => 'Quick connect';
+
+  @override
+  String get v2OpsQuickActions => 'Quick Tools';
+
+  @override
+  String get v2OpsPinnedServers => 'Quick Launch';
+
+  @override
+  String get v2OpsSecurityHub => 'Connection & Security';
+
+  @override
+  String get v2OpsSftpConnect => 'Standalone SFTP';
+
+  @override
+  String get v2OpsSftpHint => 'Browse or edit files on any SSH server';
+
+  @override
+  String get v2OpsNoConfiguredServers => 'No SSH-configured servers yet';
+
+  @override
+  String get v2OpsNoConfiguredHint =>
+      'Configure SSH in a server detail page for one-tap launch';
+
+  @override
+  String v2OpsHostTrustCount(int count) {
+    return '$count trusted hosts';
+  }
+
+  @override
+  String v2OpsCredentialCount(int count) {
+    return '$count credentials';
+  }
+
+  @override
+  String v2OpsProxyCount(int count) {
+    return '$count proxies';
+  }
+
+  @override
+  String get v2SshSaveToServer => 'Save changes to this server\'s SSH config';
+
+  @override
+  String get v2SshNewCredential => 'Create new credential…';
+
+  @override
+  String v2TerminalDisconnectedBanner(String reason) {
+    return 'Disconnected: $reason';
+  }
+
+  @override
+  String get v2TerminalReconnect => 'Reconnect';
+
+  @override
+  String get v2TerminalFontSize => 'Terminal font size';
+
+  @override
+  String v2TerminalFontSizeValue(String size) {
+    return '$size pt';
+  }
+
+  @override
+  String get v2TerminalPreferences => 'Terminal Display';
+
+  @override
+  String get v2TerminalPreferencesSubtitle =>
+      'Color scheme, font size & smart highlight';
+
+  @override
+  String get v2SnippetTrayTitle => 'Snippets & Draft';
+
+  @override
+  String get v2SnippetQuickInsert => 'Load to draft';
+
+  @override
+  String v2PowerSheetTitle(String action) {
+    return 'Power Control · $action';
+  }
+
+  @override
+  String v2PowerConfirmNameHint(String target) {
+    return 'Type \"$target\" to confirm';
+  }
+
+  @override
+  String get v2PowerTargetServer => 'Target server';
+
+  @override
+  String get v2PowerTargetEndpoint => 'Endpoint';
+
+  @override
+  String get v2PowerCommandPreview => 'Command';
+
+  @override
+  String get v2SftpBookmarks => 'Bookmarks';
+
+  @override
+  String get v2SftpBookmarkAdd => 'Bookmark folder';
+
+  @override
+  String get v2SftpBookmarkRemove => 'Remove bookmark';
+
+  @override
+  String get v2SftpMultiSelect => 'Select';
+
+  @override
+  String v2SftpSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get v2SftpBatchDelete => 'Delete selected';
+
+  @override
+  String v2SftpBatchDeleteConfirm(int count) {
+    return 'Permanently delete $count selected remote items?';
+  }
+
+  @override
+  String get v2LedgerTabOverview => 'Overview';
+
+  @override
+  String get v2LedgerTabCalendar => 'Calendar';
+
+  @override
+  String get v2LedgerTabPayments => 'Payments';
+
+  @override
+  String get v2LedgerTabValuation => 'Valuation';
+
+  @override
+  String v2LedgerHealthIssues(int count) {
+    return '$count items need attention';
+  }
+
+  @override
+  String v2PayConfirmButton(String date) {
+    return 'Record paid · extend to $date';
+  }
+
+  @override
+  String v2PayFillReference(String amount) {
+    return 'Fill list price $amount';
+  }
+
+  @override
+  String get v2PayShowVoided => 'Show voided';
+
+  @override
+  String get v2CalcLiveTitle => 'Live Residual Value';
+
+  @override
+  String get v2CalcTabBasic => 'Valuation';
+
+  @override
+  String get v2CalcTabTransfer => 'Transfer Quote';
+
+  @override
+  String get v2CalcHintEnterPrice =>
+      'Enter renewal price for instant valuation';
+
+  @override
+  String get v2FxOtherCurrencies => 'Additional currency rates (to CNY)';
+
+  @override
+  String v2FxCurrencyRate(String currency) {
+    return '1 $currency in CNY';
+  }
+
+  @override
+  String get v2ReminderDefaultTitle => 'Default Reminder Template';
+
+  @override
+  String get v2ReminderDefaultSubtitle => 'Auto-applied to new prepaid servers';
+
+  @override
+  String get v2ReminderBatchOn => 'Enable all';
+
+  @override
+  String get v2ReminderBatchOff => 'Disable all';
+
+  @override
+  String get v2ReminderServerList => 'Per-server Reminders';
+
+  @override
+  String get v2BackupModePlain => 'Plain JSON';
+
+  @override
+  String get v2BackupModeEncrypted => 'Encrypted';
+
+  @override
+  String get v2BackupPassword => 'Passphrase';
+
+  @override
+  String get v2BackupPasswordConfirm => 'Confirm passphrase';
+
+  @override
+  String get v2BackupPasswordMismatch => 'Passphrases do not match';
+
+  @override
+  String get v2BackupPasswordTooShort =>
+      'Passphrase must be at least 6 characters';
+
+  @override
+  String get v2BackupEnterPassword => 'Enter decryption passphrase';
+
+  @override
+  String get v2BackupWrongPassword => 'Wrong passphrase or corrupted file';
+
+  @override
+  String get v2BackupIncludeTitle => 'Optional data (never includes secrets)';
+
+  @override
+  String get v2BackupIncludeNotes => 'Server & payment notes';
+
+  @override
+  String get v2BackupIncludeSnippets => 'Command snippets';
+
+  @override
+  String get v2BackupIncludeSsh =>
+      'SSH configs & panel URLs (host/port/user/URL)';
+
+  @override
+  String get v2BackupIncludeReminders => 'Reminder rules';
+
+  @override
+  String get v2BackupIncludePrefs =>
+      'App preferences & SFTP bookmarks (remote paths)';
+
+  @override
+  String get v2BackupRestoreMode => 'Restore Mode';
+
+  @override
+  String get v2BackupRestoreEmpty => 'Empty only';
+
+  @override
+  String get v2BackupRestoreMerge => 'Merge';
+
+  @override
+  String get v2BackupRestoreOverwrite => 'Overwrite';
+
+  @override
+  String get v2BackupRestoreOverwriteConfirm =>
+      'Replaces all current local ledger records with this backup. Saved credentials stay untouched. Cannot be undone.';
+
+  @override
+  String v2BackupRestoreMerged(int inserted, int skipped) {
+    return 'Merged $inserted records ($skipped skipped due to duplicates or conflicts)';
+  }
+
+  @override
+  String get v2BackupHelpTitle => 'Backup Security Scope';
+
+  @override
+  String get v2HelpInfoTitle => 'Details';
+
+  @override
+  String get v2Copy => 'Copy';
+
+  @override
+  String get v2Copied => 'Copied';
+
+  @override
+  String get v2Open => 'Open';
+
+  @override
+  String get v2Close => 'Close';
+
+  @override
+  String get v2Edit => 'Edit';
+
+  @override
+  String get v2Done => 'Done';
+
+  @override
+  String get v2HostKeyFiltered => 'This server\'s host trust';
+
+  @override
+  String get v2HostKeyShowAll => 'Show all trusted hosts';
+
+  @override
+  String get v2CalendarToday => 'Today';
+
+  @override
+  String v2CalendarOverdueBanner(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count servers overdue or due today',
+      one: '1 server overdue or due today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get v2PayRecordQuick => 'Record';
+
+  @override
+  String v2PayPeriodSummary(String period, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments',
+      one: '1 payment',
+      zero: 'No payments',
+    );
+    return '$period · $_temp0';
+  }
+
+  @override
+  String get v2CalcMoreDates => 'More dates (start / as-of)';
+
+  @override
+  String get v2CalcTransferExpand => 'Transfer quote & fee simulator';
+
+  @override
+  String get v2CalcTransferHint =>
+      'Estimate buyer total & seller net by offer, premium or discount';
+
+  @override
+  String v2CalcQuoteCurrencyReset(String from, String to) {
+    return 'Display currency changed from $from to $to. Previous quote amount was cleared; re-enter in $to.';
   }
 }

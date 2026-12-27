@@ -252,6 +252,8 @@ class _SftpConnectPageState extends State<SftpConnectPage> {
                   localFiles: widget.localFiles,
                   label: target.label,
                   onClosed: service.dispose,
+                  ledger: widget.ledger,
+                  serverId: widget.snapshot.config.serverId,
                 ),
               ),
             )

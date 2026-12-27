@@ -464,6 +464,7 @@ void main() {
       ssh.disconnect();
       await tester.pumpAndSettle();
       // The ended session closes the panel; the draft is discarded silently.
+      expect(key('terminal-disconnected-banner'), findsOneWidget);
       expect(key('terminal-send'), findsNothing);
       expect(key('terminal-draft'), findsNothing);
       expect(find.byType(AlertDialog), findsNothing);

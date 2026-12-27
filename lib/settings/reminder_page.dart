@@ -47,6 +47,8 @@ class NotificationPage extends StatefulWidget {
 
 class _NotificationPageState extends State<NotificationPage> {
   bool requesting = false;
+  bool updatingTemplate = false;
+  bool updatingBatch = false;
 
   Future<void> request() async {
     if (requesting) {
@@ -62,6 +64,82 @@ class _NotificationPageState extends State<NotificationPage> {
     }
   }
 
+  Future<void> _saveTemplate(DefaultReminderTemplate template) async {
+    if (updatingTemplate || !widget.controller.canMutate) return;
+    setState(() => updatingTemplate = true);
+    try {
+      await widget.controller.saveDefaultReminderTemplate(template);
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    } finally {
+      if (mounted) setState(() => updatingTemplate = false);
+    }
+  }
+
+  Future<void> _pickTemplateTime(DefaultReminderTemplate current) async {
+    final picked = await _pickMinuteOfDay(context, current.minuteOfDay);
+    if (picked != null && picked != current.minuteOfDay && mounted) {
+      await _saveTemplate(
+        DefaultReminderTemplate(
+          enabled: current.enabled,
+          leadDays: current.leadDays,
+          minuteOfDay: picked,
+          usagePlan: current.usagePlan,
+        ),
+      );
+    }
+  }
+
+  Future<void> _batchToggle(List<ServerRecord> targets, bool enabled) async {
+    if (updatingBatch || targets.isEmpty || !widget.controller.canMutate) return;
+    setState(() => updatingBatch = true);
+    try {
+      await widget.controller.batchUpdateReminders(
+        [for (final s in targets) s.id],
+        enabled: enabled,
+      );
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    } finally {
+      if (mounted) setState(() => updatingBatch = false);
+    }
+  }
+
+  Future<void> _toggleServer(ServerRecord server, bool enabled) async {
+    if (updatingBatch || !widget.controller.canMutate) return;
+    await _batchToggle([server], enabled);
+  }
+
+  Future<int?> _pickMinuteOfDay(BuildContext context, int initial) async {
+    var selected = initial;
+    return showAppSheet<int>(
+      context,
+      title: context.l10n.reminderTime,
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 200,
+            child: CupertinoDatePicker(
+              mode: CupertinoDatePickerMode.time,
+              use24hFormat: true,
+              initialDateTime: DateTime(2026, 1, 1, initial ~/ 60, initial % 60),
+              onDateTimeChanged: (dt) => selected = dt.hour * 60 + dt.minute,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: AppButton(
+              label: sheetContext.l10n.v2Done,
+              expand: true,
+              onPressed: () => Navigator.pop(sheetContext, selected),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.controller,
@@ -69,70 +147,195 @@ class _NotificationPageState extends State<NotificationPage> {
       final l10n = context.l10n;
       final reminders = widget.controller.reminders;
       final ready = reminders.state == ReminderSyncState.ready;
+      final template = widget.controller.defaultReminderTemplate;
+      final manageable = widget.controller.active
+          .where((s) => !s.isDemo && s.billing == BillingKind.prepaid)
+          .toList();
       return AppScaffold(
         title: l10n.r22DetailNotifications,
         largeTitle: false,
-        children: [
-          AppSection(
-            footer: reminders.timezoneName == null
-                ? null
-                : l10n.reminderLastTimezone(reminders.timezoneName.toString()),
-            children: [
-              SettingsNoteRow(
-                ready
-                    ? l10n.r23NotificationsAllowed
-                    : reminders.descriptionFor(l10n),
-                key: const ValueKey('reminder-status'),
-                color: context.palette.text,
-              ),
+        actions: [
+          AppHelpButton(
+            title: l10n.reminderCoverage,
+            items: [
+              l10n.reminderHorizonHelp,
+              l10n.reminderDeliveryHelp,
+              l10n.reminderPrivacyHelp,
             ],
           ),
-          if (reminders.platform.supported && !ready) ...[
-            _Footnote(l10n.r2TabsEnableHelp),
-            SettingsButtonBlock(
-              AppButton(
-                expand: true,
-                label: requesting
-                    ? l10n.requestingPermission
-                    : l10n.requestNotificationPermission,
-                onPressed: requesting ? null : request,
+        ],
+        slivers: [
+          SliverList(
+            delegate: SliverChildListDelegate([
+              AppSection(
+                topSpacing: 8,
+                footer: reminders.timezoneName == null
+                    ? null
+                    : l10n.reminderLastTimezone(
+                        reminders.timezoneName.toString(),
+                      ),
+                children: [
+                  SettingsNoteRow(
+                    ready
+                        ? l10n.r23NotificationsAllowed
+                        : reminders.descriptionFor(l10n),
+                    key: const ValueKey('reminder-status'),
+                    color: context.palette.text,
+                  ),
+                ],
               ),
-            ),
-            if (reminders.state == ReminderSyncState.denied)
-              _Footnote(l10n.r2TabsPermissionHelp),
-          ],
-          SettingsButtonBlock(
-            AppButton(
-              expand: true,
-              kind: AppButtonKind.tonal,
-              label: l10n.checkReminderStatus,
-              onPressed:
-                  requesting || reminders.state == ReminderSyncState.syncing
-                  ? null
-                  : reminders.reconcile,
-            ),
-          ),
-          if (ready) ReminderOverviewBlock(controller: widget.controller),
-          AppSection(
-            children: [
-              AppRow(
-                title: l10n.reminderCoverage,
-                chevron: true,
-                onTap: () => showAppSheet<void>(
-                  context,
-                  title: l10n.reminderCoverage,
-                  builder: (_) => AppSection(
-                    topSpacing: 4,
-                    children: [
-                      SettingsNoteRow(l10n.reminderHorizonHelp),
-                      SettingsNoteRow(l10n.reminderDeliveryHelp),
-                      SettingsNoteRow(l10n.reminderPrivacyHelp),
-                    ],
+              if (reminders.platform.supported && !ready) ...[
+                _Footnote(l10n.r2TabsEnableHelp),
+                SettingsButtonBlock(
+                  AppButton(
+                    expand: true,
+                    label: requesting
+                        ? l10n.requestingPermission
+                        : l10n.requestNotificationPermission,
+                    onPressed: requesting ? null : request,
                   ),
                 ),
+                if (reminders.state == ReminderSyncState.denied)
+                  _Footnote(l10n.r2TabsPermissionHelp),
+              ],
+              SettingsButtonBlock(
+                AppButton(
+                  expand: true,
+                  kind: AppButtonKind.tonal,
+                  label: l10n.checkReminderStatus,
+                  onPressed:
+                      requesting || reminders.state == ReminderSyncState.syncing
+                      ? null
+                      : reminders.reconcile,
+                ),
               ),
-            ],
+              if (ready) ReminderOverviewBlock(controller: widget.controller),
+              AppSection(
+                header: l10n.v2ReminderDefaultTitle,
+                footer: l10n.v2ReminderDefaultSubtitle,
+                children: [
+                  AppSwitchRow(
+                    key: const ValueKey('reminder-default-enabled'),
+                    title: l10n.localExpiryReminders,
+                    value: template.enabled,
+                    onChanged: updatingTemplate || !widget.controller.canMutate
+                        ? null
+                        : (v) => _saveTemplate(
+                            DefaultReminderTemplate(
+                              enabled: v,
+                              leadDays: template.leadDays,
+                              minuteOfDay: template.minuteOfDay,
+                              usagePlan: template.usagePlan,
+                            ),
+                          ),
+                  ),
+                  AppRow.custom(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final day in ReminderRule.allowedLeadDays)
+                            _LeadDayChip(
+                              label: day == 0
+                                  ? l10n.sameDay
+                                  : l10n.dayCount(day),
+                              selected: template.leadDays.contains(day),
+                              onTap:
+                                  updatingTemplate ||
+                                      !widget.controller.canMutate
+                                  ? null
+                                  : () {
+                                      final next =
+                                          template.leadDays.contains(day)
+                                          ? template.leadDays
+                                                .where((d) => d != day)
+                                                .toList()
+                                          : [...template.leadDays, day];
+                                      _saveTemplate(
+                                        DefaultReminderTemplate(
+                                          enabled: template.enabled,
+                                          leadDays: next,
+                                          minuteOfDay: template.minuteOfDay,
+                                          usagePlan: template.usagePlan,
+                                        ),
+                                      );
+                                    },
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  AppRow(
+                    title: l10n.reminderTime,
+                    value: reminderTime(template.minuteOfDay),
+                    chevron: true,
+                    enabled: !updatingTemplate && widget.controller.canMutate,
+                    onTap: () => _pickTemplateTime(template),
+                  ),
+                ],
+              ),
+            ]),
           ),
+          if (manageable.isNotEmpty)
+            AppLazySections(
+              sections: [
+                AppListSection(
+                  header: l10n.v2ReminderServerList,
+                  topSpacing: 18,
+                  count: manageable.length + 1,
+                  itemKey: (i) => i == 0
+                      ? const ValueKey('reminder-batch-actions')
+                      : ValueKey('reminder-item-${manageable[i - 1].id}'),
+                  itemBuilder: (context, i) {
+                    if (i == 0) {
+                      return AppRow.custom(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Wrap(
+                            spacing: 12,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              AppLinkButton(
+                                label: l10n.v2ReminderBatchOn,
+                                onPressed:
+                                    updatingBatch ||
+                                        !widget.controller.canMutate
+                                    ? null
+                                    : () => _batchToggle(manageable, true),
+                              ),
+                              AppLinkButton(
+                                label: l10n.v2ReminderBatchOff,
+                                onPressed:
+                                    updatingBatch ||
+                                        !widget.controller.canMutate
+                                    ? null
+                                    : () => _batchToggle(manageable, false),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    final server = manageable[i - 1];
+                    final rule = widget.controller.reminderFor(server.id);
+                    return AppSwitchRow(
+                      key: ValueKey('reminder-toggle-${server.id}'),
+                      title: server.name,
+                      subtitle: server.dueDate == null
+                          ? l10n.serverDueUnknown
+                          : '${server.dueDate} · ${rule == null ? '' : reminderDaysLabel(rule.leadDays, l10n: l10n)}',
+                      value: rule?.enabled ?? false,
+                      onChanged: updatingBatch || !widget.controller.canMutate
+                          ? null
+                          : (v) => _toggleServer(server, v),
+                    );
+                  },
+                ),
+              ],
+            ),
         ],
       );
     },

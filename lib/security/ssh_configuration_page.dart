@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/net_address.dart';
 import '../core/ui/ui.dart';
 import '../servers/ledger_controller.dart';
+import 'credential_form.dart';
 import 'proxy_pages.dart';
 import 'security_models.dart';
 import 'security_pages.dart';
@@ -83,6 +84,7 @@ class _SshConfigurationPageState extends State<SshConfigurationPage> {
   Future<void> chooseCredential() async {
     final security = widget.ledger.security;
     final l10n = context.l10n;
+    const createSentinel = '\u0000new';
     final chosen = await showAppPicker<String>(
       context,
       title: l10n.securityChooseCredential,
@@ -106,22 +108,66 @@ class _SshConfigurationPageState extends State<SshConfigurationPage> {
             ),
             icon: credentialIcon(c.kind),
           ),
+        AppPickerOption(
+          key: const ValueKey('ssh-create-credential'),
+          value: createSentinel,
+          title: l10n.v2SshNewCredential,
+          icon: Icons.add_circle_outline,
+          iconColor: AppTints.accent,
+        ),
       ],
       footnote: security.credentials.isEmpty
           ? l10n.securityNoCredentialsToChoose
           : null,
     );
     if (!mounted || chosen == null) return;
+    String selectedId = chosen;
+    if (chosen == createSentinel) {
+      final kind = await showAppPicker<CredentialKind>(
+        context,
+        title: l10n.securityAddLoginCredential,
+        options: [
+          AppPickerOption(
+            value: CredentialKind.privateKey,
+            title: l10n.securityImportKey,
+            icon: credentialIcon(CredentialKind.privateKey),
+          ),
+          AppPickerOption(
+            value: CredentialKind.password,
+            title: l10n.securitySaveUsernamePassword,
+            icon: credentialIcon(CredentialKind.password),
+          ),
+        ],
+      );
+      if (kind == null || !mounted) return;
+      final beforeIds = security.credentials.map((c) => c.id).toSet();
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CredentialForm(ledger: widget.ledger, kind: kind),
+        ),
+      );
+      if (!mounted) return;
+      final created = security.credentials
+          .where((c) => !beforeIds.contains(c.id))
+          .firstOrNull;
+      if (created == null) return;
+      selectedId = created.id;
+    }
     setState(() {
-      credentialId = chosen.isEmpty ? null : chosen;
+      credentialId = selectedId.isEmpty ? null : selectedId;
       dirty = true;
     });
     final credential = security.credentials
-        .where((c) => c.id == chosen)
+        .where((c) => c.id == selectedId)
         .firstOrNull;
     if (credential == null ||
         credential.defaultUsername.isEmpty ||
         username.text == credential.defaultUsername) {
+      return;
+    }
+    if (username.text.trim().isEmpty) {
+      setState(() => username.text = credential.defaultUsername);
       return;
     }
     final adopt = await showAppConfirm(

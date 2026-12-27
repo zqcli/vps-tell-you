@@ -515,7 +515,7 @@ void main() {
       );
       await security.reload();
       await mount(tester, ServerDetail(controller: ledger, id: 's1'));
-      final row = find.byKey(const ValueKey('server-ssh-settings'));
+      final row = find.byKey(const ValueKey('server-ssh-endpoint'));
       await show(tester, row);
       expect(
         find.descendant(

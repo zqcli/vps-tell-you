@@ -138,12 +138,15 @@ class AppIconSquare extends StatelessWidget implements AppLeading {
   static (Color bg, Color fg) colorsFor(AppPalette p, Color tint) {
     // A touch stronger than the pill / banner soft fills so the tile reads
     // as an icon well on white rows (glyph keeps >= 3:1 on it).
-    final a = p.isDark ? .26 : .17;
+    final a = p.isDark ? .24 : .14;
     Color well(Color c) => Color.alphaBlend(c.withValues(alpha: a), p.surface);
     if (tint == AppTints.red) return (well(p.red), p.red);
     if (tint == AppTints.amber) return (well(p.amber), p.amber);
+    if (tint == AppTints.green) return (well(p.green), p.green);
+    if (tint == AppTints.indigo) return (well(p.indigo), p.indigo);
+    if (tint == AppTints.teal) return (well(p.teal), p.teal);
     if (tint == AppTints.neutral) {
-      return (Color.alphaBlend(p.fill, p.surface), p.text2);
+      return (p.surfaceSubtle, p.text2);
     }
     return (well(p.primary), p.primary);
   }
@@ -188,6 +191,12 @@ class AppRowIcon extends StatelessWidget implements AppLeading {
         ? p.amber
         : color == AppTints.red
         ? p.red
+        : color == AppTints.green
+        ? p.green
+        : color == AppTints.indigo
+        ? p.indigo
+        : color == AppTints.teal
+        ? p.teal
         : color == AppTints.neutral
         ? p.text2
         : color;
@@ -354,36 +363,42 @@ class AppSection extends StatelessWidget {
         children: [
           if (hasHeader)
             Padding(
-              padding: EdgeInsets.fromLTRB(16, topSpacing ?? 22, 16, 7),
+              padding: EdgeInsets.fromLTRB(6, topSpacing ?? 18, 6, 8),
               child: AppHeaderRow(
                 title: Text(
                   header ?? '',
-                  style: TextStyle(fontSize: 13, color: p.text2),
+                  style: context.sectionTitleStyle,
                 ),
                 action: headerAction,
               ),
             )
           else
-            SizedBox(height: topSpacing ?? 16),
-          Material(
-            color: p.surface,
-            shape: RoundedRectangleBorder(
+            SizedBox(height: topSpacing ?? 14),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: p.surface,
               borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: p.border, width: 1),
+              boxShadow: p.cardShadow,
             ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: items,
+            child: Material(
+              type: MaterialType.transparency,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: items,
+              ),
             ),
           ),
           if (footerWidget != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 7, 16, 0),
+              padding: const EdgeInsets.fromLTRB(6, 7, 6, 0),
               child: footerWidget,
             )
           else if (footer != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 7, 16, 0),
+              padding: const EdgeInsets.fromLTRB(6, 7, 6, 0),
               child: Text(footer!, style: context.footnoteStyle),
             ),
         ],
@@ -658,11 +673,12 @@ class AppKeyValueRow extends StatelessWidget implements AppSectionItem {
   Widget build(BuildContext context) {
     final p = context.palette;
     final empty = valueWidget == null && (value == null || value!.isEmpty);
-    final Widget valueView =
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    Widget buildValueView({required bool stacked}) =>
         valueWidget ??
         Text(
           empty ? (placeholder ?? '—') : value!,
-          textAlign: TextAlign.end,
+          textAlign: stacked ? TextAlign.start : TextAlign.end,
           style: (mono ? kMonoTextStyle : const TextStyle()).copyWith(
             fontSize: mono ? 14 : 15,
             height: 1.35,
@@ -680,33 +696,65 @@ class AppKeyValueRow extends StatelessWidget implements AppSectionItem {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             child: LayoutBuilder(
-              builder: (context, box) => Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: box.maxWidth * .45),
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 16,
-                        height: 1.3,
-                        color: p.text,
+              builder: (context, box) {
+                final stacked = scale > 1.35 || box.maxWidth < 220 * scale;
+                if (stacked) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              label,
+                              style: TextStyle(
+                                fontSize: 16,
+                                height: 1.3,
+                                color: p.text,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            buildValueView(stacked: true),
+                          ],
+                        ),
+                      ),
+                      if (chevron) ...[
+                        const SizedBox(width: 8),
+                        const AppChevron(),
+                      ],
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: box.maxWidth * .45),
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 16,
+                          height: 1.3,
+                          color: p.text,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: valueView,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: buildValueView(stacked: false),
+                      ),
                     ),
-                  ),
-                  if (chevron) ...[
-                    const SizedBox(width: 8),
-                    const AppChevron(),
+                    if (chevron) ...[
+                      const SizedBox(width: 8),
+                      const AppChevron(),
+                    ],
                   ],
-                ],
-              ),
+                );
+              },
             ),
           ),
         ),

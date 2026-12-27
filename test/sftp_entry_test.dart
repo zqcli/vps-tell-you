@@ -44,12 +44,14 @@ class _EntrySecurity extends SecurityController {
       );
 
   int reads = 0;
+  bool failRead = false;
   Completer<void>? gate;
 
   @override
   Future<void> readMetadata() async {
     reads++;
     await gate?.future;
+    if (failRead) throw StateError('synthetic metadata failure');
     await super.readMetadata();
   }
 }
@@ -257,6 +259,7 @@ void main() {
     double height = 1400,
     double scale = 1,
     String? font,
+    SpySshService? firstShell,
   }) async {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
@@ -289,6 +292,9 @@ void main() {
           controller: ledger,
           id: id,
           sshServiceFactory: (_) {
+            if (firstShell != null && firstShell.connections == 0) {
+              return firstShell;
+            }
             service = FakeSftpService(fake)
               ..request = nextRequest
               ..needsPassphrase = nextPassphrase
@@ -319,7 +325,87 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
+  Future<void> configureProxy() async {
+    final proxy = await security.saveProxy(
+      name: 'Office',
+      kind: ProxyKind.socks5,
+      host: 'proxy.example',
+      port: 1080,
+    );
+    expect(proxy, isNotNull);
+    expect(
+      await security.saveSshConfiguration(
+        SshConfiguration(
+          serverId: 'ready',
+          host: '192.0.2.5',
+          username: 'deploy',
+          port: 2222,
+          credentialId: credentialId,
+          proxyId: proxy,
+          revision: security.configFor('ready')!.revision,
+        ),
+      ),
+      isTrue,
+    );
+  }
+
   group('server detail entry', () {
+    for (final change in [
+      'archive',
+      'endpoint change',
+      'proxy change',
+      'refresh failure',
+    ]) {
+      testWidgets('direct SSH refuses a stale target after $change', (
+        tester,
+      ) async {
+        final shell = SpySshService();
+        addTearDown(() {
+          if (!shell.disposed) shell.dispose();
+        });
+        if (change == 'proxy change') await configureProxy();
+        await mountDetail(tester, 'ready', locale: 'en', firstShell: shell);
+        switch (change) {
+          case 'archive':
+            await store.archive(ledger.byId('ready')!);
+          case 'endpoint change':
+            await store.saveSshConfiguration(
+              SshConfiguration(
+                serverId: 'ready',
+                host: '192.0.2.99',
+                username: 'ops',
+                credentialId: credentialId,
+                revision: security.configFor('ready')!.revision,
+              ),
+            );
+          case 'proxy change':
+            final previous = security.proxies.single;
+            await store.saveProxy(
+              ProxyRecord.fromMap({
+                ...previous.toMap(),
+                'host': 'other.example',
+              }),
+              expectedRevision: previous.revision,
+            );
+          case 'refresh failure':
+            security.failRead = true;
+            security.invalidate();
+        }
+        await tester.tap(find.byKey(const ValueKey('server-quick-ssh')));
+        await tester.pumpAndSettle();
+        expect(shell.connections, 0);
+        expect(find.byType(TerminalPage), findsNothing);
+        expect(
+          find.text(
+            change == 'refresh failure'
+                ? 'Couldn’t read the connection details. Try again.'
+                : 'The data has changed. Reload and try again.',
+          ),
+          findsOneWidget,
+        );
+      });
+    }
+
     testWidgets('SFTP sits beside SSH with the same availability', (
       tester,
     ) async {
@@ -329,15 +415,15 @@ void main() {
       expect(sftp, findsOneWidget);
       await reveal(tester);
       expect(find.text('SFTP'), findsOneWidget);
-      final target = find.text('deploy@192.0.2.5:2222');
+      final target = find.textContaining('deploy@192.0.2.5:2222');
       expect(
         tester.getBottomLeft(target).dy,
         lessThan(tester.getTopLeft(sftp).dy),
       );
-      expect(find.text('192.0.2.5'), findsNothing);
-      expect(tester.getTopLeft(ssh).dy, tester.getTopLeft(sftp).dy);
+      expect(find.text('192.0.2.5'), findsOneWidget);
+      expect(tester.getCenter(ssh).dy, tester.getCenter(sftp).dy);
       expect(tester.getTopRight(ssh).dx, lessThan(tester.getTopLeft(sftp).dx));
-      expect(tester.widget<AppButton>(sftp).onPressed, isNotNull);
+      expect(tester.widget<InkWell>(sftp).onTap, isNotNull);
       expect(tester.widget<AppButton>(ssh).onPressed, isNotNull);
     });
 
@@ -376,9 +462,11 @@ void main() {
           });
           final semantics = tester.ensureSemantics();
           try {
+            final shell = SpySshService();
             await mountDetail(
               tester,
               'ready',
+              firstShell: shell,
               locale: locale,
               width: width,
               height: 640,
@@ -394,7 +482,7 @@ void main() {
             await tester.ensureVisible(ssh);
             await tester.pumpAndSettle();
             for (final (button, text) in [
-              (ssh, l10n.r22DetailSsh),
+              (ssh, l10n.v2DirectSsh),
               (sftp, l10n.r22DetailSftp),
             ]) {
               final label = find.descendant(
@@ -438,7 +526,7 @@ void main() {
               );
               expect(tester.getSize(ssh).width, tester.getSize(sftp).width);
             } else {
-              expect(tester.getTopLeft(ssh).dy, tester.getTopLeft(sftp).dy);
+              expect(tester.getCenter(ssh).dy, tester.getCenter(sftp).dy);
               expect(
                 tester.getTopRight(ssh).dx,
                 lessThan(tester.getTopLeft(sftp).dx),
@@ -463,14 +551,20 @@ void main() {
 
             await tester.tap(ssh);
             await tester.pumpAndSettle();
-            expect(find.byType(SshConnectPage), findsOneWidget);
-            expect(
-              tester
-                  .widget<SshConnectPage>(find.byType(SshConnectPage))
-                  .initialServerId,
-              'ready',
+            expect(find.byType(SshConnectPage), findsNothing);
+            expect(find.byType(TerminalPage), findsOneWidget);
+            expect(shell.connections, 1);
+            expect(shell.target!.serverId, 'ready');
+            expect(shell.target!.label, 'deploy@192.0.2.5:2222');
+            expect(shell.target!.credentialId, credentialId);
+            shell.disconnect();
+            await tester.pumpAndSettle();
+            final close = find.byKey(
+              const ValueKey('terminal-disconnect-close'),
             );
-            await tester.tap(find.byKey(const ValueKey('app-nav-back')));
+            await tester.ensureVisible(close);
+            await tester.pumpAndSettle();
+            await tester.tap(close);
             await tester.pumpAndSettle();
             await reveal(tester);
             final node = tester.getSemantics(
@@ -509,16 +603,8 @@ void main() {
           expect(find.byKey(const ValueKey('server-quick-ssh')), findsNothing);
           expect(find.text(l10n.r22DetailSetup), findsWidgets);
         } else {
-          await reveal(tester);
-          expect(tester.widget<AppButton>(sftp).onPressed, isNull);
-          expect(
-            tester
-                .widget<AppButton>(
-                  find.byKey(const ValueKey('server-quick-ssh')),
-                )
-                .onPressed,
-            isNull,
-          );
+          expect(sftp, findsNothing);
+          expect(find.byKey(const ValueKey('server-quick-ssh')), findsNothing);
           expect(
             find.byKey(const ValueKey('server-ssh-settings')),
             findsNothing,
@@ -552,7 +638,7 @@ void main() {
 
     testWidgets('demo servers explain instead of connecting', (tester) async {
       await mountDetail(tester, 'demo');
-      await tapSftp(tester);
+      expect(find.byKey(const ValueKey('server-sftp')), findsNothing);
       expect(find.textContaining('演示'), findsWidgets);
       expect(service.connects, 0);
       expect(find.byType(SftpBrowserPage), findsNothing);
@@ -564,7 +650,7 @@ void main() {
       await store.archive(ledger.byId('old')!);
       await ledger.refresh();
       await mountDetail(tester, 'old');
-      await tapSftp(tester);
+      expect(find.byKey(const ValueKey('server-sftp')), findsNothing);
       expect(find.text('已归档的服务器不能进行此操作。'), findsOneWidget);
       expect(service.connects, 0);
     });
@@ -584,12 +670,12 @@ void main() {
             revision: original.revision,
           ),
         );
-        expect(find.text('deploy@192.0.2.5:2222'), findsOneWidget);
+        expect(find.textContaining('deploy@192.0.2.5:2222'), findsOneWidget);
         await tapSftp(tester);
         await tester.pumpAndSettle();
         expect(service.connects, 0);
         expect(find.text('192.0.2.5'), findsOneWidget);
-        final target = find.text('ops@[2001:db8::5]:2200');
+        final target = find.textContaining('ops@[2001:db8::5]:2200');
         expect(
           tester.getBottomLeft(target).dy,
           lessThan(
@@ -689,29 +775,7 @@ void main() {
       testWidgets(
         'after rejection a changed $change requires fresh confirmation',
         (tester) async {
-          if (change == 'proxy') {
-            final proxy = await security.saveProxy(
-              name: 'Office',
-              kind: ProxyKind.socks5,
-              host: 'proxy.example',
-              port: 1080,
-            );
-            expect(proxy, isNotNull);
-            expect(
-              await security.saveSshConfiguration(
-                SshConfiguration(
-                  serverId: 'ready',
-                  host: '192.0.2.5',
-                  username: 'deploy',
-                  port: 2222,
-                  credentialId: credentialId,
-                  proxyId: proxy,
-                  revision: security.configFor('ready')!.revision,
-                ),
-              ),
-              isTrue,
-            );
-          }
+          if (change == 'proxy') await configureProxy();
           await mountDetail(tester, 'ready');
           nextRequest = HostVerificationRequest(
             identity: hostKey(host: '192.0.2.5', port: 2222),
@@ -773,7 +837,7 @@ void main() {
           expect(find.byType(ServerDetail), findsOneWidget);
           expect(find.text('资料已变化，请重读后重试'), findsOneWidget);
           if (change == 'target') {
-            expect(find.text('ops@192.0.2.85:2200'), findsOneWidget);
+            expect(find.textContaining('ops@192.0.2.85:2200'), findsOneWidget);
           }
         },
       );
@@ -825,7 +889,7 @@ void main() {
       expect(find.byKey(const ValueKey('host-verified-confirm')), findsNothing);
       expect(find.byType(SftpConnectPage), findsNothing);
       expect(find.byType(SftpBrowserPage), findsNothing);
-      expect(find.text('ops@192.0.2.85:2200'), findsOneWidget);
+      expect(find.textContaining('ops@192.0.2.85:2200'), findsOneWidget);
       expect(service.disconnects, greaterThan(0));
       expect(service.disposed, isTrue);
     });
@@ -1103,12 +1167,12 @@ void main() {
       expect(find.byType(SftpBrowserPage), findsOneWidget);
       ssh.disconnect();
       await tester.pumpAndSettle();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
       expect(find.byType(SftpBrowserPage), findsNothing);
-      expect(find.byType(TerminalPage), findsNothing);
-      expect(find.text('Open terminal fixture'), findsOneWidget);
+      expect(find.byType(TerminalPage), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('terminal-disconnected-banner')),
+        findsOneWidget,
+      );
       expect(fake.closed, isTrue);
     });
 

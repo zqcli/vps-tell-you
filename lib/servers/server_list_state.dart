@@ -6,7 +6,7 @@ enum DueFilter { all, overdue, next30, unknown }
 
 enum ServerSort { favorites, due, name, updated }
 
-/// Session-only controls. The agenda and directory remember their own order.
+/// Filters are session-only. The agenda and directory remember their own order.
 class ServerListState extends ChangeNotifier {
   String _search = '';
   ServerFilter _filter = ServerFilter.all;
@@ -14,6 +14,29 @@ class ServerListState extends ChangeNotifier {
   ServerSort _directorySort = ServerSort.favorites;
   ServerSort _agendaSort = ServerSort.due;
   String? _groupFilter;
+  String? _tagFilter;
+  String? get tagFilter => _tagFilter;
+  void setTagFilter(String? tag) {
+    if (_tagFilter == tag) return;
+    _tagFilter = tag;
+    notifyListeners();
+  }
+
+  Map<String, String> get preferences => {
+    'server_list_grouped': _grouped.toString(),
+    'server_list_sort': _directorySort.name,
+    'server_agenda_sort': _agendaSort.name,
+  };
+  void restorePreferences(Map<String, String> values) {
+    final before = preferences;
+    _grouped = values['server_list_grouped'] == 'true';
+    ServerSort? readSort(String key) =>
+        ServerSort.values.where((v) => v.name == values[key]).firstOrNull;
+    _directorySort = readSort('server_list_sort') ?? ServerSort.favorites;
+    _agendaSort = readSort('server_agenda_sort') ?? ServerSort.due;
+    if (!mapEquals(before, preferences)) notifyListeners();
+  }
+
   (ServerFilter, DueFilter)? _beforeSearch;
   bool _grouped = false;
   final _collapsed = <String>{};
@@ -105,6 +128,7 @@ class ServerListState extends ChangeNotifier {
     if (_search.isEmpty &&
         _filter == ServerFilter.all &&
         _dueFilter == DueFilter.all &&
+        _tagFilter == null &&
         _groupFilter == null) {
       return;
     }
@@ -113,6 +137,7 @@ class ServerListState extends ChangeNotifier {
     _filter = ServerFilter.all;
     _dueFilter = DueFilter.all;
     _groupFilter = null;
+    _tagFilter = null;
     notifyListeners();
   }
 }

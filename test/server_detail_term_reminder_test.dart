@@ -89,33 +89,37 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> tap(WidgetTester tester, String key) async {
+  Future<void> show(WidgetTester tester, String key) async {
     await tester.scrollUntilVisible(
       row(key),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, String key) async {
+    await show(tester, key);
     await tester.tap(row(key));
     await tester.pumpAndSettle();
   }
 
-  testWidgets(
-    'date, price and payment are visible before expanding valuation',
-    (tester) async {
-      await mount(tester);
-      expect(find.text('到期 2027-01-05'), findsOneWidget);
-      expect(find.text('还有 24 天'), findsOneWidget);
-      expect(find.text('继续使用 · 提前 7、3、1 天 · 09:00'), findsOneWidget);
-      expect(find.text('续费金额'), findsOneWidget);
-      expect(find.text('记录已付款').hitTestable(), findsOneWidget);
-      expect(row('server-valuation'), findsNothing);
-      await tap(tester, 'server-term-expand');
-      expect(find.text('剩余价值'), findsOneWidget);
-      await tap(tester, 'server-valuation');
-      expect(find.byType(CalculatorPage), findsOneWidget);
-    },
-  );
+  testWidgets('date, price, payment and inline valuation precede reminders', (
+    tester,
+  ) async {
+    await mount(tester);
+    expect(find.text('到期 2027-01-05'), findsOneWidget);
+    expect(find.text('还有 24 天'), findsOneWidget);
+    expect(find.text('¥360.00'), findsOneWidget);
+    await show(tester, 'server-quick-payment');
+    expect(find.text('记录已付款').hitTestable(), findsOneWidget);
+    expect(row('server-valuation'), findsOneWidget);
+    await show(tester, 'server-reminder');
+    expect(find.text('继续使用 · 提前 7 天、提前 3 天、提前 1 天 · 09:00'), findsOneWidget);
+    expect(find.text('剩余价值'), findsOneWidget);
+    await tap(tester, 'server-valuation');
+    expect(find.byType(CalculatorPage), findsOneWidget);
+  });
   testWidgets('advance reminders stay distinct from the due date', (
     tester,
   ) async {
@@ -128,8 +132,11 @@ void main() {
     await mount(tester, locale: 'en');
     expect(find.text('Due 2027-01-05'), findsOneWidget);
     expect(find.text('24 days left'), findsOneWidget);
+    await show(tester, 'server-reminder');
     expect(
-      find.text('Keep using · Days before: 7, 1 · On the due date · 09:00'),
+      find.text(
+        'Keep using · 7 days before, 1 day before, On the due date · 09:00',
+      ),
       findsOneWidget,
     );
   });
@@ -148,6 +155,7 @@ void main() {
     'coverage uses verified pending requests per server and links to notifications',
     (tester) async {
       await mount(tester);
+      await show(tester, 'server-reminder');
       expect(find.text('已安排 1 · 未覆盖 2'), findsOneWidget);
       await mount(tester, id: 'two');
       expect(find.text('已安排 0 · 未覆盖 3'), findsOneWidget);
@@ -161,6 +169,7 @@ void main() {
       platform.capacity = 3;
       await tester.runAsync(ledger.reminders.reconcile);
       await mount(tester);
+      await show(tester, 'server-reminder');
       expect(ledger.reminders.notCovered, hasLength(3));
       expect(row('server-reminder-issue'), findsNothing);
       platform.failSchedule = true;

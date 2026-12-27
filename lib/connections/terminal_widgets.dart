@@ -292,6 +292,8 @@ class TerminalCommandSheet extends StatefulWidget {
     required this.replaceDraft,
     required this.sendDraft,
     required this.pasteDraft,
+    this.savedSnippets = const [],
+    this.snippetsLoadFailed = false,
   });
   final TextEditingController draft;
   final SshService service;
@@ -301,6 +303,8 @@ class TerminalCommandSheet extends StatefulWidget {
   final Future<bool> Function(String exact, int generation, bool appendEnter)
   sendDraft;
   final Future<Object?> Function() pasteDraft;
+  final List<CommandSnippet> savedSnippets;
+  final bool snippetsLoadFailed;
   @override
   State<TerminalCommandSheet> createState() => _TerminalCommandSheetState();
 }
@@ -513,6 +517,54 @@ class _TerminalCommandSheetState extends State<TerminalCommandSheet> {
                               ),
                           ],
                         ),
+                        if (widget.snippetsLoadFailed) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            context.l10n.snippetReadFailed,
+                            key: const ValueKey('terminal-snippets-error'),
+                            style: TextStyle(color: scheme.theme.yellow),
+                          ),
+                        ] else if (widget.savedSnippets.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            context.l10n.commandSnippets,
+                            style: Theme.of(context).textTheme.bodySmall!
+                                .copyWith(color: scheme.muted),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final snippet in widget.savedSnippets)
+                                ActionChip(
+                                  key: ValueKey('drawer-snippet-${snippet.id}'),
+                                  tooltip: escapedCommandPreview(
+                                    snippet.content,
+                                  ),
+                                  backgroundColor: scheme.key,
+                                  side: BorderSide.none,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  label: Text(
+                                    escapedCommandPreview(snippet.name),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: scheme.theme.foreground,
+                                    ),
+                                  ),
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _run(() async {
+                                          await widget.replaceDraft(
+                                            snippet.content,
+                                          );
+                                        }),
+                                ),
+                            ],
+                          ),
+                        ],
                         Align(
                           alignment: Alignment.centerLeft,
                           child: TextButton.icon(

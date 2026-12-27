@@ -8,6 +8,7 @@ import 'core/app_viewport.dart';
 import 'core/ui/ui.dart';
 import 'data/ledger_store.dart';
 import 'data/open_ledger.dart';
+import 'finance/fx_rate_service.dart';
 import 'home_shell.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'l10n/locale_preference.dart';
@@ -26,6 +27,7 @@ class LedgerApp extends StatefulWidget {
     this.openStore = openLedger,
     this.reminderPlatform,
     this.directory,
+    this.fxRateSource,
     this.deviceLocales,
   });
   final Future<LedgerStore> Function() openStore;
@@ -34,6 +36,7 @@ class LedgerApp extends StatefulWidget {
   /// The provider directory. `main` passes the real, downloading one; without
   /// it (tests) the app uses an empty directory and never touches the network.
   final ProviderDirectory? directory;
+  final FxRateSource? fxRateSource;
 
   /// The device's preferred languages. When given, a ledger created by this
   /// launch starts in the matching language ([LocalePreference.forNewLedger]);
@@ -84,8 +87,10 @@ class _LedgerAppState extends State<LedgerApp> with WidgetsBindingObserver {
             widget.reminderPlatform ??
             NativeReminderPlatform(onOpen: openReminder),
         directory: widget.directory,
+        fxRateSource: widget.fxRateSource,
       );
       await ready.refresh();
+      unawaited(ready.startFxAutoUpdate());
       // The directory is independent of the ledger: reading its cache and the
       // background refresh never delay or block opening it.
       unawaited(ready.startDirectory());

@@ -5,6 +5,8 @@ import 'package:vps_tell_you/core/app_theme.dart';
 import 'package:vps_tell_you/core/ui/ui.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 
+import 'palette_contrast_test.dart' show contrast;
+
 /// A page showing every design-system component, used for layout checks.
 class Gallery extends StatefulWidget {
   const Gallery({super.key});
@@ -403,9 +405,9 @@ void main() {
         appTheme(brightness: brightness).scaffoldBackgroundColor,
       );
     }
-    expect(AppPalette.light.bg, const Color(0xFFF2F5F8));
-    expect(AppPalette.dark.surface, const Color(0xFF1B2530));
-    expect(AppPalette.dark.primary, const Color(0xFF98C1FF));
+    expect(AppPalette.light.bg, const Color(0xFFF3F5F9));
+    expect(AppPalette.dark.surface, const Color(0xFF131B28));
+    expect(AppPalette.dark.primary, const Color(0xFF60A5FA));
   });
 
   testWidgets('theme uses Cupertino transitions and bouncing physics', (
@@ -453,7 +455,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('open')));
       await tester.pumpAndSettle();
       expect(find.text('Sheet title'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
+      final close = find.byKey(const ValueKey('app-sheet-close'));
+      expect(tester.getSize(close), const Size.square(44));
+      expect(tester.getSemantics(close).rect.size, const Size.square(44));
+      await tester.tapAt(tester.getTopLeft(close) + const Offset(1, 1));
       await tester.pumpAndSettle();
       expect(find.text('Sheet title'), findsNothing);
       expect(find.text('result=null'), findsOneWidget);
@@ -890,8 +895,8 @@ void main() {
         size: const Size(320, 800),
       );
       final action = tester.getRect(find.text('Sort by due date'));
-      // 16 margin + 16 header padding + 4 link padding from the right edge.
-      expect(action.right, closeTo(320 - 36, 1.5));
+      // 16 margin + 6 header padding + 4 link padding from the right edge.
+      expect(action.right, closeTo(320 - 26, 1.5));
       expect(tester.takeException(), isNull);
     }
   });
@@ -1029,30 +1034,56 @@ void main() {
       });
     }
 
-    testWidgets('tappable columns call back; onGradient renders white', (
-      tester,
-    ) async {
-      var taps = 0;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: appTheme(),
-          home: Scaffold(
-            body: AppMetricStrip(
-              onGradient: true,
-              metrics: [
-                const AppMetric(label: 'Val', value: '12.4'),
-                AppMetric(label: 'Day', value: '7 d', onTap: () => taps++),
-              ],
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        '${brightness.name} gradient metrics use readable hero tokens and preserve taps',
+        (tester) async {
+          var taps = 0;
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: appTheme(brightness: brightness),
+              home: Scaffold(
+                body: AppMetricStrip(
+                  onGradient: true,
+                  metrics: [
+                    const AppMetric(label: 'Val', value: '12.4'),
+                    AppMetric(label: 'Day', value: '7 d', onTap: () => taps++),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+          await tester.tap(find.text('7 d'));
+          expect(taps, 1);
+          await tester.tap(find.text('12.4'));
+          expect(taps, 1);
+          final p = AppPalette.of(brightness);
+          for (final (text, color) in [
+            ('12.4', p.heroFg),
+            ('7 d', p.heroFg),
+            ('Val', p.heroMuted),
+            ('Day', p.heroMuted),
+          ]) {
+            expect(tester.widget<Text>(find.text(text)).style!.color, color);
+            for (final bg in [p.heroBg, p.heroBgEnd]) {
+              expect(
+                contrast(Color.alphaBlend(color, bg), bg),
+                greaterThanOrEqualTo(4.5),
+              );
+            }
+          }
+          expect(
+            find.descendant(
+              of: find.byType(AppMetricStrip),
+              matching: find.byWidgetPredicate(
+                (w) => w is ColoredBox && w.color == p.heroHairline,
+              ),
+            ),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        },
       );
-      await tester.tap(find.text('7 d'));
-      expect(taps, 1);
-      await tester.tap(find.text('12.4'));
-      expect(taps, 1);
-      expect(tester.widget<Text>(find.text('12.4')).style!.color, Colors.white);
-      expect(tester.takeException(), isNull);
-    });
+    }
   });
 }

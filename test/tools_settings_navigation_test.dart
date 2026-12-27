@@ -11,7 +11,7 @@ import 'package:vps_tell_you/core/app_info.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
 import 'package:vps_tell_you/core/ui/ui.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
-import 'package:vps_tell_you/finance/calculator_page.dart';
+import 'package:vps_tell_you/security/host_trust_pages.dart';
 import 'package:vps_tell_you/finance/fx_page.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/l10n/locale_preference.dart';
@@ -127,105 +127,120 @@ void main() {
           size: const Size(390, 1500),
         );
         final rows = find.byType(AppRow);
-        expect(rows, findsNWidgets(page is ToolsPage ? 5 : 12));
+        expect(rows, findsNWidgets(page is ToolsPage ? 3 : 13));
         for (final row in tester.widgetList<AppRow>(rows)) {
           final glyph = find.descendant(
             of: find.byWidget(row),
-            matching: find.byType(AppRowIcon),
+            matching: find.byType(AppIconSquare),
           );
           final icon = tester.widget<Icon>(
             find.descendant(of: glyph, matching: find.byType(Icon)),
           );
-          final power = row.key == const ValueKey('tools-power');
-          expect(icon.color, power ? p.red : p.text2, reason: '${row.key}');
-          expect(icon.size, 21, reason: '${row.key}');
-          expect(row.separatorInset, 52, reason: '${row.key}');
+          final tile = tester.widget<AppIconSquare>(glyph);
+          expect(
+            icon.color,
+            AppIconSquare.colorsFor(p, tile.color).$2,
+            reason: '${row.key}',
+          );
+          expect(icon.size, 18, reason: '${row.key}');
+          expect(row.separatorInset, 58, reason: '${row.key}');
         }
       }
     });
   }
 
-  testWidgets('tools are three groups with five real routes and safety notes', (
-    tester,
-  ) async {
-    await mount(tester, ToolsPage(controller: ledger));
-    final scaffold = tester.widget<AppScaffold>(find.byType(AppScaffold));
-    final groups = scaffold.children.whereType<AppSection>().toList();
-    expect(groups.map((group) => group.children.length), [2, 2, 1]);
-    expect(groups.map((group) => group.header), [
-      'Connections & Diagnostics',
-      'Productivity & Estimates',
-      'Dangerous Actions',
-    ]);
-    expect(groups.last.footer, contains('doesn’t stop provider billing'));
-    expect(groups.last.footer, contains('provider’s panel, not SSH'));
-    expect(
-      find.text('Draft only. Nothing runs automatically.'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Confirm the target before SSH restart or shutdown'),
-      findsOneWidget,
-    );
-    expect(find.byType(AppIconSquare), findsNothing);
-
-    for (final (key, page) in <(String, Type)>[
-      ('tools-ssh', SshConnectPage),
-      ('tools-tcp', TcpTestPage),
-      ('tools-snippets', SnippetListPage),
-      ('tools-calculator', CalculatorPage),
-      ('tools-power', SshConnectPage),
-    ]) {
-      await reveal(tester, key);
-      await tester.tap(find.byKey(ValueKey(key)));
+  testWidgets(
+    'ops includes quick launch, five tools, security routes and safety notes',
+    (tester) async {
+      await mount(tester, ToolsPage(controller: ledger));
+      final scaffold = tester.widget<AppScaffold>(find.byType(AppScaffold));
+      final groups = scaffold.children.whereType<AppSection>().toList();
+      expect(groups.single.header, 'Connection & Security');
+      expect(groups.single.children, hasLength(3));
+      expect(find.text('Quick Launch'), findsOneWidget);
+      expect(find.text('Quick Tools'), findsOneWidget);
+      expect(find.byType(AppActionTile), findsNWidgets(5));
+      expect(find.byKey(const ValueKey('tools-calculator')), findsNothing);
+      await tester.tap(find.byType(AppHelpButton));
       await tester.pumpAndSettle();
-      expect(find.byType(page), findsOneWidget, reason: key);
-      if (page == SshConnectPage) {
-        final connection = tester.widget<SshConnectPage>(find.byType(page));
-        expect(connection.ledger, same(ledger));
-        expect(connection.powerMode, key == 'tools-power');
-        expect(find.byKey(const ValueKey('connect-target')), findsOneWidget);
-        expect(find.byKey(const ValueKey('connect-start')), findsOneWidget);
-        expect(find.text('Proxy'), findsOneWidget);
-        expect(
-          find.textContaining('only after host verification'),
-          findsOneWidget,
-        );
-        if (connection.powerMode) {
-          expect(find.textContaining('both confirmations'), findsOneWidget);
+      expect(
+        find.textContaining('doesn’t stop provider billing'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('provider’s panel, not SSH'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Draft only. Nothing runs automatically.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Confirm the target before SSH restart or shutdown'),
+        findsOneWidget,
+      );
+      final power = tester.widget<AppActionTile>(
+        find.byKey(const ValueKey('tools-power')),
+      );
+      expect(power.destructive, isTrue);
+      await reveal(tester, 'tools-sftp');
+      await tester.tap(find.byKey(const ValueKey('tools-sftp')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Configure SSH in a server detail page for one-tap launch'),
+        findsNWidgets(2),
+      );
+
+      for (final (key, page) in <(String, Type)>[
+        ('tools-ssh', SshConnectPage),
+        ('tools-tcp', TcpTestPage),
+        ('tools-snippets', SnippetListPage),
+        ('ops-credentials', SecurityPage),
+        ('ops-proxies', ProxyListPage),
+        ('ops-host-trust', HostTrustPage),
+        ('tools-power', SshConnectPage),
+      ]) {
+        await reveal(tester, key);
+        await tester.tap(find.byKey(ValueKey(key)));
+        await tester.pumpAndSettle();
+        expect(find.byType(page), findsOneWidget, reason: key);
+        if (page == SshConnectPage) {
+          final connection = tester.widget<SshConnectPage>(find.byType(page));
+          expect(connection.ledger, same(ledger));
+          expect(connection.powerMode, key == 'tools-power');
+          expect(find.byKey(const ValueKey('connect-target')), findsOneWidget);
+          expect(find.byKey(const ValueKey('connect-start')), findsOneWidget);
+          expect(find.text('Proxy'), findsOneWidget);
+          expect(
+            find.textContaining('only after host verification'),
+            findsOneWidget,
+          );
+          if (connection.powerMode) {
+            expect(find.textContaining('both confirmations'), findsOneWidget);
+          }
+        } else if (page == TcpTestPage) {
+          expect(
+            tester.widget<TcpTestPage>(find.byType(page)).ledger,
+            same(ledger),
+          );
+          expect(find.byKey(const ValueKey('tcp-host')), findsOneWidget);
+          expect(find.text('Direct'), findsOneWidget);
+          expect(find.text('Connect without a proxy'), findsNothing);
+          expect(find.textContaining('Timeout: 10 seconds.'), findsOneWidget);
+          expect(
+            find.textContaining('doesn’t verify SSH login or service health'),
+            findsOneWidget,
+          );
+        } else if (page == SnippetListPage) {
+          expect(
+            tester.widget<SnippetListPage>(find.byType(page)).store,
+            same(store),
+          );
         }
-      } else if (page == TcpTestPage) {
-        expect(
-          tester.widget<TcpTestPage>(find.byType(page)).ledger,
-          same(ledger),
-        );
-        expect(find.byKey(const ValueKey('tcp-host')), findsOneWidget);
-        expect(find.text('Direct'), findsOneWidget);
-        expect(find.text('Connect without a proxy'), findsNothing);
-        expect(find.textContaining('Timeout: 10 seconds.'), findsOneWidget);
-        expect(
-          find.textContaining('doesn’t verify SSH login or service health'),
-          findsOneWidget,
-        );
-      } else if (page == SnippetListPage) {
-        expect(
-          tester.widget<SnippetListPage>(find.byType(page)).store,
-          same(store),
-        );
-      } else if (page == CalculatorPage) {
-        expect(
-          tester.widget<CalculatorPage>(find.byType(page)).controller,
-          same(ledger),
-        );
+        await backFrom(tester, page);
       }
-      await backFrom(tester, page);
-    }
-    expect(
-      find.text('Open SFTP from server details or a connected terminal.'),
-      findsOneWidget,
-    );
-    expect(tester.takeException(), isNull);
-  });
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('each tool is a named, tappable accessibility button', (
     tester,
@@ -237,13 +252,13 @@ void main() {
       const hints = {
         'tools-ssh': 'Use a saved server or temporary target',
         'tools-tcp': 'Check one host and port',
-        'tools-calculator': 'Estimate freely or use a server term',
+        'tools-sftp': 'Browse or edit files on any SSH server',
       };
       for (final (key, label) in <(String, String)>[
         ('tools-ssh', 'SSH Quick Connect'),
         ('tools-tcp', 'TCP Connection Test'),
         ('tools-snippets', 'Command Snippets'),
-        ('tools-calculator', 'Remaining Value Calculator'),
+        ('tools-sftp', 'Standalone SFTP'),
         ('tools-power', 'Power Control'),
       ]) {
         await reveal(tester, key);
@@ -257,8 +272,8 @@ void main() {
             .getSemanticsData();
         expect(data.label, contains(label), reason: key);
         if (hints[key] case final hint?) {
-          expect(find.text(hint), findsNothing);
-          expect(data.hint, contains(hint), reason: key);
+          expect(find.text(hint), findsOneWidget);
+          expect(data.label, contains(hint), reason: key);
         }
         expect(data.flagsCollection.isButton, isTrue, reason: key);
         expect(data.hasAction(ui.SemanticsAction.tap), isTrue, reason: key);
@@ -276,28 +291,37 @@ void main() {
     await tester.pumpAndSettle();
     final scaffold = tester.widget<AppScaffold>(find.byType(AppScaffold));
     final groups = scaffold.children.whereType<AppSection>().toList();
-    expect(groups.map((group) => group.children.length), [3, 2, 4, 3]);
+    expect(groups.map((group) => group.children.length), [5, 4, 2, 2]);
     expect(groups.map((group) => group.header), [
+      'Preferences',
       'Ledger',
       'Security',
-      'Preferences',
       'Data & About',
     ]);
     expect(find.byType(AppLogo), findsNothing);
     expect(find.text(kAppName), findsNothing);
-    final ledgerRows = groups.first.children.cast<AppRow>();
+    final ledgerRows = groups[1].children.skip(1).cast<AppRow>();
     expect(ledgerRows.map((row) => row.value), [
       ledger.groups.length.toString(),
-      ledger.archived.length.toString(),
       ledger.providers.length.toString(),
+      ledger.archived.length.toString(),
     ]);
     expect(ledgerRows.first.value, '1');
-    expect(groups.last.footer, contains('doesn’t cancel the service'));
-    expect(groups.last.footer, contains('or stop billing'));
+    final help = tester.widget<AppHelpButton>(find.byType(AppHelpButton));
     expect(
-      groups.last.children.whereType<AppRow>().first.subtitle,
-      'Excludes credentials and host trust · Unencrypted JSON',
+      help.items.single,
+      contains('doesn’t cancel the service or stop billing'),
     );
+    final backup = groups[1].children.first as AppRow;
+    expect(backup.key, const ValueKey('settings-backup'));
+    expect(backup.subtitle, isNull);
+    expect(backup.onTap, isNotNull);
+    await reveal(tester, 'settings-terminal');
+    await tester.tap(find.byKey(const ValueKey('settings-terminal')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Slider), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     final about = groups.last.children.whereType<AppRow>().last;
     expect(about.key, const ValueKey('settings-about'));
     expect(about.value, kAppVersion);
@@ -319,25 +343,28 @@ void main() {
       expect(find.byType(page), findsOneWidget, reason: key);
       if (page == NotificationPage) {
         expect(find.byKey(const ValueKey('reminder-status')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('reminder-default-enabled')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byType(AppHelpButton));
+        await tester.pumpAndSettle();
         expect(find.text('Reminder coverage'), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
       }
       if (page == BackupPage) {
+        await tester.tap(find.byType(AppHelpButton));
+        await tester.pumpAndSettle();
         expect(find.textContaining('The file is unencrypted'), findsOneWidget);
         final restoreWarning = find.textContaining(
           'restore only into a ledger',
         );
-        await tester.scrollUntilVisible(
-          restoreWarning,
-          250,
-          scrollable: find.byType(Scrollable).first,
-        );
-        final viewport = find
-            .ancestor(of: restoreWarning, matching: find.byType(Viewport))
-            .first;
-        expect(
-          tester.getRect(viewport).overlaps(tester.getRect(restoreWarning)),
-          isTrue,
-        );
+        await tester.ensureVisible(restoreWarning);
+        await tester.pumpAndSettle();
+        expect(restoreWarning.hitTestable(), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
       }
       await backFrom(tester, page);
     }
@@ -413,4 +440,29 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'ops tab distinguishes stale security metadata from empty state and allows retry',
+    (tester) async {
+      await ledger.security.initialize();
+      ledger.security.invalidate();
+      await mount(tester, ToolsPage(controller: ledger));
+      expect(find.byKey(const ValueKey('ops-security-error')), findsOneWidget);
+      expect(
+        find.text('Configure SSH in a server detail page for one-tap launch'),
+        findsNothing,
+      );
+      final credRow = tester.widget<AppRow>(
+        find.byKey(const ValueKey('ops-credentials')),
+      );
+      expect(credRow.value ?? credRow.subtitle, '—');
+      await tester.tap(find.byKey(const ValueKey('ops-security-error')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('ops-security-error')), findsNothing);
+      expect(
+        find.text('Configure SSH in a server detail page for one-tap launch'),
+        findsOneWidget,
+      );
+    },
+  );
 }

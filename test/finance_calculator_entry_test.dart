@@ -8,11 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/app.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
-import 'package:vps_tell_you/core/ui/ui.dart';
 import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/finance/calculation_share.dart';
-import 'package:vps_tell_you/finance/calculation_result_page.dart';
 import 'package:vps_tell_you/finance/calculator_page.dart';
 import 'package:vps_tell_you/finance/finance_page.dart';
 import 'package:vps_tell_you/finance/finance_widgets.dart';
@@ -28,11 +26,18 @@ import 'support/reminder_platform.dart';
 void main() {
   final now = DateTime(2026, 10, 7, 12);
   final en = AppLocalizationsEn(), zh = AppLocalizationsZh();
-  final entry = find.byKey(const ValueKey('finance-calculator-entry'));
+  late ValueNotifier<Locale> locale;
+  Finder tab(String Function(AppLocalizations) label) => find.byWidgetPredicate(
+    (w) =>
+        w is Text &&
+        w.data == label(locale.value.languageCode == 'zh' ? zh : en),
+  );
+  final entry = tab((l) => l.v2LedgerTabValuation);
+  final overview = tab((l) => l.v2LedgerTabOverview);
+  final amount = find.byKey(const ValueKey('calc-live-amount'));
   late Directory directory;
   late LedgerStore store;
   late LedgerController ledger;
-  late ValueNotifier<Locale> locale;
   var fontsLoaded = false;
 
   setUp(() async {
@@ -160,7 +165,7 @@ void main() {
     final widget = tester.widget(field);
     return widget is FinanceDateRow
         ? widget.controller.text
-        : (widget as FinanceFieldRow).controller.text;
+        : (widget as TextField).controller!.text;
   }
 
   Future<void> back(WidgetTester tester) async {
@@ -222,48 +227,24 @@ void main() {
 
   for (final l10n in [zh, en]) {
     testWidgets(
-      '${l10n.localeName} empty Costs opens an independent calculator',
+      '${l10n.localeName} empty Ledger opens an independent calculator',
       (tester) async {
         locale.value = Locale(l10n.localeName);
         final before = (await store.exportLedgerBackup()).encode();
         await mount(tester);
-        double contentTop(Finder finder) =>
-            tester.getTopLeft(finder).dy +
-            tester
-                .state<ScrollableState>(find.byType(Scrollable).first)
-                .position
-                .pixels;
-        final metric = find.byKey(const ValueKey('metric-value'));
-        await reveal(tester, metric);
-        final summaryTop = contentTop(metric);
-        await reveal(tester, entry);
-        expect(find.text(l10n.remainingValueCalculator), findsOneWidget);
-        expect(find.text(l10n.calculatorDescription), findsNothing);
-        final entryTop = contentTop(entry);
-        expect(entryTop, greaterThan(summaryTop));
-        // The redesigned Costs page lists renewals first and keeps the
-        // calculator in the closing "records & tools" group.
-        final upcoming = find.textContaining(l10n.financeUpcomingRenewals);
-        await reveal(tester, upcoming);
-        expect(entryTop, greaterThan(contentTop(upcoming)));
+        expect(find.text(l10n.v2TabLedger), findsWidgets);
+        expect(find.byKey(const ValueKey('finance-summary')), findsOneWidget);
         await tap(tester, entry);
-        expect(find.byType(CalculatorPage), findsOneWidget);
-        expect(find.text(l10n.financeIndependentNote), findsOneWidget);
-        expect(find.text(l10n.financeEstimatedOnly), findsOneWidget);
-        expect(find.text(l10n.financeEstimateNoWrite), findsNothing);
-        final method = find.byKey(const ValueKey('calc-algorithm'));
-        await tap(tester, method);
-        expect(find.text(l10n.financeEstimateNoWrite), findsOneWidget);
-        await tap(tester, method);
-        await reveal(tester, find.byKey(const ValueKey('calc-start')));
-        expect(find.text(l10n.r22CostStart), findsOneWidget);
-        expect(find.text(l10n.r22CostAuto), findsOneWidget);
+        expect(find.byType(LiveCalculatorBody), findsOneWidget);
+        expect(find.text(l10n.v2CalcHintEnterPrice), findsOneWidget);
+        expect(amount, findsNothing);
         expect(await input(tester, 'calc-price'), isEmpty);
         await tap(tester, find.text(l10n.financeReferenceServer));
         expect(find.text(l10n.financeNoPrepaid), findsOneWidget);
-        Navigator.of(tester.element(find.text(l10n.financeNoPrepaid))).pop();
+        await tester.pump(const Duration(seconds: 4));
         await tester.pumpAndSettle();
         await fill(tester, 'calc-price', '36.50');
+        await tap(tester, find.byKey(const ValueKey('calc-more-dates-toggle')));
         await pickDate(
           tester,
           find.byKey(const ValueKey('calc-asof')),
@@ -274,69 +255,62 @@ void main() {
           find.byKey(const ValueKey('calc-due')),
           DateTime(2027, 1, 1),
         );
-        expect(find.text(l10n.r22CostFixed), findsOneWidget);
+
         await pickDate(
           tester,
           find.byKey(const ValueKey('calc-start')),
           DateTime(2026, 12, 1),
         );
         expect(await input(tester, 'calc-due'), '2027-01-01');
-        await tap(tester, find.byKey(const ValueKey('calculate-value')));
-        final result = tester.widget<CalculationResultPage>(
-          find.byType(CalculationResultPage),
-        );
-        expect(result.usesKnownPeriods, isFalse);
-        expect(result.renewal.currency, 'USD');
-        expect(result.renewal.minor, 3650);
-        expect(result.value.amount.formatted, r'$8.60');
-        await tap(tester, find.text(l10n.financeEditInputs));
+        expect(tester.widget<Text>(amount).data, r'$8.60');
+        expect(find.byKey(const ValueKey('calc-currency-USD')), findsOneWidget);
+        expect(find.byType(CalculatorPage), findsNothing);
         expect(await input(tester, 'calc-price'), '36.50');
         expect(await input(tester, 'calc-asof'), '2026-10-07');
         expect(await input(tester, 'calc-due'), '2027-01-01');
-        await back(tester);
+        await tap(tester, overview);
         expect(find.byType(FinancePage), findsOneWidget);
         await tap(tester, entry);
         expect(await input(tester, 'calc-price'), isEmpty);
-        await back(tester);
+        await tap(tester, overview);
         expect((await store.exportLedgerBackup()).encode(), before);
         expect(tester.takeException(), isNull);
       },
     );
   }
 
-  testWidgets('repeated entry taps open one route and can reopen after Back', (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    try {
-      await mount(tester);
-      await reveal(tester, entry);
-      final data = tester
-          .getSemantics(
-            find.descendant(of: entry, matching: find.byType(InkWell)),
-          )
-          .getSemanticsData();
-      expect(data.flagsCollection.isButton, isTrue);
-      expect(data.hasAction(ui.SemanticsAction.tap), isTrue);
-      expect(data.label, contains(en.remainingValueCalculator));
-      expect(data.hint, contains(en.calculatorDescription));
-      final activate = tester.widget<AppRow>(entry).onTap!;
-      activate();
-      activate();
-      await tester.pumpAndSettle();
-      expect(find.byType(CalculatorPage, skipOffstage: false), findsOneWidget);
-      await back(tester);
-      expect(find.byType(FinancePage), findsOneWidget);
-      await tap(tester, entry);
-      expect(find.byType(CalculatorPage, skipOffstage: false), findsOneWidget);
-      await back(tester);
-      expect(find.byType(CalculatorPage, skipOffstage: false), findsNothing);
-    } finally {
-      semantics.dispose();
-    }
-  });
+  testWidgets(
+    'repeated valuation taps mount one calculator and allow reentry',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await mount(tester);
+        await reveal(tester, entry);
+        final data = tester.getSemantics(entry).getSemanticsData();
+        expect(data.flagsCollection.isButton, isTrue);
+        expect(data.hasAction(ui.SemanticsAction.tap), isTrue);
+        expect(data.label, contains(en.v2LedgerTabValuation));
+        await tester.tap(entry);
+        await tester.tap(entry);
+        await tester.pumpAndSettle();
+        expect(
+          find.byType(LiveCalculatorBody, skipOffstage: false),
+          findsOneWidget,
+        );
+        await tap(tester, overview);
+        expect(
+          find.byType(LiveCalculatorBody, skipOffstage: false),
+          findsNothing,
+        );
+        await tap(tester, entry);
+        expect(find.byType(LiveCalculatorBody), findsOneWidget);
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
 
-  testWidgets('Costs scope and scroll survive a calculator round trip', (
+  testWidgets('Ledger scope and state survive a calculator round trip', (
     tester,
   ) async {
     await store.saveGroup('Production');
@@ -346,18 +320,12 @@ void main() {
     await ledger.refresh();
     final before = (await store.exportLedgerBackup()).encode();
     await mount(tester);
-    await tester.tap(find.byKey(const ValueKey('finance-filter')));
+    await tester.tap(find.byKey(const ValueKey('finance-group-pill')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('finance-group-$groupId')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('finance-filter-apply')));
-    await tester.pumpAndSettle();
     await reveal(tester, entry);
     final financeState = tester.state(find.byType(FinancePage));
-    final position = tester
-        .state<ScrollableState>(find.byType(Scrollable).first)
-        .position;
-    final offset = position.pixels;
     await tap(tester, entry);
     await tap(tester, find.text(en.financeReferenceServer));
     // The overview filter is not a currency or server constraint on a trial.
@@ -366,24 +334,13 @@ void main() {
     await tester.tap(find.text('Synthetic eur'));
     await tester.pumpAndSettle();
     expect(await input(tester, 'calc-price'), '24.00');
-    expect(
-      find.text(en.financeReferenceBasis('Synthetic eur')),
-      findsOneWidget,
-    );
-    expect(find.text(en.r22CostStart), findsNothing);
+    expect(find.text('Synthetic eur'), findsWidgets);
+    await tap(tester, find.byKey(const ValueKey('calc-more-dates-toggle')));
+    expect(await input(tester, 'calc-start'), '2026-01-01');
     expect(find.byKey(const ValueKey('calc-currency-EUR')), findsOneWidget);
-    await back(tester);
+    await tap(tester, overview);
     expect(tester.state(find.byType(FinancePage)), same(financeState));
-    expect(position.pixels, offset);
-    // The summary still names the selected group.
-    await reveal(tester, find.byKey(const ValueKey('metric-monthly')));
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('metric-monthly')),
-        matching: find.textContaining('Production'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Production'), findsWidgets);
     expect((await store.exportLedgerBackup()).encode(), before);
   });
 
@@ -412,17 +369,25 @@ void main() {
       await tester.tap(find.text('Synthetic ${item.$1}'));
       await tester.pumpAndSettle();
       expect(find.byKey(ValueKey('calc-currency-${item.$2}')), findsOneWidget);
-      await tap(tester, find.byKey(const ValueKey('calculate-value')));
-      final result = tester.widget<CalculationResultPage>(
-        find.byType(CalculationResultPage),
+      expect(
+        await input(tester, 'calc-price'),
+        Money(item.$2, item.$3).decimal,
       );
-      expect(result.usesKnownPeriods, isTrue);
-      expect(result.renewal.currency, item.$2);
-      expect(result.renewal.minor, item.$3);
-      if (item.$1 != 'eur') await back(tester);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('calc-live-hero')),
+          matching: find.text('Synthetic ${item.$1}'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<Text>(amount).data,
+        {'usd': r'$8.60', 'free': '¥0.00', 'eur': '€5.65'}[item.$1],
+      );
     }
-    await reveal(tester, find.byKey(const ValueKey('preview-png')));
-    await tester.tap(find.byKey(const ValueKey('preview-png')));
+    final share = find.byKey(const ValueKey('calc-share-png'));
+    await reveal(tester, share);
+    await tester.tap(share);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     final preview = tester.widget<CalculationPreview>(
@@ -435,9 +400,9 @@ void main() {
     expect(preview.data.plainText, isNot(contains('PRIVATE_SOURCE_NOTE')));
     expect(preview.data.plainText, isNot(contains('192.0.2.10')));
     await back(tester);
-    await tap(tester, find.text(en.financeEditInputs));
+
     expect(await input(tester, 'calc-price'), '24.00');
-    await back(tester);
+    await tap(tester, overview);
     expect((await store.exportLedgerBackup()).encode(), before);
     expect(tester.takeException(), isNull);
   });
@@ -448,24 +413,24 @@ void main() {
       ledger.refreshFailed = true;
       await mount(tester);
       await reveal(tester, entry);
-      expect(find.text(en.remainingValueCalculator), findsOneWidget);
+      expect(find.text(en.v2LedgerTabValuation), findsOneWidget);
       locale.value = const Locale('zh');
       await tester.pumpAndSettle();
       await reveal(tester, entry);
-      expect(find.text(zh.remainingValueCalculator), findsOneWidget);
+      expect(find.text(zh.v2LedgerTabValuation), findsOneWidget);
       expect(
-        tester.getSemantics(entry).hint,
-        contains(zh.calculatorDescription),
+        tester.getSemantics(entry).label,
+        contains(zh.v2LedgerTabValuation),
       );
       await tap(tester, entry);
       await fill(tester, 'calc-price', '12.34');
       locale.value = const Locale('en');
       await tester.pumpAndSettle();
       expect(await input(tester, 'calc-price'), '12.34');
-      expect(find.text(en.financeCalculatorTitle), findsOneWidget);
-      await back(tester);
+      expect(find.text(en.v2CalcLiveTitle), findsOneWidget);
+      await tap(tester, overview);
       await reveal(tester, entry);
-      expect(find.text(en.remainingValueCalculator), findsOneWidget);
+      expect(find.text(en.v2LedgerTabValuation), findsOneWidget);
       expect(ledger.refreshFailed, isTrue);
     },
   );
@@ -492,13 +457,14 @@ void main() {
             await reveal(tester, entry);
             final row = entry;
             expect(row.hitTestable(), findsOneWidget);
-            expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
-            for (final text in tester.widgetList<Text>(
-              find.descendant(of: entry, matching: find.byType(Text)),
-            )) {
-              expect(text.maxLines, isNull);
-              expect(text.overflow, isNull);
-            }
+            expect(
+              tester.getSemantics(row).label,
+              contains(
+                language == 'zh'
+                    ? zh.v2LedgerTabValuation
+                    : en.v2LedgerTabValuation,
+              ),
+            );
             final position = tester
                 .state<ScrollableState>(find.byType(Scrollable).first)
                 .position;
@@ -511,8 +477,8 @@ void main() {
               '$language-${brightness.name}-${size.$1.toInt()}x${size.$2.toInt()}',
             );
             await tap(tester, entry);
-            expect(find.byType(CalculatorPage), findsOneWidget);
-            await back(tester);
+            expect(find.byType(LiveCalculatorBody), findsOneWidget);
+            await tap(tester, overview);
             await reveal(tester, entry);
             expect(tester.takeException(), isNull);
           },

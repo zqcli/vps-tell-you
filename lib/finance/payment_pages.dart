@@ -290,7 +290,7 @@ class _PaymentFormState extends State<PaymentForm>
                 paidDate: paidDate,
                 cycleCount: count,
                 until: until!,
-                confirmed: confirmed,
+                confirmed: true,
                 note: fields['note']!.text.trim(),
               ),
       );
@@ -363,12 +363,11 @@ class _PaymentFormState extends State<PaymentForm>
           );
         }
         final canSave = !saving && widget.controller.canMutate;
-        final minor = Money.parseMinor(fields['amount']!.text);
-        final total = minor == null
-            ? '${l10n.financeUnknown} $currency'
-            : '${Money(currency, minor).formatted} $currency';
         final price = server?.money;
-        final paid = fields['date']!.text.trim();
+        final multiPrice =
+            count > 1 && price != null && price.currency == currency
+            ? Money(currency, price.minor * count)
+            : null;
         Widget dateRow(String id, String label) => FinanceDateRow.picker(
           context: context,
           key: ValueKey('pay-$id'),
@@ -407,6 +406,15 @@ class _PaymentFormState extends State<PaymentForm>
                   bare: true,
                   onPressed: saving ? null : () => Navigator.maybePop(context),
                 ),
+                actions: [
+                  AppHelpButton(
+                    title: l10n.financeRecordPayment,
+                    items: [
+                      l10n.financePaymentRenewalNote,
+                      l10n.financeNotReceipt,
+                    ],
+                  ),
+                ],
                 // Keep every validator mounted even when the keyboard or large
                 // text pushes the first fields outside the scroll viewport.
                 children: [
@@ -467,7 +475,6 @@ class _PaymentFormState extends State<PaymentForm>
                           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                         ),
                       AppSection(
-                        footer: account ? null : l10n.financePaymentRenewalNote,
                         children: [
                           if (account) ...[
                             field(
@@ -490,6 +497,29 @@ class _PaymentFormState extends State<PaymentForm>
                             ),
                           ] else
                             totalField(l10n),
+                          if (multiPrice != null &&
+                              fields['amount']!.text.trim() !=
+                                  multiPrice.decimal)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: AppButton(
+                                  key: const ValueKey('pay-fill-reference'),
+                                  label: l10n.v2PayFillReference(
+                                    '${multiPrice.formatted} $currency',
+                                  ),
+                                  kind: AppButtonKind.tonal,
+                                  compact: true,
+                                  onPressed: saving
+                                      ? null
+                                      : () => setState(() {
+                                          fields['amount']!.text =
+                                              multiPrice.decimal;
+                                        }),
+                                ),
+                              ),
+                            ),
                           dateRow('date', l10n.financePaidDate),
                           if (!account) field('note', l10n.financeOptionalNote),
                         ],
@@ -507,71 +537,19 @@ class _PaymentFormState extends State<PaymentForm>
                           ],
                         ),
                       ],
-                      FormField<bool>(
-                        validator: (_) =>
-                            confirmed ? null : l10n.financePaymentConfirmError,
-                        builder: (state) => AppSection(
-                          footerWidget: state.hasError
-                              ? Text(
-                                  state.errorText!,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    height: 1.4,
-                                    color: context.palette.red,
-                                  ),
-                                )
-                              : null,
-                          children: [
-                            MergeSemantics(
-                              child: Semantics(
-                                key: const ValueKey('pay-confirm'),
-                                checked: confirmed,
-                                enabled: !saving,
-                                child: AppRow(
-                                  enabled: !saving,
-                                  leading: Icon(
-                                    confirmed
-                                        ? Icons.check_box_rounded
-                                        : Icons.check_box_outline_blank_rounded,
-                                    color: confirmed
-                                        ? context.palette.primary
-                                        : context.palette.text2,
-                                  ),
-                                  title: account
-                                      ? l10n.financeConfirmAccountPaid
-                                      : l10n.financeConfirmServerPaid,
-                                  subtitle: account
-                                      ? null
-                                      : l10n.r22PaySummary(
-                                          total,
-                                          count,
-                                          fields['until']!.text,
-                                          paid,
-                                        ),
-                                  onTap: saving
-                                      ? null
-                                      : () => setState(() {
-                                          confirmed = !confirmed;
-                                          if (state.hasError) state.validate();
-                                        }),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
                         child: AppButton(
                           key: const ValueKey('save-payment'),
                           label: saving
                               ? l10n.financeSaving
-                              : l10n.financeSavePayment,
+                              : account
+                              ? l10n.financeSavePayment
+                              : l10n.v2PayConfirmButton(fields['until']!.text),
                           expand: true,
                           onPressed: canSave ? save : null,
                         ),
                       ),
-                      FinanceNote(l10n.financeNotReceipt),
                     ],
                   ),
                 ],
@@ -676,6 +654,19 @@ enum PaymentPeriod {
   };
 }
 
+/// Shared date-window predicate used by both the Ledger Payments tab and
+/// [PaymentListPage]: excludes future-dated entries and keeps `[0, days)`.
+bool paymentInPeriod(
+  PaymentRecord payment,
+  PaymentPeriod period,
+  LedgerDate today,
+) {
+  final age = payment.paidDate.daysUntil(today);
+  if (age < 0) return false;
+  final days = period.days;
+  return days == null || age < days;
+}
+
 class PaymentListPage extends StatefulWidget {
   /// [period] is the window the user came from (the Costs entry passes
   /// [PaymentPeriod.month]); the default shows everything.
@@ -685,17 +676,19 @@ class PaymentListPage extends StatefulWidget {
     this.serverId,
     this.groupId,
     this.period,
+    this.initialShowVoided = false,
   });
   final LedgerController controller;
   final String? serverId, groupId;
   final PaymentPeriod? period;
+  final bool initialShowVoided;
   @override
   State<PaymentListPage> createState() => _PaymentListPageState();
 }
 
 class _PaymentListPageState extends State<PaymentListPage> {
   late PaymentPeriod period = widget.period ?? PaymentPeriod.all;
-  bool showVoided = false;
+  late bool showVoided = widget.initialShowVoided;
   late String? serverId = widget.serverId;
 
   (Object, Object, Object, LedgerDate, String?, String?, int?, bool)?
@@ -727,10 +720,7 @@ class _PaymentListPageState extends State<PaymentListPage> {
       if (!showVoided && p.voided) return false;
       if (serverId != null && p.serverId != serverId) return false;
       if (widget.groupId != null && _target(p.serverId) == null) return false;
-      final days = period.days;
-      if (days == null) return true;
-      final age = p.paidDate.daysUntil(today);
-      return age >= 0 && age < days;
+      return paymentInPeriod(p, period, today);
     }).toList()..sort((a, b) => b.paidDate.compareTo(a.paidDate));
     _projection = (
       rows: rows,

@@ -57,8 +57,8 @@ import 'support/reminder_platform.dart';
 /// Layout audit of the pages and sheets, in English and Chinese, at the
 /// widths of a small (390) and a large (440) iPhone and at 320 pt.
 ///
-/// * Always: the Servers summary stays ONE row of 3 equal columns (320–440 pt,
-///   also at 2× text) and the search placeholders fit at 320 pt.
+/// * Always: the Servers summary uses three equal columns at standard scale
+///   and full-width stacked cards at large text. Search hints fit at 320 pt.
 /// * With `VPS_AUDIT_DIR=/some/dir` (otherwise skipped): dumps page / sheet
 ///   PNGs plus the five main surfaces at 320/390/430/440 pt, light/dark and 1×/2×
 ///   text in both languages. Records ellipsized text in `truncated.txt`.
@@ -317,14 +317,16 @@ void main() {
           locale: locale,
           size: size.value,
         );
-        // Filter sheet, then the anchored sort menu.
-        final filter = find.byKey(const ValueKey('server-filter'));
+        // Group and sort sheets from the horizontal filter bar.
+        final filter = find.byKey(const ValueKey('server-filter-group'));
         await tester.ensureVisible(filter);
         await tester.pumpAndSettle();
         await tester.tap(filter);
         await tester.pumpAndSettle();
         await record(tester, 'sheet-filter', tag);
-        final apply = find.byKey(const ValueKey('server-filter-apply'));
+        final apply = find.byKey(
+          const ValueKey('server-filter-group-ungrouped'),
+        );
         await tester.ensureVisible(apply);
         await tester.pumpAndSettle();
         await record(tester, 'sheet-filter-actions', tag);
@@ -335,7 +337,7 @@ void main() {
         await tester.tap(sort);
         await tester.pumpAndSettle();
         await record(tester, 'sheet-sort', tag);
-        await tester.tapAt(const Offset(2, 2));
+        await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
         await tester.pumpAndSettle();
         // Row action menu and the archive confirmation + toast.
         final row = find.byKey(ValueKey('server-${ledger.visible.first.id}'));
@@ -456,7 +458,7 @@ void main() {
                 final l10n = await AppLocalizations.delegate.load(
                   Locale(locale),
                 );
-                final due = find.text(l10n.r22ListDue);
+                final due = find.text(l10n.v2FilterDueSchedule);
                 await tester.ensureVisible(due);
                 await tester.pumpAndSettle();
                 await tester.tap(due);
@@ -482,27 +484,32 @@ void main() {
                 final l10n = await AppLocalizations.delegate.load(
                   Locale(locale),
                 );
+                final card = find.byType(HardwareInformationCard);
+                expect(card, findsOneWidget);
                 for (final text in [
-                  '2 vCPU',
-                  '${l10n.resourceMemoryCapacity} 2 GiB',
-                  '${l10n.resourceDiskCapacity} 40 GiB',
+                  l10n.resourceVcpuCount,
+                  l10n.resourceMemoryCapacity,
+                  l10n.resourceDiskCapacity,
+                  l10n.resourceTrafficQuotaLabel,
                 ]) {
-                  final value = find.text(text);
-                  expect(value, findsOneWidget);
+                  final label = find.descendant(
+                    of: card,
+                    matching: find.text(text),
+                  );
+                  expect(label, findsOneWidget);
                   expect(
                     tester
-                        .renderObject<RenderParagraph>(value)
+                        .renderObject<RenderParagraph>(label)
                         .didExceedMaxLines,
                     isFalse,
-                    reason: 'hardware summary: $text',
+                    reason: 'hardware label: $text',
                   );
                 }
                 await record(tester, 'hardware-summary', tag);
                 await tester.tap(expand);
                 await tester.pumpAndSettle();
-                final card = find.byType(HardwareInformationCard);
                 for (final text in [
-                  '2',
+                  '2 vCPU',
                   '2 GiB',
                   '40 GiB',
                   locale == 'en' ? '1000 GiB/mo' : '1000 GiB/月',
@@ -523,7 +530,8 @@ void main() {
                     reason: 'hardware value: $text',
                   );
                 }
-                final tile = find.byKey(const ValueKey('hardware-ipv6'));
+                final tile = find.widgetWithText(AppKeyValueRow, l10n.r6IpIpv6);
+                expect(tester.widget<AppKeyValueRow>(tile).mono, isTrue);
                 final ipv6 = find.descendant(
                   of: tile,
                   matching: find.text('2001:db8:1234:5678:90ab:cdef:1234:5678'),
@@ -592,21 +600,25 @@ void main() {
             scale: scale,
             brightness: brightness,
           );
-          await tester.tap(find.byKey(const ValueKey('server-filter')));
+          final group = find.byKey(const ValueKey('server-filter-group'));
+          await tester.ensureVisible(group);
+          await tester.pumpAndSettle();
+          await tester.tap(group);
           await tester.pumpAndSettle();
           await record(tester, 'filter-sheet', tag);
-          final due = find.byKey(const ValueKey('server-filter-due:next30'));
-          await tester.ensureVisible(due);
-          await tester.tap(due);
+          final demo = ledger.groups.single;
+          final option = find.byKey(ValueKey('server-filter-group:${demo.id}'));
+          await tester.ensureVisible(option);
           await tester.pumpAndSettle();
+          await tester.tap(option);
+          await tester.pumpAndSettle();
+          expect(ledger.listState.groupFilter, demo.id);
           await record(tester, 'filter-selected', tag);
-          final apply = find.byKey(const ValueKey('server-filter-apply'));
-          await tester.ensureVisible(apply);
+          await tester.tap(group);
           await tester.pumpAndSettle();
           await record(tester, 'filter-apply', tag);
-          await tester.tap(apply);
+          await tester.tap(find.byKey(const ValueKey('app-sheet-close')));
           await tester.pumpAndSettle();
-          expect(ledger.listState.dueFilter, DueFilter.next30);
           final state = find.byKey(const ValueKey('server-filter-state'));
           final clear = find.byKey(const ValueKey('server-clear-filters'));
           expect(state, findsOneWidget);
@@ -615,6 +627,7 @@ void main() {
           await record(tester, 'filter-applied', tag);
           await tester.tap(clear);
           await tester.pumpAndSettle();
+          expect(ledger.listState.groupFilter, isNull);
           expect(ledger.listState.dueFilter, DueFilter.all);
           final l10n = await AppLocalizations.delegate.load(Locale(locale));
           final overdue = find.text(l10n.r21ServersOverdueShort);
@@ -744,12 +757,12 @@ void main() {
             brightness: brightness,
           );
           final l10n = await AppLocalizations.delegate.load(Locale(locale));
-          final strip = find.byType(AppMetricStrip).first;
+          final strip = find.byType(AppKpiStrip).first;
           final amount = find.descendant(
             of: strip,
-            matching: find.text(monthly.formatted),
+            matching: find.text('${monthly.formatted}*'),
           );
-          final legend = find.text(l10n.r21ServersMonthlyKnownPart);
+          final legend = find.text('* ${l10n.r21ServersMonthlyKnownPart}');
           expect(amount, findsOneWidget);
           expect(legend, findsOneWidget);
           expect(
@@ -781,11 +794,16 @@ void main() {
           size: const Size(390, 844),
           brightness: brightness,
         );
-        final warning = find.byKey(const ValueKey('finance-incomplete'));
+        final warning = find.byKey(const ValueKey('finance-health-toggle'));
         expect(warning, findsOneWidget);
         await record(tester, 'costs-incomplete', tag);
         await tester.ensureVisible(warning);
         await tester.tap(warning);
+        await tester.pumpAndSettle();
+        final data = find.byKey(const ValueKey('finance-fix-data'));
+        await tester.ensureVisible(data);
+        await tester.pumpAndSettle();
+        await tester.tap(data);
         await tester.pumpAndSettle();
         expect(find.byType(FinanceDetailPage), findsOneWidget);
         await sweep(tester, 'costs-incomplete-detail', tag);
@@ -841,9 +859,14 @@ void main() {
       (320.0, 1.0),
       (390.0, 1.0),
       (440.0, 1.0),
+      (440.0, 1.5),
       (320.0, 2.0),
     ]) {
-      testWidgets('$locale servers summary is one row of 3 equal columns at '
+      final stacked = scale >= 1.5;
+      final layout = stacked
+          ? '3 stacked full-width cards'
+          : 'one row of 3 equal columns';
+      testWidgets('$locale servers summary is $layout at '
           '${width.toInt()} pt, text x$scale', (tester) async {
         await mount(
           tester,
@@ -852,33 +875,62 @@ void main() {
           size: Size(width, 844),
           scale: scale,
         );
-        final strip = find.byType(AppMetricStrip);
+        final strip = find.byType(AppKpiStrip);
         expect(strip, findsOneWidget);
-        final cells = find.descendant(
+        final items = tester.widget<AppKpiStrip>(strip).items;
+        expect(items, hasLength(3));
+        final tiles = find.descendant(
           of: strip,
-          matching: find.byType(Semantics),
+          matching: find.byType(AppPressable),
         );
-        expect(cells, findsWidgets);
-        // The three values share one baseline row.
-        final values = [
-          for (final w
-              in find
-                  .descendant(of: strip, matching: find.byType(Text))
-                  .evaluate()
-                  .map((e) => e.widget as Text))
-            if (w.style?.fontWeight == FontWeight.w600) w,
-        ];
-        expect(values, hasLength(3));
-        final tops = {
-          for (final v in values)
-            tester.getTopLeft(find.byWidget(v)).dy.round(),
-        };
-        expect(tops, hasLength(1), reason: 'values are on different rows');
-        final lefts = [
-          for (final v in values) tester.getCenter(find.byWidget(v)).dx,
-        ]..sort();
-        final gap1 = lefts[1] - lefts[0], gap2 = lefts[2] - lefts[1];
-        expect((gap1 - gap2).abs(), lessThan(2), reason: 'unequal columns');
+        expect(tiles, findsNWidgets(3));
+        final first = tester.getRect(tiles.first);
+        expect(
+          first.width,
+          closeTo(stacked ? width - 32 : (width - 48) / 3, .01),
+        );
+        expect(first.left, closeTo(16, .01));
+        for (var i = 0; i < 3; i++) {
+          final tile = tiles.at(i);
+          final rect = tester.getRect(tile);
+          expect(rect.width, closeTo(first.width, .01));
+          if (stacked) {
+            expect(rect.left, closeTo(first.left, .01));
+          } else {
+            expect(rect.top, closeTo(first.top, .01));
+            expect(rect.bottom, closeTo(first.bottom, .01));
+          }
+          expect(rect.right, lessThanOrEqualTo(width));
+          if (i > 0) {
+            final previous = tester.getRect(tiles.at(i - 1));
+            expect(
+              stacked ? rect.top - previous.bottom : rect.left - previous.right,
+              closeTo(8, .01),
+            );
+          }
+          for (final text in [items[i].label, items[i].value]) {
+            final content = find.descendant(
+              of: tile,
+              matching: find.text(text),
+            );
+            expect(content, findsOneWidget);
+            final paragraph = tester.renderObject<RenderParagraph>(content);
+            final bounds = MatrixUtils.transformRect(
+              paragraph.getTransformTo(null),
+              paragraph.paintBounds,
+            );
+            expect(
+              bounds.intersect(rect),
+              bounds,
+              reason: 'KPI $text outside its card',
+            );
+            expect(
+              paragraph.didExceedMaxLines,
+              isFalse,
+              reason: 'KPI $text truncated',
+            );
+          }
+        }
         expect(tester.takeException(), isNull);
       });
     }

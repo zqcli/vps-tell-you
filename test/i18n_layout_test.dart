@@ -386,7 +386,12 @@ void main() {
     ) async {
       await mount(tester, HomeShell(controller: ledger), locale: locale);
       final l10n = lookupAppLocalizations(Locale(locale));
-      final labels = [l10n.servers, l10n.costs, l10n.tools, l10n.settings];
+      final labels = [
+        l10n.servers,
+        l10n.v2TabLedger,
+        l10n.v2TabOps,
+        l10n.settings,
+      ];
       for (var i = 0; i < labels.length; i++) {
         final paragraph = tester.renderObject<RenderParagraph>(
           find.descendant(

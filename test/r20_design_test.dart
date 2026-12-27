@@ -279,20 +279,19 @@ void main() {
           tester.widget<Icon>(find.byIcon(Icons.add_rounded)).color,
           p.onPrimary,
         );
-        // One shared capsule for the two secondary buttons.
-        Iterable<Element> capsules(String key) => find
-            .ancestor(
-              of: find.byKey(ValueKey(key)),
-              matching: find.byType(AppGlass),
-            )
-            .evaluate();
-        final a = capsules('a').toList();
-        final b = capsules('b').toList();
-        expect(a, hasLength(1));
-        expect(b, hasLength(1));
-        expect(a.single, same(b.single));
-        // The primary button is a solid accent capsule outside the glass.
-        expect(capsules('add'), isEmpty);
+        // A single opaque capsule encloses both secondary actions only.
+        final capsule = find.byWidgetPredicate(
+          (w) =>
+              w is DecoratedBox &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color == p.surface &&
+              (w.decoration as BoxDecoration).borderRadius == AppGlass.capsule,
+        );
+        final bounds = tester.getRect(capsule);
+        for (final key in ['a', 'b', 'add']) {
+          final center = tester.getCenter(find.byKey(ValueKey(key)));
+          expect(bounds.contains(center), key != 'add');
+        }
         final tint = find.descendant(
           of: find.byKey(const ValueKey('add')),
           matching: find.byWidgetPredicate(
@@ -783,13 +782,17 @@ void main() {
           ),
         ),
       );
-      final shapes = tester
-          .widgetList<Material>(find.byType(Material))
-          .map((m) => m.shape)
-          .whereType<RoundedRectangleBorder>()
-          .map((s) => s.borderRadius)
-          .toSet();
-      expect(shapes, contains(BorderRadius.circular(AppRadius.card)));
+      for (final type in [AppCard, AppSection]) {
+        final root = find.byType(type);
+        final palette = tester.element(root).palette;
+        final card = tester.widget<DecoratedBox>(
+          find.descendant(of: root, matching: find.byType(DecoratedBox)).first,
+        );
+        final decoration = card.decoration as BoxDecoration;
+        expect(decoration.borderRadius, BorderRadius.circular(AppRadius.card));
+        expect(decoration.border, Border.all(color: palette.border, width: 1));
+        expect(decoration.boxShadow, palette.cardShadow);
+      }
       final pill = tester.widget<Container>(
         find
             .descendant(

@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 
 import '../core/app_viewport.dart';
 import '../core/ui/ui.dart';
+import '../security/credential_form.dart';
 import '../security/host_trust.dart';
 import '../security/proxy_pages.dart';
+import '../security/security_models.dart';
 import '../security/security_pages.dart';
-import '../security/security_widgets.dart' show credentialKind;
+import '../security/security_widgets.dart' show credentialIcon, credentialKind;
 import '../security/ssh_configuration_page.dart';
 import '../servers/ledger_controller.dart';
 import '../servers/server_picker.dart';
@@ -44,10 +46,12 @@ class _SshConnectPageState extends State<SshConnectPage>
   final _port = TextEditingController(text: '22');
   final _username = TextEditingController();
   String? _serverId, _credentialId, _proxyId;
+  int _configRevision = -1;
   LocalizedMessage? _error;
   // Why the last attempt never became a session (auth, host key, timeout).
   TerminalFailure? _sessionError;
   bool _loading = true, _opening = false;
+  bool _saveToServer = false;
 
   @override
   void initState() {
@@ -74,12 +78,14 @@ class _SshConnectPageState extends State<SshConnectPage>
   void _selectServer(String? id) {
     _serverId = id;
     final config = id == null ? null : widget.ledger.security.configFor(id);
+    _configRevision = config?.revision ?? -1;
     _host.text =
         config?.host ?? widget.ledger.byId(id ?? '')?.primaryAddress ?? '';
     _port.text = '${config?.port ?? 22}';
     _username.text = config?.username ?? '';
     _credentialId = config?.credentialId;
     _proxyId = config?.proxyId;
+    _saveToServer = id != null && config == null;
   }
 
   @override
@@ -97,25 +103,71 @@ class _SshConnectPageState extends State<SshConnectPage>
     if (!validateForm()) {
       return;
     }
-    final server = widget.ledger.byId(_serverId ?? '');
+    final serverId = _serverId;
+    final server = widget.ledger.byId(serverId ?? '');
     if (server?.isDemo == true || server?.archived == true) {
       return;
     }
+    final String host;
+    final int port;
+    final String username;
+    final String credentialId;
+    final String? proxyId;
+    try {
+      host = normalizedHost(_host.text);
+      port = int.parse(_port.text);
+      username = _username.text.trim();
+      credentialId = _credentialId!;
+      proxyId = _proxyId;
+    } catch (_) {
+      setState(
+        () => _error = LocalizedText((l10n) => l10n.connectionInvalidDetails),
+      );
+      return;
+    }
+    final target = SshTarget(
+      name: server?.name ?? '',
+      isTemporary: server == null,
+      host: host,
+      port: port,
+      username: username,
+      credentialId: credentialId,
+      serverId: serverId,
+      proxyId: proxyId,
+    );
     setState(() {
       _opening = true;
       _sessionError = null;
     });
+    final fromSavedConfig =
+        _saveToServer && serverId != null && !widget.powerMode;
     try {
-      final target = SshTarget(
-        name: server?.name ?? '',
-        isTemporary: server == null,
-        host: normalizedHost(_host.text),
-        port: int.parse(_port.text),
-        username: _username.text.trim(),
-        credentialId: _credentialId!,
-        serverId: _serverId,
-        proxyId: _proxyId,
-      );
+      if (fromSavedConfig) {
+        final revision = _configRevision;
+        final saved = await widget.ledger.security.saveSshConfiguration(
+          SshConfiguration(
+            serverId: serverId,
+            host: host,
+            port: port,
+            username: username,
+            credentialId: credentialId,
+            proxyId: proxyId,
+            revision: revision,
+          ),
+        );
+        if (!mounted) return;
+        if (!saved) {
+          setState(
+            () => _error =
+                widget.ledger.security.localizedError ??
+                LocalizedText((l10n) => l10n.operationFailed),
+          );
+          return;
+        }
+        if (_serverId == serverId && _configRevision == revision) {
+          _configRevision = revision + 1;
+        }
+      }
       final failure = await Navigator.push<TerminalFailure>(
         context,
         MaterialPageRoute<TerminalFailure>(
@@ -123,6 +175,7 @@ class _SshConnectPageState extends State<SshConnectPage>
           builder: (_) => TerminalPage(
             ledger: widget.ledger,
             target: target,
+            fromSavedConfig: fromSavedConfig,
             powerMode: widget.powerMode,
             serviceFactory: widget.serviceFactory,
           ),
@@ -218,21 +271,64 @@ class _SshConnectPageState extends State<SshConnectPage>
                   : null,
               onTap: () => Navigator.pop(sheetContext, item.id),
             ),
+          AppRow(
+            key: const ValueKey('connect-create-credential'),
+            icon: Icons.add_circle_outline,
+            iconColor: AppTints.accent,
+            title: sheetContext.l10n.v2SshNewCredential,
+            onTap: () => Navigator.pop(sheetContext, '\u0000new'),
+          ),
         ],
       );
     },
   );
 
   Future<void> _pickCredential(FormFieldState<String> field) async {
-    if (widget.ledger.security.credentials.isEmpty) {
-      await _manageCredentials();
-      return;
-    }
-    final id = await _chooseCredential();
+    final id = widget.ledger.security.credentials.isEmpty
+        ? '\u0000new'
+        : await _chooseCredential();
     if (id == null || !mounted) {
       return;
     }
-    setState(() => _credentialId = id);
+    String chosenId = id;
+    if (id == '\u0000new') {
+      final l10n = context.l10n;
+      final kind = await showAppPicker<CredentialKind>(
+        context,
+        title: l10n.securityAddLoginCredential,
+        options: [
+          AppPickerOption(
+            value: CredentialKind.privateKey,
+            title: l10n.securityImportKey,
+            icon: credentialIcon(CredentialKind.privateKey),
+          ),
+          AppPickerOption(
+            value: CredentialKind.password,
+            title: l10n.securitySaveUsernamePassword,
+            icon: credentialIcon(CredentialKind.password),
+          ),
+        ],
+      );
+      if (kind == null || !mounted) return;
+      final security = widget.ledger.security;
+      final beforeIds = security.credentials.map((c) => c.id).toSet();
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CredentialForm(ledger: widget.ledger, kind: kind),
+        ),
+      );
+      if (!mounted) return;
+      final created = security.credentials
+          .where((c) => !beforeIds.contains(c.id))
+          .firstOrNull;
+      if (created == null) return;
+      chosenId = created.id;
+      if (_username.text.trim().isEmpty && created.defaultUsername.isNotEmpty) {
+        _username.text = created.defaultUsername;
+      }
+    }
+    setState(() => _credentialId = chosenId);
     if (field.hasError) {
       field.validate();
     }
@@ -271,7 +367,10 @@ class _SshConnectPageState extends State<SshConnectPage>
     final trusted = _hostKeyTrusted;
     final notes = [
       l10n.connectionIdentityFirst,
-      l10n.connectionTemporaryChangesHelp,
+      if (_serverId != null && !widget.powerMode && _saveToServer)
+        l10n.v2SshSaveToServer
+      else
+        l10n.connectionTemporaryChangesHelp,
     ];
     final canConnect =
         !(_opening ||
@@ -454,11 +553,19 @@ class _SshConnectPageState extends State<SshConnectPage>
                     AppFormRow.pick(
                       key: const ValueKey('connect-proxy'),
                       label: l10n.r13ProxyRow,
-                      value:
-                          security.proxyById(_proxyId)?.name ??
-                          l10n.r13ProxyDirect,
+                      value: _proxyId == null
+                          ? l10n.r13ProxyDirect
+                          : (security.proxyById(_proxyId)?.name ??
+                                l10n.r13ProxyMissing),
                       onTap: _pickProxy,
                     ),
+                    if (_serverId != null && !widget.powerMode)
+                      AppSwitchRow(
+                        key: const ValueKey('connect-save-to-server'),
+                        title: l10n.v2SshSaveToServer,
+                        value: _saveToServer,
+                        onChanged: (v) => setState(() => _saveToServer = v),
+                      ),
                   ],
                 ),
                 AppSection(

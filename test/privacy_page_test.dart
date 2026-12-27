@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vps_tell_you/connections/sftp_support.dart';
 import 'package:vps_tell_you/core/app_info.dart';
+import 'package:vps_tell_you/finance/fx_rate_service.dart';
 import 'package:vps_tell_you/providers/directory_source.dart';
 import 'package:vps_tell_you/settings/about_page.dart';
 import 'package:vps_tell_you/settings/markdown_lite.dart';
@@ -93,8 +94,10 @@ Tail
         parseDoc(en).where((b) => b.kind == DocBlockKind.heading).length,
       );
       expect(kinds(zh).length, kinds(en).length);
-      expect(zh, contains('2026-10-20'));
-      expect(en, contains('2026-10-20'));
+      expect(zh, contains('2026-12-27'));
+      expect(en, contains('2026-12-27'));
+      expect(zh, contains('0.9.1'));
+      expect(en, contains('0.9.1'));
     });
 
     test('no placeholders and the real contact and public URLs', () {
@@ -113,8 +116,15 @@ Tail
     });
 
     test('claims match the code: hosts, folder, interval, keychain', () {
-      final hosts = {for (final b in kDirectoryBases) Uri.parse(b).host};
-      expect(hosts, {'raw.githubusercontent.com', 'cdn.jsdelivr.net'});
+      final hosts = {
+        for (final b in kDirectoryBases) Uri.parse(b).host,
+        for (final b in kDefaultFxEndpoints) Uri.parse(b).host,
+      };
+      expect(hosts, {
+        'raw.githubusercontent.com',
+        'cdn.jsdelivr.net',
+        'latest.currency-api.pages.dev',
+      });
       for (final text in [zh, en]) {
         for (final host in hosts) {
           expect(text, contains(host));
@@ -123,9 +133,14 @@ Tail
         expect(text, contains('12'));
         expect(text, contains('github-general-privacy-statement'));
         expect(text, contains('jsdelivr.com/terms/privacy-policy'));
+        expect(text, contains('cloudflare.com/privacypolicy'));
+        expect(text, contains('AES-256-CTR'));
+        expect(text, contains('PBKDF2-HMAC-SHA256'));
       }
       expect(en, contains('Keychain'));
       expect(zh, contains('钥匙串'));
+      expect(zh, contains('逐台永久删除'));
+      expect(en, contains('permanently deleted individually'));
       // Nothing in the policy promises what the app doesn't do.
       expect(en, isNot(contains('end-to-end')));
     });
@@ -150,7 +165,7 @@ Tail
       expect(find.text('Privacy Policy'), findsOneWidget);
       expect(
         find.text(
-          'Effective date: 2026-10-20 · Applies to VPS Tell You 0.6.0 and later',
+          'Effective date: 2026-12-27 · Applies to VPS Tell You 0.9.1 and later',
         ),
         findsOneWidget,
       );

@@ -3,7 +3,6 @@ import 'support/provider_fixture.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -248,10 +247,16 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       final card = find
-          .descendant(of: find.byType(AppCard), matching: find.byType(Material))
+          .descendant(
+            of: find.byType(AppCard),
+            matching: find.byType(Container),
+          )
           .first;
       final palette = appTheme(brightness: brightness).extension<AppPalette>()!;
-      expect(tester.widget<Material>(card).color, palette.surface);
+      expect(
+        (tester.widget<Container>(card).decoration! as BoxDecoration).color,
+        palette.surface,
+      );
       for (final entry in {
         'Cached': AppTone.neutral,
         'Due soon': AppTone.amber,
@@ -384,45 +389,52 @@ void main() {
               if (page.key == 'server list') {
                 final p = appTheme(brightness: brightness)
                     .extension<AppPalette>()!;
-                final category = find.byKey(const ValueKey('server-category'));
-                final options = tester
-                    .widget<AppSegmented<ServerFilter>>(category)
-                    .options;
-                expect(options.keys, [
+                final options = {
+                  ServerFilter.all: 'filter-cat-all',
+                  ServerFilter.favorites: 'filter-cat-favorites',
+                  ServerFilter.pending: 'filter-cat-due',
+                };
+                expect(find.byType(AppFilterBar), findsOneWidget);
+                final group = tester.widget<AppFilterPill>(
+                  find.byKey(const ValueKey('server-filter-group')),
+                );
+                expect(group.onTap, isNotNull);
+                for (final selected in [
                   ServerFilter.all,
-                  ServerFilter.favorites,
                   ServerFilter.pending,
-                ]);
-                final control = find.descendant(
-                  of: category,
-                  matching: find.byType(
-                    CupertinoSlidingSegmentedControl<ServerFilter>,
-                  ),
-                );
-                final filter = tester.widget<IconButton>(
-                  find.byKey(const ValueKey('server-filter')),
-                );
-                expect(filter.onPressed, isNotNull);
-                expect(
-                  _contrast(filter.color!, p.bg),
-                  greaterThanOrEqualTo(4.5),
-                );
-
-                void checkCategoryContrast(ServerFilter selected) {
-                  final segmented = tester
-                      .widget<CupertinoSlidingSegmentedControl<ServerFilter>>(
-                        control,
-                      );
-                  expect(segmented.groupValue, selected);
+                  ServerFilter.favorites,
+                  ServerFilter.all,
+                ]) {
+                  if (ledger.listState.filter != selected) {
+                    final pill = find.byKey(ValueKey(options[selected]!));
+                    await tester.ensureVisible(pill);
+                    await tester.pumpAndSettle();
+                    await tester.tap(pill);
+                    await tester.pumpAndSettle();
+                  }
+                  expect(ledger.listState.filter, selected);
                   for (final entry in options.entries) {
-                    final label = find.descendant(
-                      of: category,
-                      matching: find.text(entry.value),
-                    );
-                    final foreground = tester.widget<Text>(label).style!.color!;
-                    final background = entry.key == selected
-                        ? segmented.thumbColor
-                        : segmented.backgroundColor;
+                    final pill = find.byKey(ValueKey(entry.value));
+                    final widget = tester.widget<AppFilterPill>(pill);
+                    expect(widget.selected, entry.key == selected);
+                    final background = tester
+                        .widget<Material>(
+                          find.descendant(
+                            of: pill,
+                            matching: find.byType(Material),
+                          ),
+                        )
+                        .color!;
+                    expect(background, widget.selected ? p.primary : p.surface);
+                    final foreground = tester
+                        .widget<Text>(
+                          find.descendant(
+                            of: pill,
+                            matching: find.text(widget.label),
+                          ),
+                        )
+                        .style!
+                        .color!;
                     expect(
                       _contrast(foreground, background),
                       greaterThanOrEqualTo(4.5),
@@ -430,25 +442,6 @@ void main() {
                     );
                   }
                 }
-
-                await tester.ensureVisible(category);
-                await tester.pumpAndSettle();
-                checkCategoryContrast(ServerFilter.all);
-                await tester.tap(find.text(options[ServerFilter.pending]!));
-                await tester.pumpAndSettle();
-                checkCategoryContrast(ServerFilter.pending);
-                await tester.tap(find.text(options[ServerFilter.favorites]!));
-                await tester.pumpAndSettle();
-                expect(ledger.listState.filter, ServerFilter.favorites);
-                checkCategoryContrast(ServerFilter.favorites);
-                await tester.ensureVisible(
-                  find.text(options[ServerFilter.all]!),
-                );
-                await tester.pumpAndSettle();
-                await tester.tap(find.text(options[ServerFilter.all]!));
-                await tester.pumpAndSettle();
-                expect(ledger.listState.filter, ServerFilter.all);
-                checkCategoryContrast(ServerFilter.all);
                 final scrollable = tester.state<ScrollableState>(
                   find
                       .byWidgetPredicate(

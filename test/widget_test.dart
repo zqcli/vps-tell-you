@@ -102,14 +102,14 @@ void main() {
       expect(created.resources!.ip, '192.0.2.42');
       expect((await store.providers()).single.name, 'Custom');
       expect(created.providerId, (await store.providers()).single.id);
-      await tester.tap(find.text('编辑'));
+      await tester.tap(find.widgetWithText(AppNavButton, '编辑'));
       await tester.pumpAndSettle();
       await fill(tester, 'name', 'Unsaved edit');
       await tester.tap(find.text('取消'));
       await discardServerChanges(tester);
       expect(find.byType(ServerDetail), findsOneWidget);
       expect((await store.servers()).single.name, 'My VPS');
-      await tester.tap(find.text('编辑'));
+      await tester.tap(find.widgetWithText(AppNavButton, '编辑'));
       await tester.pumpAndSettle();
       await fill(tester, 'name', 'Unsaved back');
       await tester.binding.handlePopRoute();
@@ -146,7 +146,7 @@ void main() {
       await mount(tester, HomeShell(controller: controller));
       await tester.tap(find.byKey(ValueKey('server-${original.id}')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('编辑'));
+      await tester.tap(find.widgetWithText(AppNavButton, '编辑'));
       await tester.pumpAndSettle();
       await fill(tester, 'name', 'Committed edit');
       failing.fail = true;
@@ -202,11 +202,11 @@ void main() {
       expect(find.text('写入已保存，显示内容暂未更新'), findsNothing);
       // Hero title plus the (transparent) collapsed bar title.
       expect(find.text('Committed edit'), findsWidgets);
-      await tester.tap(find.text('编辑'));
+      await tester.tap(find.widgetWithText(AppNavButton, '编辑'));
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<AppTextField>(find.byKey(const ValueKey('field-name')))
+            .widget<TextField>(find.byKey(const ValueKey('field-name')))
             .controller!
             .text,
         'Committed edit',

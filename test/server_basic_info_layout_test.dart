@@ -125,70 +125,46 @@ void main() {
               final expand = find.byKey(
                 const ValueKey('server-hardware-expand'),
               );
-              await tester.scrollUntilVisible(
-                expand,
-                250,
-                scrollable: find.byType(Scrollable).first,
+              final hero = find.byType(AppHeroCard);
+              final subtitle = find.descendant(
+                of: hero,
+                matching: find.text(
+                  filled
+                      ? 'Production Fleet · Tokyo, Japan · Web Hosting'
+                      : ledger.groupName(null, l10n: l10n),
+                ),
               );
-              await tester.pumpAndSettle();
-              await tester.tap(expand);
-              await tester.pumpAndSettle();
-              final section = find
-                  .ancestor(
-                    of: find.text(l10n.serverBasicInfo),
-                    matching: find.byType(AppSection),
-                  )
-                  .first;
-              await tester.scrollUntilVisible(
-                section,
-                250,
-                scrollable: find.byType(Scrollable).first,
-              );
-              await tester.pumpAndSettle();
-              final labels = [
-                l10n.serverOperatingSystem,
-                l10n.serverGroup,
-                l10n.uiDetailPurpose,
-                l10n.uiDetailRegion,
-              ];
-              final values = filled
-                  ? [
-                      'Ubuntu 24.04 LTS',
-                      'Production Fleet',
-                      'Web Hosting',
-                      'Tokyo, Japan',
-                    ]
-                  : [
-                      l10n.serverNotEntered,
-                      ledger.groupName(null, l10n: l10n),
-                      l10n.serverNotEntered,
-                      l10n.serverNotEntered,
-                    ];
-              for (var index = 0; index < labels.length; index++) {
-                final label = find.descendant(
-                  of: section,
-                  matching: find.text(labels[index]),
-                );
-                if (!filled && labels[index] != l10n.serverGroup) {
-                  expect(label, findsNothing);
-                  continue;
+              expect(subtitle, findsOneWidget);
+              expect(find.text(l10n.serverOperatingSystem), findsNothing);
+              expect(expand, filled ? findsOneWidget : findsNothing);
+              for (var index = 0; index < (filled ? 2 : 1); index++) {
+                if (index == 1) {
+                  await tester.ensureVisible(expand);
+                  await tester.pumpAndSettle();
+                  await tester.tap(expand);
+                  await tester.pumpAndSettle();
                 }
-                expect(label, findsOneWidget);
-                final row = find
-                    .ancestor(
-                      of: label,
-                      matching: find.byWidgetPredicate(
-                        (widget) =>
-                            widget is AppKeyValueRow ||
-                            (widget is AppRow && widget.child != null),
-                      ),
-                    )
-                    .first;
-                final value = find.descendant(
-                  of: row,
-                  matching: find.text(values[index]),
-                );
+                final label = index == 0
+                    ? find.descendant(
+                        of: hero,
+                        matching: find.text('Test Server'),
+                      )
+                    : find.text(l10n.serverOperatingSystem);
+                final row = index == 0
+                    ? hero
+                    : find.ancestor(
+                        of: label,
+                        matching: find.byType(AppKeyValueRow),
+                      );
+                final value = index == 0
+                    ? subtitle
+                    : find.descendant(
+                        of: row,
+                        matching: find.text('Ubuntu 24.04 LTS'),
+                      );
                 expect(value, findsOneWidget);
+                await tester.ensureVisible(row);
+                await tester.pumpAndSettle();
                 for (final finder in [label, value]) {
                   final paragraph = tester.renderObject<RenderParagraph>(
                     finder,
@@ -231,11 +207,6 @@ void main() {
                     }
                   }
                 }
-                if (width == 390 && scale == 1) {
-                  expect(tester.widget(row), isA<AppKeyValueRow>());
-                }
-                await tester.ensureVisible(row);
-                await tester.pumpAndSettle();
                 final out = Platform.environment['VPS_BASIC_DETAIL_CAPTURE'];
                 if (out != null && width == 320 && scale == 2) {
                   final boundary = tester.renderObject<RenderRepaintBoundary>(

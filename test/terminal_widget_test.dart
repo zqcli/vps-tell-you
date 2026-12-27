@@ -178,6 +178,7 @@ void main() {
   Future<void> mount(
     WidgetTester tester, {
     Widget? child,
+    SshTarget sessionTarget = target,
     String draft = '',
     double scale = 1,
   }) async {
@@ -203,7 +204,7 @@ void main() {
                       child ??
                       TerminalPage(
                         ledger: ledger,
-                        target: target,
+                        target: sessionTarget,
                         serviceFactory: (_) => ssh,
                       ),
                 ),
@@ -256,6 +257,30 @@ void main() {
     expect(find.text('Open terminal fixture'), findsOneWidget);
   }
 
+  void expectDisconnected(WidgetTester tester) {
+    expect(find.byType(TerminalPage), findsOneWidget);
+    expect(
+      tester.widget<TerminalView>(find.byType(TerminalView)).readOnly,
+      isTrue,
+    );
+    expect(
+      find.byKey(const ValueKey('terminal-disconnected-banner')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('terminal-reconnect')), findsOneWidget);
+    expect(ssh.connections, 1);
+    expect(ssh.connected, isFalse);
+    expect(ssh.disposed, isFalse);
+  }
+
+  Future<void> closeDisconnected(WidgetTester tester) async {
+    expectDisconnected(tester);
+    await tester.tap(find.byKey(const ValueKey('terminal-disconnect-close')));
+    await tester.pumpAndSettle();
+    expectClosed(tester);
+    expect(ssh.disposed, isTrue);
+  }
+
   Future<void> openCommands(WidgetTester tester) async {
     if (find.byKey(const ValueKey('terminal-draft')).evaluate().isNotEmpty) {
       return;
@@ -286,7 +311,6 @@ void main() {
   }
 
   Future<void> textTap(WidgetTester tester, String label) async {
-    if (label == '插入片段') await openCommands(tester);
     await tap(tester, find.text(label).last);
   }
 
@@ -326,47 +350,156 @@ void main() {
     },
   );
 
-  testWidgets(
-    'snippet preview and insert send zero bytes; ending the session closes the page and drops the draft',
-    (tester) async {
-      const content = 'echo one\r\necho two\x1b[2J';
-      await store.saveSnippet(
-        const CommandSnippet(
-          id: 'fixture-snippet',
-          name: 'Synthetic multiline',
-          content: content,
-        ),
-        isNew: true,
-      );
-      await mount(tester);
-      await textTap(tester, '插入片段');
-      // Row tap opens the preview sheet; the row itself shows an excerpt too.
-      await textTap(tester, 'Synthetic multiline');
+  testWidgets('disconnect while loading snippets never opens the old drawer', (
+    tester,
+  ) async {
+    await mount(tester);
+    final db = await databaseFactoryFfiNoIsolate.openDatabase(
+      '${directory.path}/ledger.sqlite3',
+    );
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    final held = db.transaction((_) async {
+      entered.complete();
+      await release.future;
+    });
+    await entered.future;
+    try {
+      await openCommands(tester);
       expect(
-        find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.text(escapedCommandPreview(content)),
-        ),
-        findsOneWidget,
+        tester.widget<TerminalView>(find.byType(TerminalView)).readOnly,
+        isTrue,
       );
-      expect(ssh.writes, isEmpty);
-      await textTap(tester, '仅插入待发送草稿');
-      expect(await currentDraft(tester), content);
-      expect(ssh.writes, isEmpty);
-      await closeCommands(tester);
+      expect(find.byKey(const ValueKey('terminal-draft')), findsNothing);
       ssh.disconnect();
       await tester.pumpAndSettle();
-      expectClosed(tester);
-      expect(find.text('已断开'), findsOneWidget);
-      expect(ssh.connections, 1);
-      expect(ssh.writes, isEmpty);
-      // A new page starts with an empty draft: nothing is replayed.
-      await reopen(tester);
-      expect(ssh.connections, 1);
+      expectDisconnected(tester);
+    } finally {
+      release.complete();
+      await held;
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(ssh.writes, isEmpty);
+  });
+
+  testWidgets(
+    'a failed snippet read is visible and leaves management accessible',
+    (tester) async {
+      await mount(tester);
+      await store.close();
+      await openCommands(tester);
+      expect(
+        find.byKey(const ValueKey('terminal-snippets-error')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<TextButton>(
+              find.byKey(const ValueKey('terminal-insert-snippet')),
+            )
+            .onPressed,
+        isNotNull,
+      );
       expect(await currentDraft(tester), isEmpty);
       expect(ssh.writes, isEmpty);
     },
   );
+
+  group('reconnect with a stored credential', () {
+    late SshTarget reconnectTarget;
+    setUp(() async {
+      expect(
+        await ledger.security.saveCredential(
+          name: 'Reconnect fixture',
+          kind: CredentialKind.password,
+          defaultUsername: target.username,
+          secret: 'synthetic-reconnect-only',
+        ),
+        isTrue,
+      );
+      reconnectTarget = SshTarget(
+        name: target.name,
+        host: target.host,
+        username: target.username,
+        port: target.port,
+        credentialId: ledger.security.credentials.single.id,
+      );
+    });
+
+    testWidgets(
+      'a new shell cannot inherit alternate screen, hidden cursor or application keys',
+      (tester) async {
+        await mount(tester, sessionTarget: reconnectTarget);
+        final old = tester
+            .widget<TerminalView>(find.byType(TerminalView))
+            .terminal;
+        ssh.events.add('\x1b[?1049h\x1b[?25l\x1b[?1hprevious-shell');
+        ssh.disconnect();
+        await tester.pumpAndSettle();
+        expectDisconnected(tester);
+        expect(old.cursorKeysMode, isTrue);
+        expect(old.isUsingAltBuffer, isTrue);
+        expect(old.cursorVisibleMode, isFalse);
+        expect(old.buffer.getText(), contains('previous-shell'));
+        await tap(tester, find.byKey(const ValueKey('terminal-reconnect')));
+        final fresh = tester
+            .widget<TerminalView>(find.byType(TerminalView))
+            .terminal;
+        expect(fresh, isNot(same(old)));
+        expect(fresh.isUsingAltBuffer, isFalse);
+        expect(fresh.cursorKeysMode, isFalse);
+        expect(fresh.cursorVisibleMode, isTrue);
+        expect(fresh.buffer.getText(), isNot(contains('previous-shell')));
+        old.textInput('obsolete');
+        await tap(tester, find.byTooltip('向上方向键'));
+        expect(ssh.writes, ['\x1b[A']);
+      },
+    );
+
+    testWidgets(
+      'drawer snippet previews escaped draft without sending or replaying it',
+      (tester) async {
+        const content = 'echo one\r\necho two\x1b[2J';
+        await store.saveSnippet(
+          const CommandSnippet(
+            id: 'fixture-snippet',
+            name: 'Synthetic multiline',
+            content: content,
+          ),
+          isNew: true,
+        );
+        await mount(tester, sessionTarget: reconnectTarget);
+        await openCommands(tester);
+        await tap(
+          tester,
+          find.byKey(const ValueKey('drawer-snippet-fixture-snippet')),
+        );
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text(escapedCommandPreview(content)),
+          ),
+          findsOneWidget,
+        );
+        expect(ssh.writes, isEmpty);
+        expect(await currentDraft(tester), content);
+        expect(ssh.writes, isEmpty);
+        await closeCommands(tester);
+        ssh.disconnect();
+        await tester.pumpAndSettle();
+        expectDisconnected(tester);
+        expect(find.text('已断开'), findsOneWidget);
+        expect(ssh.connections, 1);
+        expect(ssh.writes, isEmpty);
+        await tap(tester, find.byKey(const ValueKey('terminal-reconnect')));
+        expect(ssh.connections, 2);
+        expect(await currentDraft(tester), isEmpty);
+        expect(ssh.writes, isEmpty);
+      },
+    );
+  });
 
   testWidgets(
     'ending the session closes the panel and invalidates captured send callbacks',
@@ -387,8 +520,7 @@ void main() {
         );
       }
       await tester.pumpAndSettle();
-      // Page, panel and draft are gone without any confirmation.
-      expectClosed(tester);
+      expectDisconnected(tester);
       expect(find.byKey(const ValueKey('terminal-send')), findsNothing);
       expect(find.byType(AlertDialog), findsNothing);
       send();
@@ -425,7 +557,7 @@ void main() {
     terminal.textInput('never');
     expect(ssh.writes, ['\x03', '\x1b[A', 'pwd']);
     await tester.pumpAndSettle();
-    expectClosed(tester);
+    expectDisconnected(tester);
   });
 
   testWidgets(
@@ -516,10 +648,12 @@ void main() {
   );
 
   testWidgets(
-    'cancel connecting and background cleanup close the page and never send draft',
+    'cancel closes pending connection; grace expiry leaves a read-only session',
     (tester) async {
       ssh.holdConnecting = true;
-      await mount(tester, draft: 'unsent\r');
+      await mount(tester);
+      await openCommands(tester);
+      expect(find.byKey(const ValueKey('terminal-draft')), findsNothing);
       expect(find.text('取消连接'), findsOneWidget);
       await textTap(tester, '取消连接');
       expectClosed(tester);
@@ -537,16 +671,13 @@ void main() {
       expect(ssh.writes, isEmpty);
       await tester.pump(fixedBackgroundGrace + const Duration(seconds: 1));
       expect(ssh.connected, isFalse);
-      // (The test pumps frames while "backgrounded", so the page may already
-      // have run its own leave; on a device frames resume with the app.)
       expect(ssh.disconnections, greaterThanOrEqualTo(1));
       expect(ssh.writes, isEmpty);
-      // The page is closed by the time the app is back.
       comeBack(tester);
       await tester.pumpAndSettle();
-      expectClosed(tester);
+      expectDisconnected(tester);
       expect(
-        find.text('应用在后台停留过久，与 ${target.label} 的 SSH 会话已结束'),
+        find.textContaining('应用在后台停留过久，与 ${target.label} 的 SSH 会话已结束'),
         findsOneWidget,
       );
       // Nothing reconnects by itself and nothing was replayed.
@@ -629,9 +760,9 @@ void main() {
         expect(ssh.disconnections, 1);
         comeBack(tester);
         await tester.pumpAndSettle();
-        expectClosed(tester);
+        expectDisconnected(tester);
         expect(
-          find.text('应用在后台停留过久，与 ${target.label} 的 SSH 会话已结束'),
+          find.textContaining('应用在后台停留过久，与 ${target.label} 的 SSH 会话已结束'),
           findsOneWidget,
         );
         expect(ssh.writes, isEmpty);
@@ -689,7 +820,7 @@ void main() {
   );
 
   testWidgets(
-    'power cancellation and loss of connection invalidate confirmation and close the page',
+    'power cancellation and loss of connection invalidate confirmation',
     (tester) async {
       await mount(tester);
       await tap(tester, find.byTooltip('终端菜单'));
@@ -713,10 +844,9 @@ void main() {
             .onPressed,
         isNull,
       );
-      // The lost session closes the page together with the confirmation.
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('power-confirm-submit')), findsNothing);
-      expectClosed(tester);
+      expectDisconnected(tester);
       expect(ssh.powers, isEmpty);
     },
   );
@@ -770,7 +900,7 @@ void main() {
       await closeCommands(tester);
       ssh.disconnect();
       await tester.pumpAndSettle();
-      expectClosed(tester);
+      await closeDisconnected(tester);
       ssh = SpySshService()
         ..request = HostVerificationRequest(
           identity: hostKey(host: target.host, port: target.port),
@@ -991,7 +1121,7 @@ void main() {
       expect(ledger.security.credentials, isEmpty);
       ssh.disconnect();
       await tester.pumpAndSettle();
-      expectClosed(tester);
+      await closeDisconnected(tester);
       // The next connection asks again; nothing was kept.
       await reopen(tester, needsPassphrase: true);
       expect(fieldFinder, findsOneWidget);
@@ -1347,23 +1477,22 @@ void main() {
   );
 
   testWidgets(
-    'remote close ends the session: page closes, toast says so, draft is dropped silently',
+    'remote close keeps the canvas until explicit close and never sends the draft',
     (tester) async {
       await mount(tester, draft: 'echo unsent');
       expect(find.byType(TerminalPage), findsOneWidget);
       ssh.disconnect();
       await tester.pumpAndSettle();
-      expectClosed(tester);
       expect(find.text('已断开'), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
+      await closeDisconnected(tester);
       expect(ssh.writes, isEmpty);
-      expect(ssh.disposed, isTrue);
     },
   );
 
   for (final (status, text) in [(0, '已退出 SSH 会话'), (1, '已退出 SSH 会话（退出码 1）')]) {
     testWidgets(
-      'typing exit (status $status) closes quietly, no error details',
+      'typing exit (status $status) shows exit status without error details',
       (tester) async {
         await mount(tester);
         ssh
@@ -1371,10 +1500,10 @@ void main() {
           ..status = SshStatus.disconnected
           ..notifyListeners();
         await tester.pumpAndSettle();
-        expectClosed(tester);
-        expect(find.text(text), findsOneWidget);
+        expectDisconnected(tester);
+        expect(find.text('会话已断开：$text'), findsOneWidget);
         expect(find.text('错误详情'), findsNothing);
-        expect(find.text('已断开'), findsNothing);
+        expect(find.text('已断开'), findsOneWidget);
       },
     );
   }

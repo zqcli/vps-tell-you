@@ -352,32 +352,83 @@ class ServerResourceFieldsState extends State<ServerResourceFields>
           0,
           ServerResources.maxVcpu,
         );
-        return AppFormRow(
-          label: l10n.resourceVcpuCount,
-          errorText: field.errorText,
-          child: Opacity(
-            opacity: widget.enabled ? 1 : .45,
-            // Tapping the number (the gap between the two buttons) opens an
-            // exact entry sheet, so large counts do not need many taps.
-            child: GestureDetector(
-              onTap: widget.enabled ? _enterVcpu : null,
-              child: AppStepper(
-                key: const ValueKey('resource-vcpu'),
-                value: count,
-                min: 0,
-                max: ServerResources.maxVcpu,
-                // 0 is the explicit "unknown" state, never stored as 0.
-                format: (v) => v == 0 ? '—' : '$v',
-                onChanged: widget.enabled ? _setVcpu : null,
-                decrementLabel: l10n.uiFormVcpuDecrease,
-                incrementLabel: l10n.uiFormVcpuIncrease,
-                decrementKey: const ValueKey('resource-vcpu-decrease'),
-                incrementKey: const ValueKey('resource-vcpu-increase'),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppFormRow(
+              label: l10n.resourceVcpuCount,
+              errorText: field.errorText,
+              child: Opacity(
+                opacity: widget.enabled ? 1 : .45,
+                child: GestureDetector(
+                  onTap: widget.enabled ? _enterVcpu : null,
+                  child: AppStepper(
+                    key: const ValueKey('resource-vcpu'),
+                    value: count,
+                    min: 0,
+                    max: ServerResources.maxVcpu,
+                    format: (v) => v == 0 ? '—' : '$v',
+                    onChanged: widget.enabled ? _setVcpu : null,
+                    decrementLabel: l10n.uiFormVcpuDecrease,
+                    incrementLabel: l10n.uiFormVcpuIncrease,
+                    decrementKey: const ValueKey('resource-vcpu-decrease'),
+                    incrementKey: const ValueKey('resource-vcpu-increase'),
+                  ),
+                ),
               ),
             ),
-          ),
+            if (widget.enabled)
+              AppQuickPresets<int>(
+                options: const {1: '1C', 2: '2C', 4: '4C', 8: '8C', 16: '16C'},
+                selected: count == 0 ? null : count,
+                onSelected: _setVcpu,
+              ),
+          ],
         );
       },
+    );
+  }
+
+  void _applyCapacityPreset(String key, String text, int factor) {
+    setState(() {
+      _fields[key]!.text = text;
+      _units[key] = factor;
+      _exact.remove(key);
+    });
+  }
+
+  Widget _capacityPresets(String key) {
+    if (!widget.enabled || (key == 'trafficBytes' && _unlimited)) {
+      return const SizedBox.shrink();
+    }
+    final presets = switch (key) {
+      'ramBytes' => <(String, String, int)>[
+        ('512M', '512', units['MiB']!),
+        ('1G', '1', units['GiB']!),
+        ('2G', '2', units['GiB']!),
+        ('4G', '4', units['GiB']!),
+        ('8G', '8', units['GiB']!),
+      ],
+      'diskBytes' => <(String, String, int)>[
+        ('20G', '20', units['GiB']!),
+        ('40G', '40', units['GiB']!),
+        ('80G', '80', units['GiB']!),
+        ('100G', '100', units['GiB']!),
+        ('200G', '200', units['GiB']!),
+      ],
+      'trafficBytes' => <(String, String, int)>[
+        ('500G', '500', units['GiB']!),
+        ('1T', '1', units['TiB']!),
+        ('2T', '2', units['TiB']!),
+        ('5T', '5', units['TiB']!),
+      ],
+      _ => const <(String, String, int)>[],
+    };
+    if (presets.isEmpty) return const SizedBox.shrink();
+    return AppQuickPresets<int>(
+      options: {for (var i = 0; i < presets.length; i++) i: presets[i].$1},
+      onSelected: (i) =>
+          _applyCapacityPreset(key, presets[i].$2, presets[i].$3),
     );
   }
 
@@ -429,17 +480,23 @@ class ServerResourceFieldsState extends State<ServerResourceFields>
             final segment = compactSegmentWidth(context, units.keys);
             final inline = inner - labelWidth - 12 >= 64 + 8 + segment;
             if (inline) {
-              return AppFormRow(
+              return Column(
                 key: ValueKey('resource-row-$key'),
-                label: label,
-                errorText: field.errorText,
-                child: Row(
-                  children: [
-                    Expanded(child: input),
-                    const SizedBox(width: 8),
-                    unit,
-                  ],
-                ),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppFormRow(
+                    label: label,
+                    errorText: field.errorText,
+                    child: Row(
+                      children: [
+                        Expanded(child: input),
+                        const SizedBox(width: 8),
+                        unit,
+                      ],
+                    ),
+                  ),
+                  _capacityPresets(key),
+                ],
               );
             }
             // Four unit choices do not fit beside the value on a phone, so
@@ -460,6 +517,7 @@ class ServerResourceFieldsState extends State<ServerResourceFields>
                     child: FittedBox(fit: BoxFit.scaleDown, child: unit),
                   ),
                 ),
+                _capacityPresets(key),
               ],
             );
           },

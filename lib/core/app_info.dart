@@ -1,9 +1,12 @@
-/// Product identity shown in the UI. The version must match `pubspec.yaml`
-/// (the part before `+`); `test/app_info_test.dart` enforces it.
+/// Product identity shown in the UI. [kAppVersion] and [kAppBuild] must match
+/// `pubspec.yaml`'s `version: <name>+<build>`; `test/app_info_test.dart`
+/// enforces both.
 library;
 
 const kAppName = 'VPS Tell You';
-const kAppVersion = '0.9.0';
+const kAppVersion = '0.9.1';
+const kAppBuild = 1;
+const kAppVersionFull = '$kAppVersion+$kAppBuild';
 const kRepoUrl = 'https://github.com/zqcli/vps-tell-you';
 
 /// [kRepoUrl] without the scheme, for display.

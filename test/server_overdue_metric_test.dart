@@ -107,17 +107,17 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          final stripFinder = find.byType(AppMetricStrip).first;
-          final strip = tester.widget<AppMetricStrip>(stripFinder);
-          expect(strip.keepRow, isTrue);
-          expect(strip.metrics, hasLength(3));
+          final stripFinder = find.byType(AppKpiStrip).first;
+          final strip = tester.widget<AppKpiStrip>(stripFinder);
           expect(
-            strip.metrics.first.label,
-            locale == 'en' ? 'Past due' : '已过期',
+            find.descendant(of: stripFinder, matching: find.byType(InkWell)),
+            findsNWidgets(3),
           );
+          expect(strip.items, hasLength(3));
+          expect(strip.items.first.label, locale == 'en' ? 'Past due' : '已过期');
           final caption = find.descendant(
             of: stripFinder,
-            matching: find.text(strip.metrics.first.label),
+            matching: find.text(strip.items.first.label),
           );
           expect(caption, findsOneWidget);
           final paragraph = tester.renderObject<RenderParagraph>(caption);
@@ -129,7 +129,7 @@ void main() {
           if (locale == 'en') {
             for (final word in RegExp(
               r'\S+',
-            ).allMatches(strip.metrics.first.label)) {
+            ).allMatches(strip.items.first.label)) {
               final boxes = paragraph.getBoxesForSelection(
                 TextSelection(baseOffset: word.start, extentOffset: word.end),
               );
@@ -146,7 +146,7 @@ void main() {
             return days != null && days < 0;
           }).length;
           expect(overdue, greaterThanOrEqualTo(1));
-          expect(strip.metrics.first.value, '$overdue');
+          expect(strip.items.first.value, '$overdue');
           final l10n = AppLocalizations.of(
             tester.element(find.byType(ServerList)),
           );
@@ -181,7 +181,7 @@ void main() {
             isTrue,
           );
           final widths = [
-            for (final item in strip.metrics)
+            for (final item in strip.items)
               tester
                   .getRect(
                     find.bySemanticsLabel(

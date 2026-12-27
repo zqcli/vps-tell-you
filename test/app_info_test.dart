@@ -5,14 +5,16 @@ import 'package:vps_tell_you/core/app_info.dart';
 
 void main() {
   test(
-    'kAppVersion equals the pubspec.yaml version before the build number',
+    'kAppVersion and kAppBuild equal the pubspec.yaml version and build number',
     () {
       final line = File('pubspec.yaml')
           .readAsLinesSync()
           .firstWhere((l) => l.startsWith('version:'));
-      expect(line, 'version: 0.9.0+8');
-      final version = line.substring('version:'.length).trim().split('+').first;
-      expect(kAppVersion, version);
+      expect(line, 'version: 0.9.1+1');
+      final parts = line.substring('version:'.length).trim().split('+');
+      expect(kAppVersion, parts.first);
+      expect(kAppBuild, int.parse(parts.last));
+      expect(kAppVersionFull, '${parts.first}+${parts.last}');
     },
   );
 

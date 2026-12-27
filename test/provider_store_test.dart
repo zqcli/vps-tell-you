@@ -221,7 +221,7 @@ void main() {
         await store.saveServer(server('c'), isNew: true);
         final snapshot = await store.exportLedgerBackup();
         final json = jsonDecode(snapshot.encode()) as Map<String, dynamic>;
-        expect(json['version'], 2);
+        expect(json['version'], 3);
         expect(snapshot.counts['providers'], 2);
         for (final row in json['servers'] as List) {
           expect((row as Map).keys, contains('provider_id'));
@@ -258,12 +258,16 @@ void main() {
       ) as Map<String, dynamic>;
       v2['version'] = 1;
       v2.remove('providers');
+      v2.remove('fx_rates');
       for (final row in v2['servers'] as List) {
-        (row as Map).remove('provider_id');
+        (row as Map)
+          ..remove('panel_url')
+          ..remove('tags_json')
+          ..remove('provider_id');
       }
       final v1 = LedgerBackupSnapshot.decode(jsonEncode(v2));
       expect(v1.providers, isEmpty);
-      expect(jsonDecode(v1.encode())['version'], 2, reason: 'rewritten as v2');
+      expect(jsonDecode(v1.encode())['version'], 3, reason: 'rewritten as v3');
       final target = await open('target');
       await target.restoreLedgerBackup(v1);
       expect((await target.servers()).single.providerId, isNull);
@@ -277,7 +281,14 @@ void main() {
       await store.saveServer(server('b'), isNew: true);
       final plain = (await store.exportLedgerBackup()).encode();
       final old = jsonDecode(plain) as Map<String, dynamic>;
+      old['version'] = 2;
+      old.remove('fx_rates');
       final rows = old['servers'] as List;
+      for (final row in rows) {
+        (row as Map)
+          ..remove('panel_url')
+          ..remove('tags_json');
+      }
       // What the old writer emitted: both keys on every row, valid or not.
       (rows[0] as Map)
         ..['package_id'] = 'fc-small'
@@ -303,9 +314,12 @@ void main() {
       // And a version 1 file never had them.
       final v1 = jsonDecode(plain) as Map<String, dynamic>
         ..['version'] = 1
-        ..remove('providers');
+        ..remove('providers')
+        ..remove('fx_rates');
       for (final row in v1['servers'] as List) {
         (row as Map)
+          ..remove('panel_url')
+          ..remove('tags_json')
           ..remove('provider_id')
           ..['package_id'] = null;
       }

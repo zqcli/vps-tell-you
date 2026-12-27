@@ -15,7 +15,6 @@ import '../../l10n/locale_preference.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/localized_message.dart';
 import '../app_palette.dart';
-import 'app_glass.dart';
 import 'app_list.dart';
 
 /// Modal bottom sheet in the app style: grabber, centred title, ✕ button,
@@ -41,29 +40,24 @@ import 'app_list.dart';
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   String? title,
+  String Function(AppLocalizations)? titleBuilder,
   required WidgetBuilder builder,
   bool scrollable = true,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  // iOS 26: the sheet itself is a glass pane with larger corners (the frame
-  // paints it); otherwise the plain page colour.
-  backgroundColor: context.glassStyle.isLiquid
-      ? Colors.transparent
-      : context.palette.bg,
-  elevation: context.glassStyle.isLiquid ? 0 : null,
-  shape: context.glassStyle.isLiquid
-      ? const RoundedRectangleBorder(borderRadius: _liquidSheetRadius)
-      : null,
+  backgroundColor: context.palette.bg,
+  elevation: 0,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+  ),
   builder: (sheetContext) => _AppSheetFrame(
-    title: title,
+    title: titleBuilder?.call(sheetContext.l10n) ?? title,
     scrollable: scrollable,
     child: Builder(builder: builder),
   ),
 );
-
-const _liquidSheetRadius = BorderRadius.vertical(top: Radius.circular(26));
 
 class _AppSheetFrame extends StatelessWidget {
   const _AppSheetFrame({
@@ -83,14 +77,6 @@ class _AppSheetFrame extends StatelessWidget {
     final p = context.palette;
     final media = MediaQuery.of(context);
     final closeLabel = MaterialLocalizations.of(context).closeButtonTooltip;
-    final liquid = context.glassStyle.isLiquid;
-    Widget frame(Widget content) => liquid
-        ? AppGlass(
-            borderRadius: _liquidSheetRadius,
-            tint: p.bg.withValues(alpha: p.isDark ? .90 : .94),
-            child: content,
-          )
-        : content;
     return AnimatedPadding(
       duration: const Duration(milliseconds: 100),
       padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
@@ -98,113 +84,103 @@ class _AppSheetFrame extends StatelessWidget {
         constraints: BoxConstraints(
           maxHeight: (media.size.height - media.padding.top) * _maxHeightFactor,
         ),
-        child: frame(
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 5,
-                  margin: const EdgeInsets.only(top: 6, bottom: 6),
-                  decoration: BoxDecoration(
-                    color: p.text3.withValues(alpha: .5),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 5,
+                margin: const EdgeInsets.only(top: 6, bottom: 6),
+                decoration: BoxDecoration(
+                  color: p.text3.withValues(alpha: .5),
+                  borderRadius: BorderRadius.circular(3),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 12),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Padding(
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 12),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 56),
-                      child: title == null
-                          ? const SizedBox(height: 30)
-                          : Semantics(
-                              header: true,
-                              child: Text(
-                                title!,
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 17,
-                                  height: 1.3,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.text,
+                      child: Center(
+                        child: title == null
+                            ? const SizedBox.shrink()
+                            : Semantics(
+                                header: true,
+                                child: Text(
+                                  title!,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    height: 1.3,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.text,
+                                  ),
                                 ),
                               ),
-                            ),
+                      ),
                     ),
-                    PositionedDirectional(
-                      end: 14,
-                      top: 0,
-                      child: Tooltip(
-                        message: closeLabel,
-                        child: Semantics(
-                          button: true,
-                          label: closeLabel,
-                          excludeSemantics: true,
+                  ),
+                  PositionedDirectional(
+                    end: 9,
+                    child: Tooltip(
+                      message: closeLabel,
+                      child: Semantics(
+                        button: true,
+                        label: closeLabel,
+                        excludeSemantics: true,
+                        onTap: () => Navigator.maybePop(context),
+                        child: InkResponse(
+                          key: const ValueKey('app-sheet-close'),
                           onTap: () => Navigator.maybePop(context),
-                          child: InkResponse(
-                            key: const ValueKey('app-sheet-close'),
-                            onTap: () => Navigator.maybePop(context),
-                            radius: 20,
-                            child: liquid
-                                ? AppGlass(
-                                    kind: AppGlassKind.control,
-                                    borderRadius: AppGlass.capsule,
-                                    blur: false,
-                                    child: SizedBox(
-                                      width: 30,
-                                      height: 30,
-                                      child: Icon(
-                                        Icons.close_rounded,
-                                        size: 16,
-                                        color: p.text2,
-                                      ),
-                                    ),
-                                  )
-                                : Container(
-                                    width: 30,
-                                    height: 30,
-                                    decoration: BoxDecoration(
-                                      color: p.fill,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      Icons.close_rounded,
-                                      size: 16,
-                                      color: p.text2,
-                                    ),
-                                  ),
+                          radius: 20,
+                          child: Padding(
+                            padding: const EdgeInsets.all(7),
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: p.fill,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 16,
+                                color: p.text2,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              Flexible(
-                child: scrollable
-                    ? SingleChildScrollView(
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        physics: const BouncingScrollPhysics(
-                          parent: AlwaysScrollableScrollPhysics(),
-                        ),
-                        padding: EdgeInsets.only(
-                          bottom: media.padding.bottom + 16,
-                        ),
-                        child: child,
-                      )
-                    : child,
-              ),
-            ],
-          ),
+            ),
+            Flexible(
+              child: scrollable
+                  ? SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      ),
+                      padding: EdgeInsets.only(
+                        bottom: media.padding.bottom + 16,
+                      ),
+                      child: child,
+                    )
+                  : child,
+            ),
+          ],
         ),
       ),
     );
@@ -482,6 +458,7 @@ class AppPickerOption<T> {
 Future<T?> showAppPicker<T>(
   BuildContext context, {
   String? title,
+  String Function(AppLocalizations)? titleBuilder,
   List<AppPickerOption<T>>? options,
   List<AppPickerOption<T>> Function(AppLocalizations)? optionsBuilder,
   T? selected,
@@ -492,6 +469,7 @@ Future<T?> showAppPicker<T>(
   return showAppSheet<T>(
     context,
     title: title,
+    titleBuilder: titleBuilder,
     builder: (sheetContext) {
       final p = sheetContext.palette;
       return AppSection(
@@ -532,7 +510,7 @@ Future<T?> showAppPicker<T>(
 /// ```
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppToast(
   BuildContext context,
-  String message, {
+  Object message, {
   String? actionLabel,
   VoidCallback? onAction,
   Duration? duration,
@@ -542,7 +520,9 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? showAppToast(
   messenger.hideCurrentSnackBar();
   return messenger.showSnackBar(
     SnackBar(
-      content: Text(message),
+      content: Builder(
+        builder: (context) => Text(localizedText(message, context.l10n)),
+      ),
       duration:
           duration ??
           (actionLabel == null

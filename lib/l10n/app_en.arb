@@ -1,5 +1,28 @@
 {
   "@@locale": "en",
+  "v2FxDisplayModeTitle": "Multi-currency display",
+  "v2FxModeConvertedWithOriginal": "Converted + original",
+  "v2FxModeConvertedOnly": "Converted only",
+  "v2FxModeOriginalOnly": "Original currency only",
+  "v2FxAutoUpdate": "Auto-update on launch",
+  "v2FxRefreshNow": "Refresh rates",
+  "v2FxRefreshing": "Updating rates…",
+  "v2FxUpdated": "Public rates updated",
+  "v2FxRefreshFailed": "Failed to update rates; kept cached values",
+  "v2FxRefreshFailedNoCache": "Failed to fetch rates; no cached rates available",
+  "v2FxSavedReloadFailed": "Rates were saved, but reloading failed. Tap Retry.",
+  "v2FxDiscardDraftConfirm": "You have unsaved manual rate edits. Refreshing will replace them with public rates. Continue?",
+  "v2FxSaveConflictConfirm": "Rates changed while you were editing. Saving will overwrite the latest rates with this form. Continue?",
+  "v2FxOverviewSource": "{source} · {date}",
+  "@v2FxOverviewSource": {"placeholders":{"source":{"type":"String"},"date":{"type":"String"}}},
+  "v2FxSourcePublic": "Public rates",
+  "v2FxSourceManual": "Manual rates",
+  "v2FxSourceNone": "No rates yet",
+  "v2FxStatusLine": "{source} · {date}",
+  "@v2FxStatusLine": {"placeholders":{"source":{"type":"String"},"date":{"type":"String"}}},
+  "v2FxManualOverride": "Edit rates manually",
+  "v2FxRatesPreview": "Current rates (to CNY)",
+  "v2FxNotConfiguredShort": "Tap Refresh rates to fetch all 10 currencies",
   "r25RowMonthly": "/mo",
   "r25RowToday": "Today",
   "r25RowTomorrow": "Tomorrow",
@@ -42,7 +65,7 @@
   "@r22ListNext": {"placeholders":{"date":{"type":"String"}}},
   "r22ListViewAll": "View all",
   "r22ListOther": "Later dates and metered servers are in All.",
-  "r22DetailNotifications": "Notifications & Reminders",
+  "r22DetailNotifications": "Notifications",
   "r22DetailDenied": "Notifications not allowed",
   "r22DetailCoverage": "Scheduled: {scheduled} · Not covered: {uncovered}",
   "@r22DetailCoverage": {"placeholders": {"scheduled": {"type": "int"}, "uncovered": {"type": "int"}}},
@@ -301,7 +324,7 @@
   "backupSelectionCancelled": "Backup selection canceled.",
   "backupReadInvalid": "Couldn’t read or validate the file. Choose a complete version 1 or 2 JSON ledger backup no larger than 10 MiB. Existing data is unchanged.",
   "restoreEmptyLedgerQuestion": "Restore to this empty ledger?",
-  "restoreConfirmation": "{p0}\nOriginal IDs, amounts, and voided payments are kept. Manual reference exchange rates are replaced. Notes, connections, security data, and reminder rules aren’t restored, and reminders for imported servers stay off. Restoring never connects to or renews servers.",
+  "restoreConfirmation": "{p0}\nOriginal IDs, amounts, and voided payments are kept. Reference exchange rates are replaced. Notes, connections, security data, and reminder rules aren’t restored, and reminders for imported servers stay off. Restoring never connects to or renews servers.",
   "confirmRestore": "Restore",
   "ledgerRestored": "Ledger restored. Set up connections and reminders again. No servers were connected.",
   "restoreFailed": "Couldn’t restore. Existing data is unchanged. Only empty ledgers can be restored. Choose the backup and check it again.",
@@ -309,7 +332,7 @@
   "backupCounts": "Servers: {p0} · Groups: {p1}\nPayments (including voided): {p2} · Service periods: {p3}",
   "ledgerBackupRestore": "Ledger Backup & Restore",
   "plainJsonVersion": "Unencrypted JSON · Format v2",
-  "backupContentsWarning": "Includes server names, providers, addresses, regions, purposes, operating systems, specifications, hardware details, groups, amounts, dates, payments, and manual exchange rates. The file is unencrypted: store it safely and share it only with trusted destinations. Anything sensitive you typed into these fields is exported too.",
+  "backupContentsWarning": "Includes server names, providers, addresses, regions, purposes, operating systems, specifications, hardware details, groups, amounts, dates, payments, and reference exchange rates. The file is unencrypted: store it safely and share it only with trusted destinations. Anything sensitive you typed into these fields is exported too.",
   "notIncluded": "Not included:",
   "generateBackupPreview": "Preview Export",
   "exportPreview": "Export preview",
@@ -320,7 +343,7 @@
   "chooseJsonPreviewRestore": "Choose Backup File",
   "restorePreview": "Restore preview",
   "backupTime": "Backup time: {p0}",
-  "restoreContentsHelp": "Only ledger records and manual rates are restored. The items listed above aren’t in the backup.",
+  "restoreContentsHelp": "Only ledger records and reference rates are restored. The items listed above aren’t in the backup.",
   "restoreToEmptyLedger": "Restore to Empty Ledger",
   "appearance": "Appearance",
   "followSystem": "Follow system",
@@ -330,7 +353,7 @@
   "r11AppSlogan": "Know every VPS at a glance",
   "manageGroups": "Manage Groups",
   "archivedRecords": "Archived Records",
-  "currenciesReferenceRates": "Currencies & Reference Rates",
+  "currenciesReferenceRates": "Currency & Rates",
   "notSet": "Not set",
   "backupExclusionsSummary": "Excludes credentials and host trust · Unencrypted JSON",
   "about": "About",
@@ -394,8 +417,8 @@
   "financeFuturePeriod": "Future period",
   "financeEndedPeriod": "Ended period",
   "financeCurrentPeriod": "Current period",
-  "financeFxTitle": "Currencies & Reference Rates",
-  "financeFxScope": "Manual rates are for estimates only. No live rates are fetched.",
+  "financeFxTitle": "Currency & Rates",
+  "financeFxScope": "Use public rates or enter reference rates manually. You can turn off automatic updates on launch. Conversions are estimates and never change your original records.",
   "financeDisplayCurrency": "Currency for totals",
   "financeUsdRate": "1 USD in CNY",
   "financeEurRate": "1 EUR in CNY",
@@ -745,7 +768,7 @@
       }
     }
   },
-  "financeFxSource": "Manual exchange rate · {date} · Not a live quote",
+  "financeFxSource": "Reference rate · {date} · Not a live quote",
   "@financeFxSource": {
     "placeholders": {
       "date": {
@@ -881,7 +904,7 @@
       }
     }
   },
-  "financeFxOverview": "Manual rates · {date}",
+  "financeFxOverview": "Reference rates · {date}",
   "@financeFxOverview": {
     "placeholders": {
       "date": {
@@ -2948,7 +2971,7 @@
   "r11AboutLicense": "License",
   "r11AboutOpenSource": "Open-Source Components",
   "r11AboutRepoCopied": "Source code link copied",
-  "r11AboutFootnote": "Free and open source. No ads, no purchases, no account. Your ledger stays on this device. The app downloads the public provider directory, and connects over the network only when you start an SSH, SFTP, or TCP connection.",
+  "r11AboutFootnote": "Free and open source. No ads, no purchases, no account. Your ledger stays on this device. The app can download the public provider directory and exchange rates. You can turn off launch updates for either. You can also enter rates manually. Conversions never change your original records. Only you can start SSH, SFTP, or TCP connections.",
   "r11AboutTrademark": "Provider names and logos belong to their owners and are used for identification only.",
   "r11ChangelogUnavailable": "Couldn’t load the changelog.",
   "r11LicenseUnavailable": "Couldn’t load the license text.",
@@ -2978,12 +3001,12 @@
   "r11OssAboutLocalAuth": "Face ID, fingerprint and passcode checks",
   "r11OssAboutDartssh2": "SSH and SFTP client",
   "r11OssAboutXterm": "Terminal view",
-  "r11OssAboutCrypto": "Hashes and digests",
+  "r11OssAboutCrypto": "Hashes, digests and backup encryption",
   "r11OssAboutFileSelector": "System file open and save dialogs",
   "r11OssAboutTimezone": "Time zone database",
   "r11OssAboutFlutterTimezone": "Reads the device time zone",
   "r11OssAboutSharePlus": "System share sheet",
-  "r11OssAboutHttp": "Downloads the provider directory",
+  "r11OssAboutHttp": "Downloads the provider directory and public exchange rates",
   "r11OssAboutXml": "XML parsing",
   "r11OssAboutLocalNotifications": "Local notifications for expiry reminders",
   "r11OssAboutDejaVu": "Terminal monospace font",
@@ -3192,6 +3215,261 @@
     "placeholders": {
       "p0": {
         "type": "int"
+      }
+    }
+  },
+  "v2TabLedger": "Ledger",
+  "v2TabOps": "Ops",
+  "v2NavManage": "Manage",
+  "v2NavReminders": "Reminders",
+  "v2FilterViewFlat": "Flat",
+  "v2FilterViewGrouped": "Grouped",
+  "v2FilterDueSchedule": "Schedule",
+  "v2FilterAllTags": "All tags",
+  "v2FilterTag": "Tag",
+  "v2ClearDemo": "Clear demo data",
+  "v2ClearDemoTitle": "Clear demo data?",
+  "v2ClearDemoMessage": "Removes all demo servers and auto-created empty demo groups. Real records and user-created groups stay untouched.",
+  "v2ClearDemoDone": "Demo data cleared",
+  "v2ArchivePermanentDelete": "Delete permanently",
+  "v2ArchiveDeleteTitle": "Permanently delete \"{name}\"?",
+  "@v2ArchiveDeleteTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "v2ArchiveDeleteMessage": "Permanently removes this local record, its payments, reminders, and SSH configuration. Cannot be undone. Remote service and billing are unaffected.",
+  "v2ArchiveDeleted": "Permanently deleted",
+  "v2SmartAddressLabel": "Primary address",
+  "v2SmartAddressHint": "Auto-detects IPv4, IPv6, or hostname",
+  "v2MoreAddresses": "All addresses (IPv4 / IPv6 / Hostname)",
+  "v2PanelUrlLabel": "Provider panel URL",
+  "v2PanelUrlHint": "https://panel.example.com",
+  "v2PanelUrlInvalid": "Enter a valid http:// or https:// URL",
+  "v2PanelUrlCopy": "Copy panel URL",
+  "v2PanelUrlCopied": "Panel URL copied",
+  "v2TagsLabel": "Tags",
+  "v2TagsHint": "Comma-separated, e.g. CN2, Web, Core",
+  "v2HardwareSpecs": "Hardware Specs",
+  "v2DirectSsh": "SSH",
+  "v2CustomConnect": "Custom connect",
+  "v2QuickConnect": "Quick connect",
+  "v2OpsQuickActions": "Quick Tools",
+  "v2OpsPinnedServers": "Quick Launch",
+  "v2OpsSecurityHub": "Connection & Security",
+  "v2OpsSftpConnect": "Standalone SFTP",
+  "v2OpsSftpHint": "Browse or edit files on any SSH server",
+  "v2OpsNoConfiguredServers": "No SSH-configured servers yet",
+  "v2OpsNoConfiguredHint": "Configure SSH in a server detail page for one-tap launch",
+  "v2OpsHostTrustCount": "{count} trusted hosts",
+  "@v2OpsHostTrustCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2OpsCredentialCount": "{count} credentials",
+  "@v2OpsCredentialCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2OpsProxyCount": "{count} proxies",
+  "@v2OpsProxyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2SshSaveToServer": "Save changes to this server''s SSH config",
+  "v2SshNewCredential": "Create new credential…",
+  "v2TerminalDisconnectedBanner": "Disconnected: {reason}",
+  "@v2TerminalDisconnectedBanner": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "v2TerminalReconnect": "Reconnect",
+  "v2TerminalFontSize": "Terminal font size",
+  "v2TerminalFontSizeValue": "{size} pt",
+  "@v2TerminalFontSizeValue": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "v2TerminalPreferences": "Terminal Display",
+  "v2TerminalPreferencesSubtitle": "Color scheme, font size & smart highlight",
+  "v2SnippetTrayTitle": "Snippets & Draft",
+  "v2SnippetQuickInsert": "Load to draft",
+  "v2PowerSheetTitle": "Power Control · {action}",
+  "@v2PowerSheetTitle": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "v2PowerConfirmNameHint": "Type \"{target}\" to confirm",
+  "@v2PowerConfirmNameHint": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "v2PowerTargetServer": "Target server",
+  "v2PowerTargetEndpoint": "Endpoint",
+  "v2PowerCommandPreview": "Command",
+  "v2SftpBookmarks": "Bookmarks",
+  "v2SftpBookmarkAdd": "Bookmark folder",
+  "v2SftpBookmarkRemove": "Remove bookmark",
+  "v2SftpMultiSelect": "Select",
+  "v2SftpSelectedCount": "{count} selected",
+  "@v2SftpSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2SftpBatchDelete": "Delete selected",
+  "v2SftpBatchDeleteConfirm": "Permanently delete {count} selected remote items?",
+  "@v2SftpBatchDeleteConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2LedgerTabOverview": "Overview",
+  "v2LedgerTabCalendar": "Calendar",
+  "v2LedgerTabPayments": "Payments",
+  "v2LedgerTabValuation": "Valuation",
+  "v2LedgerHealthIssues": "{count} items need attention",
+  "@v2LedgerHealthIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2PayConfirmButton": "Record paid · extend to {date}",
+  "@v2PayConfirmButton": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "v2PayFillReference": "Fill list price {amount}",
+  "@v2PayFillReference": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "v2PayShowVoided": "Show voided",
+  "v2CalcLiveTitle": "Live Residual Value",
+  "v2CalcTabBasic": "Valuation",
+  "v2CalcTabTransfer": "Transfer Quote",
+  "v2CalcHintEnterPrice": "Enter renewal price for instant valuation",
+  "v2FxOtherCurrencies": "Additional currency rates (to CNY)",
+  "v2FxCurrencyRate": "1 {currency} in CNY",
+  "@v2FxCurrencyRate": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "v2ReminderDefaultTitle": "Default Reminder Template",
+  "v2ReminderDefaultSubtitle": "Auto-applied to new prepaid servers",
+  "v2ReminderBatchOn": "Enable all",
+  "v2ReminderBatchOff": "Disable all",
+  "v2ReminderServerList": "Per-server Reminders",
+  "v2BackupModePlain": "Plain JSON",
+  "v2BackupModeEncrypted": "Encrypted",
+  "v2BackupPassword": "Passphrase",
+  "v2BackupPasswordConfirm": "Confirm passphrase",
+  "v2BackupPasswordMismatch": "Passphrases do not match",
+  "v2BackupPasswordTooShort": "Passphrase must be at least 6 characters",
+  "v2BackupEnterPassword": "Enter decryption passphrase",
+  "v2BackupWrongPassword": "Wrong passphrase or corrupted file",
+  "v2BackupIncludeTitle": "Optional data (never includes secrets)",
+  "v2BackupIncludeNotes": "Server & payment notes",
+  "v2BackupIncludeSnippets": "Command snippets",
+  "v2BackupIncludeSsh": "SSH configs & panel URLs (host/port/user/URL)",
+  "v2BackupIncludeReminders": "Reminder rules",
+  "v2BackupIncludePrefs": "App preferences & SFTP bookmarks (remote paths)",
+  "v2BackupRestoreMode": "Restore Mode",
+  "v2BackupRestoreEmpty": "Empty only",
+  "v2BackupRestoreMerge": "Merge",
+  "v2BackupRestoreOverwrite": "Overwrite",
+  "v2BackupRestoreOverwriteConfirm": "Replaces all current local ledger records with this backup. Saved credentials stay untouched. Cannot be undone.",
+  "v2BackupRestoreMerged": "Merged {inserted} records ({skipped} skipped due to duplicates or conflicts)",
+  "@v2BackupRestoreMerged": {
+    "placeholders": {
+      "inserted": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "v2BackupHelpTitle": "Backup Security Scope",
+  "v2HelpInfoTitle": "Details",
+  "v2Copy": "Copy",
+  "v2Copied": "Copied",
+  "v2Open": "Open",
+  "v2Close": "Close",
+  "v2Edit": "Edit",
+  "v2Done": "Done",
+  "v2HostKeyFiltered": "This server''s host trust",
+  "v2HostKeyShowAll": "Show all trusted hosts",
+  "v2CalendarToday": "Today",
+  "v2CalendarOverdueBanner": "{count, plural, =1{1 server overdue or due today} other{{count} servers overdue or due today}}",
+  "@v2CalendarOverdueBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2PayRecordQuick": "Record",
+  "v2PayPeriodSummary": "{period} · {count, plural, =0{No payments} =1{1 payment} other{{count} payments}}",
+  "@v2PayPeriodSummary": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "v2CalcMoreDates": "More dates (start / as-of)",
+  "v2CalcTransferExpand": "Transfer quote & fee simulator",
+  "v2CalcTransferHint": "Estimate buyer total & seller net by offer, premium or discount",
+  "v2CalcQuoteCurrencyReset": "Display currency changed from {from} to {to}. Previous quote amount was cleared; re-enter in {to}.",
+  "@v2CalcQuoteCurrencyReset": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
       }
     }
   }

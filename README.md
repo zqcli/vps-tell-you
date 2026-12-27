@@ -8,7 +8,7 @@
 
 **本地优先的个人 VPS 台账：记账、到期提醒，顺手 SSH / SFTP。**
 
-[![版本](https://img.shields.io/badge/version-0.9.0-blue)](CHANGELOG.md)
+[![版本](https://img.shields.io/badge/version-0.9.1-blue)](CHANGELOG.md)
 [![Release](https://img.shields.io/github/v/release/zqcli/vps-tell-you)](https://github.com/zqcli/vps-tell-you/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/zqcli/vps-tell-you/ci.yml?branch=dev&label=CI)](https://github.com/zqcli/vps-tell-you/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -19,7 +19,7 @@
 
 </div>
 
-> 本页图片来自上一版界面；0.9.0 候选的实际验证范围见 [状态记录](docs/STATUS.md)。
+> 本页图片来自早期界面；当前版本更新说明见 [更新记录](CHANGELOG.md)。
 
 ## 为什么做它
 
@@ -127,16 +127,16 @@
 - **主机公钥变化会阻止连接**，必须重新核实后才能继续。
 - **代理密码同样只在安全存储里，不进备份；** 代理只作用于你主动发起的 SSH / SFTP / TCP 连接，失败时不会悄悄改为直连。
 - **错误详情只存在内存中**，复制前已去除密码、口令、私钥和代理凭据，不写入数据库、日志或导出。
-- **JSON 备份没有加密，但也不含任何凭据或代理。** 其中的名称、地址、费用等是明文，请妥善保存。
+- **备份支持本机口令加密或纯文本 JSON，且绝不含任何凭据或代理。** 若选择纯文本导出，其中的名称、地址、费用等为明文，请妥善保存。
 - **归档不等于取消。** 在应用里归档服务器，不会取消厂商的服务，也不会停止扣费。
 - **付款只是记账。** 应用不会向任何人付款。
-- **估值与汇率仅供参考。** 剩余价值和汇率由你手动填写的数据计算，不是报价。
+- **估值与汇率仅供参考。** 剩余价值和汇率基于公开参考汇率或你手动填写的数据计算，不是实时报价。
 
 完整边界见 [开发者指南](docs/DEVELOPMENT.md) 与 Wiki 的「安全与隐私」页。
 
 ## 安装
 
-本分支为 **0.9.0 开发版（未发布）**，包含到期视图、服务器目录与分组记账改进（见 [更新记录](CHANGELOG.md)）。从源码构建请使用 Flutter 3.47.6（stable）。
+当前版本为 **0.9.1+1**（见 [更新记录](CHANGELOG.md)）。从源码构建请使用 Flutter 3.47.6（stable）。
 
 ```sh
 git clone https://github.com/zqcli/vps-tell-you.git

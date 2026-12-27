@@ -1,13 +1,13 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
+import 'package:vps_tell_you/core/ui/ui.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
@@ -109,15 +109,18 @@ void main() {
             );
             await tester.pumpAndSettle();
             final all = find.text('${locale == 'en' ? 'All' : '全部'} $total');
-            final due = find.text(locale == 'en' ? 'Due' : '到期');
+            final due = find.text(locale == 'en' ? 'Schedule' : '到期日程');
             final favorites = find.text(
               '${locale == 'en' ? 'Favorites' : '常用'} $favoriteCount',
             );
-            final control = find.byType(
-              CupertinoSlidingSegmentedControl<ServerFilter>,
-            );
+            final control = find.byType(AppFilterBar);
+            Future<void> reveal(Finder text) async {
+              await tester.ensureVisible(text);
+              await tester.pumpAndSettle();
+            }
 
-            void expectWhole(Finder text) {
+            Future<void> expectWhole(Finder text) async {
+              await reveal(text);
               expect(text, findsOneWidget);
               final paragraph = tester.renderObject<RenderParagraph>(text);
               if (boldText) {
@@ -127,8 +130,7 @@ void main() {
               expect(
                 paragraph.size.height + 0.1,
                 greaterThanOrEqualTo(paragraph.textSize.height),
-                reason:
-                    'the segmented control must allocate full wrapped height',
+                reason: 'the filter bar must allocate full wrapped height',
               );
               final rect = tester.getRect(text);
               final bounds = tester.getRect(control);
@@ -138,7 +140,8 @@ void main() {
               expect(rect.bottom, lessThanOrEqualTo(bounds.bottom));
             }
 
-            void expectSelection(Finder text, bool selected) {
+            Future<void> expectSelection(Finder text, bool selected) async {
+              await reveal(text);
               final node = tester.getSemantics(text).getSemanticsData();
               expect(node.label, tester.widget<Text>(text).data);
               expect(node.flagsCollection.isButton, isTrue);
@@ -171,65 +174,47 @@ void main() {
                 greaterThan(widths[FontWeight.w600]!),
               );
             }
-            expectWhole(due);
-            expectWhole(all);
-            expectWhole(favorites);
-            if (locale == 'en' &&
-                width == 390 &&
-                fontPath == '/Library/Fonts/Arial Unicode.ttf') {
-              final categoryRect = tester.getRect(control);
-              final sortRect = tester.getRect(
-                find.byKey(const ValueKey('server-sort')),
-              );
-              if (scale == 1 && total == 4) {
-                expect(sortRect.top, lessThan(categoryRect.bottom));
-              } else {
-                expect(sortRect.top, greaterThanOrEqualTo(categoryRect.bottom));
-              }
-            }
-            expectSelection(all, true);
-            expectSelection(favorites, false);
+            await expectWhole(due);
+            await expectWhole(all);
+            await expectWhole(favorites);
+            final sortRect = tester.getRect(
+              find.byKey(const ValueKey('server-sort')),
+            );
+            expect(
+              sortRect.center.dy,
+              closeTo(tester.getCenter(control).dy, 0.1),
+            );
+            await expectSelection(all, true);
+            await expectSelection(favorites, false);
             await tester.tap(favorites);
             await tester.pumpAndSettle();
             expect(ledger.listState.filter, ServerFilter.favorites);
-            expectWhole(all);
-            expectWhole(favorites);
-            expectSelection(all, false);
-            expectSelection(favorites, true);
+            await expectWhole(all);
+            await expectWhole(favorites);
+            await expectSelection(all, false);
+            await expectSelection(favorites, true);
+            await reveal(all);
             final allNode = tester.getSemantics(all);
             allNode.owner!.performAction(allNode.id, ui.SemanticsAction.tap);
             await tester.pumpAndSettle();
             expect(ledger.listState.filter, ServerFilter.all);
-            expectSelection(all, true);
-            expectSelection(favorites, false);
+            await expectSelection(all, true);
+            await expectSelection(favorites, false);
 
+            await reveal(due);
             await tester.tap(due);
             await tester.pumpAndSettle();
-            expect(
-              tester
-                  .widget<CupertinoSlidingSegmentedControl<ServerFilter>>(
-                    control,
-                  )
-                  .groupValue,
-              ServerFilter.pending,
-            );
-            expectSelection(due, true);
-            expectSelection(all, false);
-            expectSelection(favorites, false);
+            expect(ledger.listState.filter, ServerFilter.pending);
+            await expectSelection(due, true);
+            await expectSelection(all, false);
+            await expectSelection(favorites, false);
 
             ledger.listState.updateFilters(category: ServerFilter.all);
             ledger.listState.setGroup('');
             await tester.pumpAndSettle();
-            expect(
-              tester
-                  .widget<CupertinoSlidingSegmentedControl<ServerFilter>>(
-                    control,
-                  )
-                  .groupValue,
-              ServerFilter.all,
-            );
-            expectSelection(all, true);
-            expectSelection(favorites, false);
+            expect(ledger.listState.filter, ServerFilter.all);
+            await expectSelection(all, true);
+            await expectSelection(favorites, false);
             await tester.tap(favorites);
             await tester.pumpAndSettle();
             expect(ledger.listState.groupFilter, '');

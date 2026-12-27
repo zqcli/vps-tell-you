@@ -5,14 +5,21 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/cupertino.dart' show CupertinoAlertDialog;
+import 'package:flutter/cupertino.dart'
+    show
+        CupertinoAlertDialog,
+        CupertinoActionSheetAction,
+        CupertinoDialogAction;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
 import 'package:vps_tell_you/core/ui/ui.dart';
+import 'package:vps_tell_you/connections/snippet.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
+import 'package:vps_tell_you/data/backup_crypto.dart';
+import 'package:vps_tell_you/security/security_models.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
 import 'package:vps_tell_you/settings/backup_page.dart';
 
@@ -77,7 +84,7 @@ class MisreportedBackupFile extends XFile {
   Future<int> length() async => 0;
   @override
   Stream<Uint8List> openRead([int? start, int? end]) async* {
-    yield Uint8List(LedgerBackupSnapshot.maxBytes);
+    yield Uint8List(BackupCrypto.maxEnvelopeBytes);
     yield Uint8List(1);
     throw StateError('reader must stop before consuming more input');
   }
@@ -265,7 +272,22 @@ void main() {
       'restore previews counts, cancellation is read-only, confirmation restores',
       (tester) async {
         await mount(tester);
+        expect(find.text('明文 JSON'), findsOneWidget);
+        expect(find.text('口令加密'), findsOneWidget);
+        expect(
+          tester
+              .widget<AppSubTabs<BackupRestoreMode>>(
+                find.byType(AppSubTabs<BackupRestoreMode>),
+              )
+              .options
+              .keys,
+          containsAll(BackupRestoreMode.values),
+        );
+        await tester.tap(find.byType(AppHelpButton));
+        await tester.pumpAndSettle();
         expect(find.textContaining('文件未加密'), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
         await tap(tester, '选择 JSON 并预览恢复');
         expect(find.text('恢复预览'), findsOneWidget);
         expect(controller.records, isEmpty);
@@ -303,6 +325,73 @@ void main() {
         expect(controller.groups.single.name, 'Existing');
       },
     );
+    testWidgets(
+      'encrypted export validates both hidden passphrase fields before preview',
+      (tester) async {
+        await mount(tester);
+        await tap(tester, '口令加密');
+        final fields = find.byType(EditableText);
+        expect(fields, findsNWidgets(2));
+        for (final field in tester.widgetList<EditableText>(fields)) {
+          expect(field.obscureText, isTrue);
+        }
+        await tap(tester, '生成导出预览');
+        expect(find.text('口令至少需要 6 位字符'), findsOneWidget);
+        await tester.enterText(fields.first, 'sample-a');
+        await tester.enterText(fields.last, 'sample-b');
+        await tap(tester, '生成导出预览');
+        expect(find.text('两次输入的口令不一致'), findsOneWidget);
+        expect(find.text('导出预览'), findsNothing);
+        await tester.enterText(fields.last, 'sample-a');
+        await tap(tester, '生成导出预览');
+        expect(find.text('导出预览'), findsOneWidget);
+        expect(transfer.saves, 0);
+        expect(transfer.shares, 0);
+        expect(tester.takeException(), isNull);
+      },
+    );
+    testWidgets(
+      'merge preserves local rows; overwrite requires destructive confirmation',
+      (tester) async {
+        await target.saveGroup('Existing');
+        await controller.refresh();
+        await mount(tester);
+        for (final mode in ['合并导入', '清空覆盖']) {
+          await tap(tester, mode);
+          await tap(tester, '选择 JSON 并预览恢复');
+          final restore = find.widgetWithText(AppButton, mode);
+          await tester.ensureVisible(restore);
+          await tester.pumpAndSettle();
+          await tester.tap(restore);
+          await tester.pumpAndSettle();
+          expect(controller.groups.single.name, 'Existing');
+          if (mode == '合并导入') {
+            expect(find.text('恢复到当前空台账？'), findsNothing);
+            await tester.tap(find.widgetWithText(CupertinoDialogAction, mode));
+            await tester.pumpAndSettle();
+            expect(controller.groups.single.name, 'Existing');
+            expect(find.textContaining('已合并导入'), findsOneWidget);
+          } else {
+            final confirm = find.widgetWithText(
+              CupertinoActionSheetAction,
+              mode,
+            );
+            expect(
+              tester
+                  .widget<CupertinoActionSheetAction>(confirm)
+                  .isDestructiveAction,
+              isTrue,
+            );
+            expect(find.textContaining('操作不可撤销'), findsOneWidget);
+            await tester.tap(confirm);
+            await tester.pumpAndSettle();
+            expect(controller.groups, isEmpty);
+          }
+          expect(controller.records.single.id, 'server');
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
     testWidgets('desktop export requires separate preview and explicit save', (
       tester,
     ) async {
@@ -328,6 +417,112 @@ void main() {
         expect(find.text('导出预览'), findsOneWidget);
         expect(find.text('已取消分享，备份预览仍保留。'), findsOneWidget);
         expect(find.textContaining('备份已保存'), findsNothing);
+      },
+    );
+    testWidgets(
+      'overwrite preview and confirmation disclose clearing local snippets when backup has empty snippets list',
+      (tester) async {
+        await target.saveSnippet(
+          const CommandSnippet(
+            id: 'local-snip',
+            name: 'Local cmd',
+            content: 'uptime',
+          ),
+          isNew: true,
+        );
+        await controller.refresh();
+        final emptySnippetsBackup = await source.exportLedgerBackup(
+          includeSnippets: true,
+        );
+        transfer.source = emptySnippetsBackup.encode();
+        await mount(tester);
+        await tap(tester, '清空覆盖');
+        await tap(tester, '选择 JSON 并预览恢复');
+        expect(find.textContaining('1 → 0'), findsOneWidget);
+        final restoreBtn = find.widgetWithText(AppButton, '清空覆盖');
+        await tester.ensureVisible(restoreBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(restoreBtn);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('1 → 0'), findsWidgets);
+        await tester.tap(
+          find.widgetWithText(CupertinoActionSheetAction, '清空覆盖'),
+        );
+        await tester.pumpAndSettle();
+        expect(await target.snippets(), isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+    testWidgets(
+      'overwrite with default backup discloses clearing local SSH configs, reminders, and SFTP bookmarks',
+      (tester) async {
+        await target.saveServer(backupServer(id: 'local-srv'), isNew: true);
+        await target.saveSshConfiguration(
+          const SshConfiguration(
+            serverId: 'local-srv',
+            host: '198.51.100.10',
+            port: 22,
+            username: 'root',
+          ),
+        );
+        final existingRule = (await target.reminderRules()).single;
+        await target.saveReminderRule(
+          existingRule.copyWith(enabled: true, leadDays: const [7]),
+        );
+        await controller.refresh();
+        await controller.addSftpBookmark('local-srv', '/var/log');
+        final defaultBackup = await source.exportLedgerBackup();
+        transfer.source = defaultBackup.encode();
+        await mount(tester);
+        await tap(tester, '清空覆盖');
+        await tap(tester, '选择 JSON 并预览恢复');
+        expect(find.textContaining('1 → 0'), findsOneWidget);
+        expect(find.textContaining('SSH'), findsWidgets);
+        expect(find.textContaining('提醒'), findsWidgets);
+        expect(find.textContaining('书签'), findsWidgets);
+        final restoreBtn = find.widgetWithText(AppButton, '清空覆盖');
+        await tester.ensureVisible(restoreBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(restoreBtn);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('1 → 0'), findsWidgets);
+        await tester.tap(
+          find.widgetWithText(CupertinoActionSheetAction, '清空覆盖'),
+        );
+        await tester.pumpAndSettle();
+        expect(await target.sshConfigurations(), isEmpty);
+        expect(controller.sftpBookmarks('local-srv'), isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+    testWidgets(
+      'overwrite with preferences backup without bookmarks still discloses exact bookmark count cleared',
+      (tester) async {
+        await target.saveServer(backupServer(id: 'local-srv'), isNew: true);
+        await controller.refresh();
+        await controller.addSftpBookmark('local-srv', '/var/log');
+        await controller.addSftpBookmark('local-srv', '/etc/nginx');
+        await source.setPreference('terminal_font_size', '15');
+        final prefOnlyBackup = await source.exportLedgerBackup(
+          includePreferences: true,
+        );
+        transfer.source = prefOnlyBackup.encode();
+        await mount(tester);
+        await tap(tester, '清空覆盖');
+        await tap(tester, '选择 JSON 并预览恢复');
+        expect(find.textContaining('2 → 0'), findsOneWidget);
+        final restoreBtn = find.widgetWithText(AppButton, '清空覆盖');
+        await tester.ensureVisible(restoreBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(restoreBtn);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('2 → 0'), findsWidgets);
+        await tester.tap(
+          find.widgetWithText(CupertinoActionSheetAction, '清空覆盖'),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.sftpBookmarks('local-srv'), isEmpty);
+        expect(tester.takeException(), isNull);
       },
     );
   });

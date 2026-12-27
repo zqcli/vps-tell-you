@@ -9,7 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vps_tell_you/app.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
-import 'package:vps_tell_you/core/ui/ui.dart' show AppDateBlock, AppSection;
+import 'package:vps_tell_you/core/ui/ui.dart';
+import 'package:vps_tell_you/finance/finance_snapshot.dart';
 import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/finance/finance_cards.dart';
@@ -224,56 +225,78 @@ void main() {
     });
   }
 
-  Future<Color> backgroundPixel(WidgetTester tester, Finder target) async {
-    final boundary = tester.renderObject<RenderRepaintBoundary>(
-      find.byKey(const ValueKey('finance-summary-evidence')),
-    );
-    final position = boundary.globalToLocal(
-      tester.getTopRight(target) + const Offset(-2, 3),
-    );
-    return (await tester.runAsync(() async {
-      final image = await boundary.toImage();
-      final bytes = (await image.toByteData(
-        format: ui.ImageByteFormat.rawRgba,
-      ))!;
-      final offset =
-          (position.dy.floor() * image.width + position.dx.floor()) * 4;
-      final color = Color.fromARGB(
-        bytes.getUint8(offset + 3),
-        bytes.getUint8(offset),
-        bytes.getUint8(offset + 1),
-        bytes.getUint8(offset + 2),
-      );
-      image.dispose();
-      return color;
-    }))!;
+  Finder keyed(String key) => find.byKey(ValueKey(key));
+  Finder metric(String label) =>
+      find.descendant(of: summary, matching: find.text(label));
+  Finder shortcut(String label) => find
+      .ancestor(
+        of: find.descendant(
+          of: find.byType(AppMetricStrip),
+          matching: find.textContaining(label),
+        ),
+        matching: find.byType(InkWell),
+      )
+      .first;
+  Finder note(String label, String coverage) => find.descendant(
+    of: summary,
+    matching: find.textContaining('$label · $coverage'),
+  );
+  Finder slice(String name) => find.ancestor(
+    of: find.textContaining(name),
+    matching: find.byType(AppRow),
+  );
+  Future<void> press(WidgetTester tester, Finder target) async {
+    await reveal(tester, target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
   }
 
-  /// The monthly amount sits on the page; review actions use a surface.
-  void checkColors(WidgetTester tester, Brightness brightness) {
-    final p = AppPalette.of(brightness);
-    expect(tester.widget(summary), isA<Padding>());
-    final totals = tester.widgetList<FinanceTotalView>(
-      find.descendant(of: summary, matching: find.byType(FinanceTotalView)),
+  Future<void> revealRate(WidgetTester tester, String id) async {
+    final field = keyed(id);
+    await tester.scrollUntilVisible(
+      field,
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(FxPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
-    expect(totals.map((total) => total.layout), [FinanceTotalLayout.hero]);
-    for (final element
-        in find
-            .descendant(of: summary, matching: find.byType(Text))
-            .evaluate()) {
-      final widget = element.widget as Text;
-      final style = DefaultTextStyle.of(element).style.merge(widget.style);
-      final background =
-          element.findAncestorWidgetOfExactType<AppSection>() != null
-          ? p.surface
-          : p.bg;
-      expect(
-        _contrast(style.color!, background),
-        greaterThanOrEqualTo(4.5),
-        reason: widget.data,
-      );
-      expect(widget.maxLines, isNull);
-      expect(widget.overflow, isNull);
+    await tester.pumpAndSettle();
+    expect(field.hitTestable(), findsOneWidget);
+  }
+
+  Future<void> back(WidgetTester tester) async {
+    await tester.tap(keyed('app-nav-back').hitTestable());
+    await tester.pumpAndSettle();
+  }
+
+  void checkColors(WidgetTester tester, Brightness brightness) {
+    final palette = AppPalette.of(brightness);
+    expect(tester.widget(summary), isA<AppHeroCard>());
+    final card = tester
+        .widgetList<Container>(
+          find.descendant(of: summary, matching: find.byType(Container)),
+        )
+        .map((w) => w.decoration)
+        .whereType<BoxDecoration>()
+        .firstWhere((d) => d.gradient != null);
+    expect(card.gradient!.colors, [palette.heroBg, palette.heroBgEnd]);
+    expect(
+      tester.widget<Text>(keyed('metric-monthly')).style!.color,
+      palette.heroFg,
+    );
+    for (final text in tester.widgetList<Text>(
+      find.descendant(of: summary, matching: find.byType(Text)),
+    )) {
+      for (final bg in card.gradient!.colors) {
+        expect(
+          _contrast(Color.alphaBlend(text.style!.color!, bg), bg),
+          greaterThanOrEqualTo(4.5),
+          reason: text.data,
+        );
+      }
     }
   }
 
@@ -297,75 +320,74 @@ void main() {
             final monthly = find.byKey(const ValueKey('metric-monthly'));
             await reveal(tester, monthly);
             checkColors(tester, brightness);
-            final total = tester
-                .widget<FinanceTotalView>(
-                  find.descendant(
-                    of: monthly,
-                    matching: find.byType(FinanceTotalView),
-                  ),
-                )
-                .total;
+            final scope = FinanceScope.of(ledger, null);
+            final total = scope.monthly;
             expect(total.formatted, '¥128.00');
-            expect(total.covered, 2);
-            expect(total.total, 4);
-            expect(total.missingFx, 1);
-            expect(total.unknown, 1);
-            // The server-composition entry was removed on purpose: it
-            // duplicated the monthly breakdown.
             expect(
-              find.byKey(const ValueKey('finance-inventory')),
-              findsNothing,
+              (total.covered, total.total, total.missingFx, total.unknown),
+              (2, 4, 1, 1),
             );
-            await reveal(tester, monthly);
-            await capture(tester, '$prefix-monthly');
-            final value = find.byKey(const ValueKey('metric-value'));
-            await reveal(tester, value);
-            final remaining = tester
-                .widget<FinanceTotalView>(
-                  find.descendant(
-                    of: value,
-                    matching: find.byType(FinanceTotalView),
-                  ),
-                )
-                .total;
-            expect(remaining.covered, 1);
-            expect(remaining.unknown, 1);
-            expect(remaining.notApplicable, 1);
-            expect(remaining.missingFx, 1);
+            final remaining = scope.value;
+            expect(metric('${remaining.formatted}*'), findsOneWidget);
+            expect(
+              (
+                remaining.covered,
+                remaining.unknown,
+                remaining.notApplicable,
+                remaining.missingFx,
+              ),
+              (1, 1, 1, 1),
+            );
+            final l10n = AppLocalizations.of(tester.element(summary));
+            expect(find.text(l10n.r22CostIncluded(2, 4)), findsOneWidget);
+            final valueRow = shortcut(l10n.uiFinanceTileRemaining);
+            await reveal(tester, valueRow);
+            expect(
+              find.descendant(
+                of: valueRow,
+                matching: find.text('${remaining.formatted}*'),
+              ),
+              findsOneWidget,
+            );
+            expect(
+              find.descendant(
+                of: valueRow,
+                matching: find.textContaining(l10n.r21FinanceKnownPart),
+              ),
+              findsOneWidget,
+            );
+            final disclosure = note(
+              l10n.uiFinanceTileRemaining,
+              l10n.financeCoverage(1, 4, 1),
+            );
+            await reveal(tester, disclosure);
+            expect(
+              tester.widget<Text>(disclosure).data,
+              contains(
+                l10n.financeOriginalSubtotals(originalSubtotals(remaining)),
+              ),
+            );
             expect(
               tester
-                  .widget<FinanceTotalView>(
-                    find.descendant(
-                      of: value,
-                      matching: find.byType(FinanceTotalView),
-                    ),
-                  )
-                  .layout,
-              FinanceTotalLayout.tile,
+                  .renderObject<RenderParagraph>(disclosure)
+                  .didExceedMaxLines,
+              isFalse,
             );
-            await capture(tester, '$prefix-value');
-
-            for (final destination in [
+            for (final (target, kind) in [
               (monthly, FinanceMetric.monthly),
-              (value, FinanceMetric.value),
+              (valueRow, FinanceMetric.value),
             ]) {
-              await reveal(tester, destination.$1);
-              await tester.tap(destination.$1);
-              await tester.pumpAndSettle();
+              await press(tester, target);
               expect(
                 tester
                     .widget<FinanceDetailPage>(find.byType(FinanceDetailPage))
                     .metric,
-                destination.$2,
+                kind,
               );
-              final back = find
-                  .byKey(const ValueKey('app-nav-back'))
-                  .hitTestable();
-              expect(back, findsOneWidget);
-              await tester.tap(back);
-              await tester.pumpAndSettle();
-              expect(tester.takeException(), isNull);
+              await capture(tester, '$prefix-${kind.name}');
+              await back(tester);
             }
+
             expect((await store.exportLedgerBackup()).encode(), before);
           },
         );
@@ -392,15 +414,19 @@ void main() {
         await ledger.refresh();
         await mount(tester, language: language, brightness: brightness);
         final monthly = find.byKey(const ValueKey('metric-monthly'));
-        final total = tester.widget<FinanceTotalView>(
-          find.descendant(of: monthly, matching: find.byType(FinanceTotalView)),
+        expect(tester.widget<Text>(monthly).data, '¥60.00');
+        expect(FinanceScope.of(ledger, null).monthly.covered, 3);
+        expect(keyed('finance-health-toggle'), findsNothing);
+        await press(
+          tester,
+          find.text(
+            AppLocalizations.of(tester.element(summary)).v2LedgerTabCalendar,
+          ),
         );
-        expect(total.total.formatted, '¥60.00');
-        expect(total.total.covered, 3);
-        expect(find.byKey(const ValueKey('finance-incomplete')), findsNothing);
         for (final id in ['first', 'second', 'third']) {
           final row = find.byKey(ValueKey('finance-renewal-$id'));
-          expect(row, findsOneWidget);
+          await reveal(tester, row);
+          expect(row.hitTestable(), findsOneWidget);
           final date = tester.widget<AppDateBlock>(
             find.descendant(of: row, matching: find.byType(AppDateBlock)),
           );
@@ -418,44 +444,23 @@ void main() {
       await mount(tester, language: language, brightness: Brightness.light);
       final l10n = AppLocalizations.of(tester.element(summary));
       final monthly = find.byKey(const ValueKey('metric-monthly'));
-      final banner = find.byKey(const ValueKey('finance-incomplete'));
+      expect(find.text(l10n.r22CostIncluded(2, 4)), findsOneWidget);
+      expect(metric(l10n.r22CostMetered), findsOneWidget);
       expect(
-        find.descendant(
-          of: monthly,
-          matching: find.textContaining(l10n.r21FinanceKnownPart),
-        ),
+        metric(l10n.financeOriginalSubtotals('CNY 128.00 · EUR 2.00')),
         findsOneWidget,
       );
-      expect(
-        find.descendant(
-          of: summary,
-          matching: find.text(
-            '${l10n.r22CostIncluded(2, 4)} · ${l10n.r22CostMetered}',
-          ),
-        ),
-        findsOneWidget,
-      );
+      expect(tester.widget<Text>(monthly).data, '¥128.00');
+      await press(tester, monthly);
       expect(
         find.text(l10n.financeOriginalSubtotals('CNY 128.00 · EUR 2.00')),
         findsOneWidget,
       );
-      expect(
-        find.descendant(of: banner, matching: find.text(l10n.r22CostData)),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('finance-missing-fx')),
-          matching: find.text(l10n.r22CostFx),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        tester.getTopLeft(banner).dy,
-        lessThan(
-          tester.getTopLeft(find.byKey(const ValueKey('metric-renewals'))).dy,
-        ),
-      );
+      await back(tester);
+      final banner = keyed('finance-fix-data');
+      expect(banner, findsNothing);
+      await press(tester, keyed('finance-health-toggle'));
+      expect(keyed('finance-fix-fx'), findsOneWidget);
       await reveal(tester, banner);
       await tester.tap(banner);
       await tester.pumpAndSettle();
@@ -486,29 +491,33 @@ void main() {
       final before = (await store.exportLedgerBackup()).encode();
       await mount(tester, language: 'zh', brightness: Brightness.light);
       final l10n = AppLocalizations.of(tester.element(summary));
+      expect(find.text(l10n.v2LedgerHealthIssues(3)), findsOneWidget);
+      await press(tester, keyed('finance-health-toggle'));
       for (final (key, count) in [
-        ('finance-incomplete', 1),
-        ('finance-due-review', 2),
-        ('finance-missing-fx', 1),
+        ('finance-fix-data', 1),
+        ('finance-fix-review', 2),
+        ('finance-fix-fx', 1),
       ]) {
         final target = find.byKey(ValueKey(key));
         await reveal(tester, target);
         expect(tester.getSize(target).height, greaterThanOrEqualTo(44));
-        expect(
-          find.descendant(
-            of: target,
-            matching: find.text(l10n.r22CostServers(count)),
-          ),
-          findsOneWidget,
-        );
+        if (key != 'finance-fix-fx') {
+          expect(
+            find.descendant(
+              of: target,
+              matching: find.text(l10n.r22CostServers(count)),
+            ),
+            findsOneWidget,
+          );
+        }
         await tester.tap(target);
         await tester.pumpAndSettle();
-        if (key == 'finance-missing-fx') {
+        if (key == 'finance-fix-fx') {
           expect(find.byType(FxPage), findsOneWidget);
           expect(find.byType(FinanceDetailPage), findsNothing);
           await tester.tap(find.text(l10n.financeCancel));
         } else {
-          final review = key == 'finance-due-review';
+          final review = key == 'finance-fix-review';
           expect(
             find.text('Synthetic due-1'),
             review ? findsOneWidget : findsNothing,
@@ -556,23 +565,17 @@ void main() {
       final before = (await store.exportLedgerBackup()).encode();
       await mount(tester, language: 'zh', brightness: Brightness.light);
       final l10n = AppLocalizations.of(tester.element(summary));
-      final header = find.byKey(const ValueKey('metric-renewals'));
-      expect(
-        find.descendant(of: header, matching: find.text('¥24.68')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: header,
-          matching: find.textContaining(l10n.r22CostEvents(2)),
-        ),
-        findsOneWidget,
-      );
+      expect(metric('¥24.68'), findsOneWidget);
+      expect(FinanceScope.of(ledger, null).renewals.total, 2);
       expect(find.text(l10n.r22CostNoMonthly), findsOneWidget);
+      await press(tester, find.text(l10n.v2LedgerTabCalendar));
+      expect(find.text(l10n.financeForecastMonth(2027, 2, 1)), findsOneWidget);
       expect(
         tester.widget<Text>(find.text(l10n.serverDueToday).first).style!.color,
         AppPalette.light.amber,
       );
+      await press(tester, keyed('calendar-month-1'));
+      expect(find.text(l10n.financeForecastMonth(2027, 3, 1)), findsOneWidget);
       expect(
         tester.widget<Text>(find.text(l10n.r22CostProjected)).style!.color,
         AppPalette.light.text2,
@@ -598,14 +601,20 @@ void main() {
       }
 
       await checkProjection('finance-renewal-monthly-2027-03-01');
-      await tap('metric-renewals');
+      await press(tester, find.text(l10n.v2LedgerTabOverview));
+      await press(tester, metric(l10n.uiServersDueSoon));
+      expect(find.byType(RenewalsPage), findsOneWidget);
+      expect(
+        find.text(l10n.financeTotalAmount('no', '¥24.68', 'CNY')),
+        findsOneWidget,
+      );
       await checkProjection('renewal-monthly-2027-03-01');
       await tester.tap(
         find.byKey(const ValueKey('app-nav-back')).hitTestable(),
       );
       await tester.pumpAndSettle();
-      await tap('forecast-2027-03-01');
-      await tap('forecast-open');
+      await press(tester, find.text(l10n.v2LedgerTabCalendar));
+      await tap('renewal-day-2027-03-01');
       expect(
         find.descendant(
           of: find.byType(FinanceTotalView),
@@ -613,89 +622,86 @@ void main() {
         ),
         findsOneWidget,
       );
-      await checkProjection('renewal-monthly-2027-03-01');
+      await reveal(tester, keyed('calendar-event-monthly-2027-03-01'));
+      await checkProjection('calendar-event-monthly-2027-03-01');
       expect((await store.exportLedgerBackup()).encode(), before);
     },
   );
 
   for (final language in ['zh', 'en']) {
-    testWidgets(
-      '$language renewal total sits below its count and opens all events',
-      (tester) async {
-        await store.saveFx(FxSettings(usdToCny: '7', rateDate: ledger.today));
-        for (final days in [6, 7, 12]) {
-          await addPrepaid(
-            id: 'due-$days',
-            currency: days == 6 ? 'USD' : 'CNY',
-            amount: 1200,
-            due: ledger.today.addDays(days),
-          );
-        }
-        await ledger.refresh();
-        await mount(tester, language: language, brightness: Brightness.light);
-        final l10n = AppLocalizations.of(tester.element(summary));
-        expect(
-          find.descendant(
-            of: summary,
-            matching: find.text(l10n.financeAllGroups),
+    testWidgets('$language renewal total and event count open all events', (
+      tester,
+    ) async {
+      await store.saveFx(FxSettings(usdToCny: '7', rateDate: ledger.today));
+      for (final days in [6, 7, 12]) {
+        await addPrepaid(
+          id: 'due-$days',
+          currency: days == 6 ? 'USD' : 'CNY',
+          amount: 1200,
+          due: ledger.today.addDays(days),
+        );
+      }
+      await ledger.refresh();
+      await mount(tester, language: language, brightness: Brightness.light);
+      final l10n = AppLocalizations.of(tester.element(summary));
+      expect(find.text(l10n.financeAllGroups), findsWidgets);
+      expect(ledger.fx.rateDate, ledger.today);
+      expect(
+        metric(
+          l10n.v2FxOverviewSource(
+            l10n.v2FxSourceManual,
+            ledger.today.toString(),
           ),
-          findsOneWidget,
+        ),
+        findsOneWidget,
+      );
+
+      final title = metric(l10n.uiServersDueSoon);
+      expect(metric('${l10n.r25CostApprox} ¥108.00'), findsOneWidget);
+      expect(
+        tester.widget<Text>(keyed('metric-monthly')).data,
+        '${l10n.r25CostApprox} ¥9.00',
+      );
+      await press(tester, title);
+      expect(find.byType(RenewalsPage), findsOneWidget);
+      expect(
+        find.text(l10n.financeTotalAmount('yes', '¥108.00', 'CNY')),
+        findsOneWidget,
+      );
+      await back(tester);
+      await press(tester, find.text(l10n.v2LedgerTabCalendar));
+      expect(find.text(l10n.financeForecastMonth(2026, 10, 3)), findsOneWidget);
+      for (final days in [6, 7]) {
+        final row = find.byKey(ValueKey('finance-renewal-due-$days'));
+        await reveal(tester, row);
+        final due = find.descendant(
+          of: row,
+          matching: find.text(l10n.serverDueInDays(days)),
         );
         expect(
-          find.text(l10n.financeFxOverview(ledger.today.toString())),
-          findsOneWidget,
+          tester.widget<Text>(due).style!.fontWeight,
+          days == 6 ? FontWeight.w600 : FontWeight.w400,
         );
-        final header = find.byKey(const ValueKey('metric-renewals'));
-        final title = find.descendant(
-          of: header,
-          matching: find.text(l10n.r22CostEvents(3)),
-        );
-        final figure = find.descendant(
-          of: header,
-          matching: find.text('${l10n.r25CostApprox} ¥108.00'),
-        );
-        expect(
-          tester.getTopLeft(figure).dy,
-          greaterThan(tester.getBottomLeft(title).dy),
-        );
-        expect(tester.getTopLeft(figure).dx, tester.getTopLeft(title).dx);
-        final size = tester.widget<Text>(figure).style!.fontSize!;
-        expect(size, greaterThan(tester.widget<Text>(title).style!.fontSize!));
-        final hero = find.descendant(of: summary, matching: find.text('¥9.00'));
-        expect(size, lessThan(tester.widget<Text>(hero).style!.fontSize!));
-        for (final days in [6, 7]) {
-          final row = find.byKey(ValueKey('finance-renewal-due-$days'));
-          final due = find.descendant(
-            of: row,
-            matching: find.text(l10n.serverDueInDays(days)),
+        if (days == 6) {
+          expect(
+            find.descendant(of: row, matching: find.text(r'$12.00')),
+            findsOneWidget,
           );
           expect(
-            tester.widget<Text>(due).style!.fontWeight,
-            days == 6 ? FontWeight.w600 : FontWeight.w400,
+            find.descendant(
+              of: row,
+              matching: find.text(l10n.financeApproxAmount('¥84.00', 'CNY')),
+            ),
+            findsOneWidget,
           );
-          if (days == 6) {
-            expect(
-              find.descendant(of: row, matching: find.text(r'$12.00')),
-              findsOneWidget,
-            );
-            expect(
-              find.descendant(
-                of: row,
-                matching: find.text(l10n.financeApproxAmount('¥84.00', 'CNY')),
-              ),
-              findsOneWidget,
-            );
-          }
         }
-        await tester.tap(title);
-        await tester.pumpAndSettle();
-        expect(find.byType(RenewalsPage), findsOneWidget);
-        expect(
-          find.text(l10n.financeTotalAmount('yes', '¥108.00', 'CNY')),
-          findsOneWidget,
-        );
-      },
-    );
+      }
+      expect(keyed('calendar-events'), findsOneWidget);
+      expect(
+        find.text(l10n.financeTotalAmount('yes', '¥108.00', 'CNY')),
+        findsOneWidget,
+      );
+    });
 
     testWidgets(
       '$language recorded payments keep the 30-day window and allow repairing payment-only rates',
@@ -717,25 +723,51 @@ void main() {
           scale: 2,
         );
         final l10n = AppLocalizations.of(tester.element(summary));
-        final entry = find.byKey(const ValueKey('finance-recent-payments'));
-        Finder within(Finder matcher) =>
-            find.descendant(of: entry, matching: matcher);
+        await press(tester, find.text(l10n.v2LedgerTabPayments));
+        final entry = find.byKey(const ValueKey('metric-paid'));
         await reveal(tester, entry);
         expect(
-          within(find.textContaining(l10n.r25CostPaid(2))),
+          find.descendant(
+            of: keyed('finance-payments-summary'),
+            matching: find.textContaining(
+              l10n.v2PayPeriodSummary(l10n.r3FinancePeriodMonth, 2),
+            ),
+          ),
           findsOneWidget,
         );
         expect(
-          within(find.text(l10n.financeCoverage(1, 2, 1))),
+          find.descendant(
+            of: entry,
+            matching: find.text(l10n.financeTotalAmount('no', '¥5.00', 'CNY')),
+          ),
           findsOneWidget,
         );
-        expect(within(find.text('¥5.00')), findsOneWidget);
-        expect(within(find.textContaining('USD 5.00')), findsOneWidget);
-        final fx = find.byKey(const ValueKey('finance-missing-fx'));
+        expect(
+          find.descendant(
+            of: entry,
+            matching: find.text(l10n.financeCoverage(1, 2, 1)),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: entry, matching: find.textContaining('USD 5.00')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: keyed('finance-payments-summary'),
+            matching: find.textContaining(l10n.r21FinanceKnownPart),
+          ),
+          findsOneWidget,
+        );
+        await press(tester, find.text(l10n.v2LedgerTabOverview));
+        await press(tester, keyed('finance-health-toggle'));
+        final fx = find.byKey(const ValueKey('finance-fix-fx'));
         await reveal(tester, fx);
         await tester.tap(fx);
         await tester.pumpAndSettle();
         expect(find.byType(FxPage), findsOneWidget);
+        await revealRate(tester, 'fx-usd');
         await tester.enterText(
           find.descendant(
             of: find.byKey(const ValueKey('fx-usd')),
@@ -746,15 +778,23 @@ void main() {
         await tester.tap(find.text(l10n.save));
         await tester.pumpAndSettle();
         expect(fx, findsNothing);
-        expect(find.byKey(const ValueKey('finance-fx-status')), findsOneWidget);
+        expect(ledger.fx.usdToCny, '7');
+        await press(tester, find.text(l10n.v2LedgerTabPayments));
         await reveal(tester, entry);
-        expect(within(find.text(l10n.r25CostPaid(2))), findsOneWidget);
         expect(
-          within(find.text('${l10n.r25CostApprox} ¥40.00')),
+          find.descendant(
+            of: entry,
+            matching: find.text(
+              l10n.financeTotalAmount('yes', '¥40.00', 'CNY'),
+            ),
+          ),
           findsOneWidget,
         );
-        await tester.tap(entry);
-        await tester.pumpAndSettle();
+        await reveal(tester, find.text('Bill 0'));
+        expect(find.text('Bill 0'), findsOneWidget);
+        expect(find.text('Bill 29'), findsOneWidget);
+        expect(find.text('Bill 30'), findsNothing);
+        await press(tester, find.text(l10n.r22ListViewAll));
         expect(
           tester.widget<PaymentListPage>(find.byType(PaymentListPage)).period,
           PaymentPeriod.month,
@@ -784,17 +824,31 @@ void main() {
       scale: 2,
     );
     final l10n = AppLocalizations.of(tester.element(summary));
-    final header = find.byKey(const ValueKey('metric-renewals'));
-    Finder inHeader(Finder matcher) =>
-        find.descendant(of: header, matching: matcher);
-    await reveal(tester, header);
-    expect(inHeader(find.text('¥0.00')), findsOneWidget);
-    expect(inHeader(find.text(l10n.financeCoverage(1, 3, 2))), findsOneWidget);
-    expect(inHeader(find.textContaining(l10n.r25CostApprox)), findsNothing);
-    final missing = find.byKey(const ValueKey('finance-missing-fx'));
+    final renewalRow = shortcut(l10n.uiServersDueSoon);
+    Finder disclosure(int covered, int missing) =>
+        note(l10n.uiServersDueSoon, l10n.financeCoverage(covered, 3, missing));
+    expect(
+      find.descendant(of: renewalRow, matching: find.text('¥0.00*')),
+      findsOneWidget,
+    );
+    await reveal(tester, disclosure(1, 2));
+    expect(tester.widget<Text>(disclosure(1, 2)).data, contains('EUR 24.00'));
+    await press(tester, renewalRow);
+    expect(
+      find.descendant(
+        of: find.byType(FinanceTotalView),
+        matching: find.text(l10n.financeTotalAmount('no', '¥0.00', 'CNY')),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.financeCoverage(1, 3, 2)), findsOneWidget);
+    await back(tester);
+    await press(tester, keyed('finance-health-toggle'));
+    final missing = find.byKey(const ValueKey('finance-fix-fx'));
     await reveal(tester, missing);
     await tester.tap(missing);
     await tester.pumpAndSettle();
+    await revealRate(tester, 'fx-usd');
     await tester.enterText(
       find.descendant(
         of: find.byKey(const ValueKey('fx-usd')),
@@ -805,18 +859,26 @@ void main() {
     await tester.tap(find.text(l10n.save));
     await tester.pumpAndSettle();
     expect(missing, findsOneWidget);
-    expect(find.byKey(const ValueKey('finance-fx-status')), findsOneWidget);
-    await reveal(tester, header);
-    expect(inHeader(find.text('Approx. ¥84.00')), findsOneWidget);
+    expect(ledger.fx.usdToCny, '7');
     expect(
-      inHeader(find.textContaining(l10n.r21FinanceKnownPart)),
+      find.descendant(of: renewalRow, matching: find.text('Approx. ¥84.00*')),
       findsOneWidget,
     );
-    expect(inHeader(find.text(l10n.financeCoverage(2, 3, 1))), findsOneWidget);
-    expect(inHeader(find.textContaining('EUR 24.00')), findsOneWidget);
+    await reveal(tester, disclosure(2, 1));
+    expect(tester.widget<Text>(disclosure(2, 1)).data, contains('EUR 24.00'));
+    await press(tester, renewalRow);
+    expect(
+      find.descendant(
+        of: find.byType(FinanceTotalView),
+        matching: find.text(l10n.financeTotalAmount('yes', '¥84.00', 'CNY')),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(l10n.financeCoverage(2, 3, 1)), findsOneWidget);
+    expect(find.textContaining('EUR 24.00'), findsOneWidget);
   });
 
-  testWidgets('renewal preview limits rows, not the total or the full list', (
+  testWidgets('calendar shows all four renewals and their full total', (
     tester,
   ) async {
     for (final day in [15, 14, 13, 12]) {
@@ -829,19 +891,14 @@ void main() {
     }
     await ledger.refresh();
     await mount(tester, language: 'zh', brightness: Brightness.light);
-    final header = find.byKey(const ValueKey('metric-renewals'));
-    expect(
-      find.descendant(of: header, matching: find.text('¥48.00')),
-      findsOneWidget,
-    );
+    expect(metric('¥48.00'), findsOneWidget);
+    expect(find.text('Synthetic day-12'), findsNothing);
+    await press(tester, find.text('日历'));
     expect(find.text('Synthetic day-12'), findsOneWidget);
+    await reveal(tester, find.text('Synthetic day-14'));
     expect(find.text('Synthetic day-14'), findsOneWidget);
-    expect(find.text('Synthetic day-15'), findsNothing);
-    final more = find.byKey(const ValueKey('finance-renewals-all'));
-    await reveal(tester, more);
-    await tester.tap(more);
-    await tester.pumpAndSettle();
-    expect(find.byType(RenewalsPage), findsOneWidget);
+    expect(find.text('Synthetic day-13'), findsOneWidget);
+    expect(find.text('¥48.00 CNY'), findsOneWidget);
     await reveal(tester, find.text('Synthetic day-15'));
     expect(find.text('Synthetic day-15').hitTestable(), findsOneWidget);
   });
@@ -858,42 +915,31 @@ void main() {
     await mount(tester, language: 'en', brightness: Brightness.light);
     final l10n = AppLocalizations.of(tester.element(summary));
     final monthly = find.byKey(const ValueKey('metric-monthly'));
-    final total = tester.widget<FinanceTotalView>(
-      find.descendant(of: monthly, matching: find.byType(FinanceTotalView)),
-    );
-    expect(total.total.formatted, '—');
-    expect(total.total.covered, 0);
-    expect(total.total.missingFx, 1);
+    final total = FinanceScope.of(ledger, null).monthly;
+    expect((total.formatted, total.covered, total.missingFx), ('—', 0, 1));
+    expect(tester.widget<Text>(monthly).data, l10n.r22CostNoFx('CNY'));
+    await press(tester, monthly);
     expect(
       find.text(l10n.financeOriginalSubtotals('EUR 2.00')),
       findsOneWidget,
     );
+    await back(tester);
+    await press(tester, keyed('finance-health-toggle'));
+    expect(keyed('finance-fix-data'), findsNothing);
     expect(
-      find.descendant(
-        of: monthly,
-        matching: find.textContaining(l10n.r21FinanceKnownPart),
-      ),
-      findsNothing,
-    );
-    expect(find.byKey(const ValueKey('finance-incomplete')), findsNothing);
-    expect(find.text(l10n.r22CostNoFx('CNY')), findsOneWidget);
-    expect(
-      find.descendant(of: monthly, matching: find.text('—')),
-      findsNothing,
-    );
-    expect(
-      tester.getSize(find.byKey(const ValueKey('finance-missing-fx'))).height,
+      tester.getSize(find.byKey(const ValueKey('finance-fix-fx'))).height,
       greaterThanOrEqualTo(44),
     );
     await reveal(tester, find.byKey(const ValueKey('finance-split')));
     expect(find.byType(FinanceStackBar), findsNothing);
     expect(find.text('0%'), findsNothing);
-    final warning = find.byKey(const ValueKey('finance-missing-fx'));
+    final warning = find.byKey(const ValueKey('finance-fix-fx'));
     await reveal(tester, warning);
     await tester.tap(warning);
     await tester.pumpAndSettle();
     expect(find.byType(FxPage), findsOneWidget);
     expect(ledger.fx.eurToCny, isNull);
+    await revealRate(tester, 'fx-eur');
     await tester.enterText(
       find.descendant(
         of: find.byKey(const ValueKey('fx-eur')),
@@ -903,13 +949,9 @@ void main() {
     );
     await tester.tap(find.text(l10n.save));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('finance-missing-fx')), findsNothing);
-    expect(
-      find.descendant(of: monthly, matching: find.text('¥15.00')),
-      findsOneWidget,
-    );
-    final rates = find.byKey(const ValueKey('finance-fx-status'));
-    expect(tester.getSize(rates).height, greaterThanOrEqualTo(44));
+    expect(find.byKey(const ValueKey('finance-fix-fx')), findsNothing);
+    expect(tester.widget<Text>(monthly).data, '${l10n.r25CostApprox} ¥15.00');
+    expect(ledger.fx.eurToCny, '7.5');
     final originals = find.text(l10n.financeOriginalSubtotals('EUR 2.00'));
     expect(originals, findsNothing);
     await reveal(tester, monthly);
@@ -983,17 +1025,25 @@ void main() {
               scale: size.$2,
             );
             final l10n = AppLocalizations.of(tester.element(summary));
-            await reveal(tester, find.byKey(const ValueKey('forecast-open')));
-            final chart = find.byType(FinanceForecastChart);
+            await press(tester, find.text(l10n.v2LedgerTabCalendar));
+            final chart = keyed('calendar-summary');
             Finder reason(String text) =>
                 find.descendant(of: chart, matching: find.text(text));
             final unknown = reason(l10n.r21FinanceRenewalsUnknown);
-            final missing = reason(l10n.uiFinanceGapMissingFx(1));
-            final unknownAmount = reason(l10n.uiFinanceGapUnknown(1));
+            final missing = reason(l10n.financeCoverage(1, 3, 1));
+            final unknownAmount = reason(l10n.financeUnknownExcluded(1, 0));
+            final originals = find.descendant(
+              of: chart,
+              matching: find.textContaining('EUR 24.00'),
+            );
+            expect(originals, findsOneWidget);
             expect(unknown, findsOneWidget);
             expect(missing, findsOneWidget);
             expect(unknownAmount, findsOneWidget);
-            expect(reason('¥120.00'), findsOneWidget);
+            expect(
+              reason(l10n.financeTotalAmount('no', '¥120.00', 'CNY')),
+              findsOneWidget,
+            );
             expect(
               find.descendant(
                 of: chart,
@@ -1004,7 +1054,12 @@ void main() {
 
             final semantics = tester.ensureSemantics();
             try {
-              for (final target in [unknown, missing, unknownAmount]) {
+              for (final target in [
+                unknown,
+                missing,
+                unknownAmount,
+                originals,
+              ]) {
                 await reveal(tester, target);
                 final text = tester.widget<Text>(target);
                 final paragraph = tester.renderObject<RenderParagraph>(target);
@@ -1043,30 +1098,31 @@ void main() {
               '$language-${brightness.name}-${size.$1.toInt()}x${size.$2.toInt()}-forecast-gaps',
             );
 
-            final november = find.byKey(const ValueKey('forecast-2026-11-01'));
+            final november = keyed('calendar-month-1');
             await reveal(tester, november);
             await tester.tap(november);
             await tester.pumpAndSettle();
             expect(reason(l10n.r21FinanceRenewalsUnknown), findsOneWidget);
-            expect(reason(l10n.uiFinanceGapMissingFx(1)), findsNothing);
-            expect(reason(l10n.uiFinanceGapUnknown(1)), findsNothing);
-            expect(reason('¥150.00'), findsOneWidget);
-            final open = find.byKey(const ValueKey('forecast-open'));
-            await reveal(tester, open);
-            await tester.tap(open);
-            await tester.pumpAndSettle();
+            expect(missing, findsNothing);
+            expect(unknownAmount, findsNothing);
+            expect(originals, findsNothing);
             expect(
-              tester.widget<RenewalsPage>(find.byType(RenewalsPage)).month,
-              const LedgerDate(2026, 11, 1),
+              reason(l10n.financeTotalAmount('no', '¥150.00', 'CNY')),
+              findsOneWidget,
             );
             await reveal(tester, find.text('Synthetic november'));
+            expect(keyed('calendar-event-november-2026-11-12'), findsOneWidget);
             expect(find.text('Synthetic november'), findsOneWidget);
-            await tester.tap(
-              find.byKey(const ValueKey('app-nav-back')).hitTestable(),
+            await press(tester, find.text('Synthetic november'));
+            expect(
+              tester.widget<ServerDetail>(find.byType(ServerDetail)).id,
+              'november',
             );
-            await tester.pumpAndSettle();
-            await reveal(tester, find.byKey(const ValueKey('forecast-open')));
-            expect(reason('¥150.00'), findsOneWidget);
+            await back(tester);
+            expect(
+              reason(l10n.financeTotalAmount('no', '¥150.00', 'CNY')),
+              findsOneWidget,
+            );
             expect(await raw.query('servers', orderBy: 'id'), beforeRows);
             expect(
               await raw.update(
@@ -1087,7 +1143,7 @@ void main() {
 
   for (final language in ['zh', 'en']) {
     for (final size in [(390.0, 1.0), (320.0, 2.0)]) {
-      testWidgets('$language complete forecast basis remains readable at '
+      testWidgets('$language complete forecast and rules remain readable at '
           '${size.$1}px/${size.$2}x', (tester) async {
         await addPrepaid(
           id: 'known',
@@ -1104,23 +1160,47 @@ void main() {
           scale: size.$2,
         );
         final l10n = AppLocalizations.of(tester.element(summary));
-        await reveal(tester, find.byKey(const ValueKey('forecast-open')));
-        final chart = find.byType(FinanceForecastChart);
-        final basis = find.descendant(
-          of: chart,
-          matching: find.text(l10n.uiFinanceForecastBasis),
+        await press(tester, find.text(l10n.v2LedgerTabCalendar));
+        Future<void> readable(String text, {Finder? within}) async {
+          final target = within == null
+              ? find.text(text)
+              : find.descendant(of: within, matching: find.text(text));
+          await reveal(tester, target);
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: target, matching: find.byType(RichText)),
+          );
+          expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+          expect(
+            tester.widget<Text>(target).overflow,
+            isNot(TextOverflow.ellipsis),
+          );
+          expect(tester.getRect(target).left, greaterThanOrEqualTo(0));
+          expect(tester.getRect(target).right, lessThanOrEqualTo(size.$1));
+          expect(
+            tester.getRect(target).overlaps(Offset.zero & Size(size.$1, 844)),
+            isTrue,
+          );
+        }
+
+        final totals = keyed('calendar-summary');
+        await readable(l10n.financeForecastMonth(2026, 10, 1), within: totals);
+        await readable(
+          l10n.financeTotalAmount('no', '¥120.00', 'CNY'),
+          within: totals,
         );
-        await reveal(tester, basis);
-        final paragraph = tester.renderObject<RenderParagraph>(basis);
-        expect(paragraph.didExceedMaxLines, isFalse);
-        expect(
-          tester.getRect(basis).right,
-          lessThanOrEqualTo(tester.getRect(chart).right),
-        );
+        final event = keyed('calendar-event-known-2026-10-12');
+        await readable('Synthetic known', within: event);
+        await readable(l10n.serverDueInDays(5), within: event);
+        await readable('¥120.00', within: event);
+        expect(find.text(l10n.uiFinanceForecastBasis), findsNothing);
         await capture(
           tester,
           '$language-light-${size.$1.toInt()}x${size.$2.toInt()}-forecast-basis',
         );
+        await press(tester, keyed('finance-rules'));
+        await readable(l10n.financeRulesTitle);
+        await readable(l10n.financeRulesBody);
+        await readable(l10n.financeUnknownZeroNote);
         expect(tester.takeException(), isNull);
       });
     }
@@ -1139,7 +1219,7 @@ void main() {
       scale: 2,
     );
     final l10n = AppLocalizations.of(tester.element(summary));
-    final renewals = find.byKey(const ValueKey('metric-renewals'));
+    final renewals = shortcut(l10n.uiServersDueSoon);
     await reveal(tester, renewals);
     expect(
       find.descendant(of: renewals, matching: find.text('—')),
@@ -1151,15 +1231,14 @@ void main() {
     );
     expect(
       find.descendant(
-        of: renewals,
-        matching: find.text(l10n.r21FinanceRenewalsUnknown),
+        of: summary,
+        matching: find.textContaining(l10n.r21FinanceRenewalsUnknown),
       ),
       findsOneWidget,
     );
     await capture(tester, 'en-light-320x2-renewals-unknown');
 
-    await tester.tap(renewals);
-    await tester.pumpAndSettle();
+    await press(tester, renewals);
     expect(find.byType(RenewalsPage), findsOneWidget);
     expect(
       find.text(l10n.financeTotalAmount('no', '—', 'CNY')),
@@ -1171,10 +1250,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('app-nav-back')).hitTestable());
     await tester.pumpAndSettle();
 
-    await reveal(tester, find.byKey(const ValueKey('forecast-open')));
-    final chart = find.byType(FinanceForecastChart);
+    await press(tester, find.text(l10n.v2LedgerTabCalendar));
+    final chart = keyed('calendar-summary');
+    await reveal(tester, chart);
     expect(
-      find.descendant(of: chart, matching: find.text('—')),
+      find.descendant(
+        of: chart,
+        matching: find.text(l10n.financeTotalAmount('no', '—', 'CNY')),
+      ),
       findsOneWidget,
     );
     expect(
@@ -1185,24 +1268,26 @@ void main() {
       findsOneWidget,
     );
     await capture(tester, 'en-light-320x2-forecast-unknown');
-    final bar = find.byKey(const ValueKey('forecast-2026-10-01'));
-    expect(tester.getSize(bar).height, 48);
+    final bar = keyed('calendar-month-0');
+    expect(tester.getSize(bar).height, greaterThanOrEqualTo(48));
     final barSemantics = tester.widget<Semantics>(
       find.ancestor(of: bar, matching: find.byType(Semantics)).first,
     );
     expect(barSemantics.properties.label, contains('—'));
-    await tester.tap(find.byKey(const ValueKey('forecast-open')));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<RenewalsPage>(find.byType(RenewalsPage)).month,
-      const LedgerDate(2026, 10, 1),
-    );
+    await press(tester, keyed('renewal-day-2026-10-07'));
+    expect(keyed('calendar-clear-day'), findsOneWidget);
     expect(
       find.text(l10n.financeTotalAmount('no', '—', 'CNY')),
       findsOneWidget,
     );
     expect(find.text(l10n.financeCoverage(0, 0, 0)), findsNothing);
-    expect(find.text(l10n.r21FinanceRenewalsUnknown), findsOneWidget);
+    expect(
+      find.descendant(
+        of: chart,
+        matching: find.text(l10n.r21FinanceRenewalsUnknown),
+      ),
+      findsOneWidget,
+    );
     expect((await store.exportLedgerBackup()).encode(), before);
     expect(tester.takeException(), isNull);
   });
@@ -1219,10 +1304,10 @@ void main() {
     await ledger.refresh();
     await mount(tester, language: 'en', brightness: Brightness.light);
     final l10n = AppLocalizations.of(tester.element(summary));
-    final renewals = find.byKey(const ValueKey('metric-renewals'));
+    final renewals = shortcut(l10n.uiServersDueSoon);
     await reveal(tester, renewals);
     expect(
-      find.descendant(of: renewals, matching: find.text('¥120.00')),
+      find.descendant(of: renewals, matching: find.text('¥120.00*')),
       findsOneWidget,
     );
     expect(
@@ -1234,20 +1319,20 @@ void main() {
     );
     expect(
       find.descendant(
-        of: renewals,
-        matching: find.text(l10n.r21FinanceRenewalsUnknown),
+        of: summary,
+        matching: find.textContaining(l10n.r21FinanceRenewalsUnknown),
       ),
       findsOneWidget,
     );
-    await tester.tap(renewals);
-    await tester.pumpAndSettle();
+    await press(tester, renewals);
     expect(find.text(l10n.r21FinanceKnownPart), findsOneWidget);
     expect(find.text(l10n.r21FinanceRenewalsUnknown), findsOneWidget);
     expect(find.text('Synthetic known'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('app-nav-back')).hitTestable());
     await tester.pumpAndSettle();
-    await reveal(tester, find.byKey(const ValueKey('forecast-open')));
-    final chart = find.byType(FinanceForecastChart);
+    await press(tester, find.text(l10n.v2LedgerTabCalendar));
+    final chart = keyed('calendar-summary');
+    await reveal(tester, chart);
     expect(
       find.descendant(
         of: chart,
@@ -1256,10 +1341,10 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: chart, matching: find.text('¥120.00')),
+      find.descendant(of: chart, matching: find.text('¥120.00 CNY')),
       findsOneWidget,
     );
-    final bar = find.byKey(const ValueKey('forecast-2026-10-01'));
+    final bar = keyed('calendar-month-0');
     final barSemantics = tester.widget<Semantics>(
       find.ancestor(of: bar, matching: find.byType(Semantics)).first,
     );
@@ -1285,7 +1370,7 @@ void main() {
     await ledger.refresh();
     await mount(tester, language: 'en', brightness: Brightness.light);
     final l10n = AppLocalizations.of(tester.element(summary));
-    final renewals = find.byKey(const ValueKey('metric-renewals'));
+    final renewals = shortcut(l10n.uiServersDueSoon);
     await reveal(tester, renewals);
     expect(
       find.descendant(of: renewals, matching: find.text('—')),
@@ -1293,8 +1378,8 @@ void main() {
     );
     expect(
       find.descendant(
-        of: renewals,
-        matching: find.text(l10n.r21FinanceRenewalsUnknown),
+        of: summary,
+        matching: find.textContaining(l10n.r21FinanceRenewalsUnknown),
       ),
       findsOneWidget,
     );
@@ -1313,10 +1398,10 @@ void main() {
     await ledger.refresh();
     await mount(tester, language: 'en', brightness: Brightness.light);
     final l10n = AppLocalizations.of(tester.element(summary));
-    final renewals = find.byKey(const ValueKey('metric-renewals'));
+    final renewals = shortcut(l10n.uiServersDueSoon);
     await reveal(tester, renewals);
     expect(
-      find.descendant(of: renewals, matching: find.text('¥0.00')),
+      find.descendant(of: renewals, matching: find.text('¥0.00*')),
       findsOneWidget,
     );
     expect(
@@ -1340,7 +1425,7 @@ void main() {
       await ledger.refresh();
       await mount(tester, language: 'en', brightness: Brightness.light);
       final l10n = AppLocalizations.of(tester.element(summary));
-      final renewals = find.byKey(const ValueKey('metric-renewals'));
+      final renewals = shortcut(l10n.uiServersDueSoon);
       await reveal(tester, renewals);
       expect(
         find.descendant(of: renewals, matching: find.text('¥0.00')),
@@ -1348,8 +1433,8 @@ void main() {
       );
       expect(
         find.descendant(
-          of: renewals,
-          matching: find.text(l10n.r21FinanceRenewalsUnknown),
+          of: summary,
+          matching: find.textContaining(l10n.r21FinanceRenewalsUnknown),
         ),
         findsNothing,
       );
@@ -1372,7 +1457,7 @@ void main() {
     },
   );
 
-  testWidgets('one sheet stages currency and a long list of groups', (
+  testWidgets('inline currency and long group pickers apply independently', (
     tester,
   ) async {
     for (var i = 0; i < 40; i++) {
@@ -1390,65 +1475,36 @@ void main() {
       scale: 1.3,
     );
 
-    Finder keyed(String key) => find.byKey(ValueKey(key));
-    Future<void> tap(Finder target) async {
-      await tester.tap(target);
-      await tester.pumpAndSettle();
-    }
-
-    final filter = keyed('finance-filter');
-    final apply = keyed('finance-filter-apply');
-    final usd = find.descendant(
-      of: keyed('finance-currency'),
-      matching: find.text('USD'),
-    );
-    final lastRow = keyed('finance-group-${last.id}');
-    final scoped = find.descendant(
-      of: summary,
-      matching: find.textContaining(last.name),
-    );
-    await tap(filter);
-    await tap(usd);
-    expect(lastRow, findsNothing);
+    final group = keyed('finance-group-pill');
+    final currency = keyed('finance-currency-pill');
+    await press(tester, group);
+    final row = keyed('finance-group-${last.id}');
     await tester.scrollUntilVisible(
-      lastRow,
-      250,
-      scrollable: find.descendant(
-        of: keyed('finance-filter-list'),
-        matching: find.byType(Scrollable),
-      ),
+      row,
+      240,
+      scrollable: find.byType(Scrollable).last,
+      maxScrolls: 50,
     );
     await tester.pumpAndSettle();
-    await tap(lastRow);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text(last.name), findsOneWidget);
     expect(ledger.fx.displayCurrency, 'CNY');
-    await tap(apply);
-    expect(scoped, findsOneWidget);
+    await press(tester, currency);
+    await press(tester, keyed('ledger-currency-USD'));
     final fx = await store.fxSettings();
     expect(fx.displayCurrency, 'USD');
     expect(fx.usdToCny, '7.1');
     expect(fx.eurToCny, isNull);
     expect(fx.rateDate, rateDate);
-
-    await tap(filter);
-    expect(
-      find.descendant(of: lastRow, matching: find.byIcon(Icons.check_rounded)),
-      findsOneWidget,
-    );
-    await tap(keyed('finance-group-all'));
-    await tap(
-      find.descendant(
-        of: keyed('finance-currency'),
-        matching: find.text('EUR'),
-      ),
-    );
-    await tap(keyed('app-sheet-close'));
-    expect(scoped, findsOneWidget);
-    expect(ledger.fx.displayCurrency, 'USD');
+    await press(tester, currency);
+    await tester.tap(keyed('app-sheet-close'));
+    await tester.pumpAndSettle();
+    expect(find.text(last.name), findsOneWidget);
     expect((await store.fxSettings()).displayCurrency, 'USD');
-    await tap(filter);
-    await tap(keyed('finance-group-all'));
-    await tap(apply);
-    expect(scoped, findsNothing);
+    await press(tester, group);
+    await press(tester, keyed('finance-group-all'));
+    expect(find.text(last.name), findsNothing);
     expect(ledger.fx.displayCurrency, 'USD');
   });
 
@@ -1477,57 +1533,43 @@ void main() {
     await ledger.refresh();
     await mount(tester, language: 'en', brightness: Brightness.light);
     final l10n = AppLocalizations.of(tester.element(summary));
-    final renewals = find.byKey(const ValueKey('metric-renewals'));
+    final renewals = shortcut(l10n.uiServersDueSoon);
 
     Future<void> selectGroup(String id) async {
-      await tester.tap(find.byKey(const ValueKey('finance-filter')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ValueKey('finance-group-$id')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('finance-filter-apply')));
-      await tester.pumpAndSettle();
+      await press(tester, keyed('finance-group-pill'));
+      await press(tester, keyed('finance-group-$id'));
       await reveal(tester, renewals);
     }
 
-    await reveal(tester, renewals);
-    expect(
-      find.descendant(
-        of: renewals,
-        matching: find.textContaining(l10n.r21FinanceKnownPart),
-      ),
-      findsOneWidget,
-    );
+    await press(tester, renewals);
+    expect(find.textContaining(l10n.r21FinanceKnownPart), findsOneWidget);
+    await back(tester);
     await selectGroup(datedGroup);
-    expect(
-      find.descendant(of: renewals, matching: find.text('¥120.00')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: renewals,
-        matching: find.text(l10n.r21FinanceRenewalsUnknown),
-      ),
-      findsNothing,
-    );
+    expect(metric('¥120.00'), findsOneWidget);
+    await press(tester, renewals);
+    expect(find.text(l10n.r21FinanceRenewalsUnknown), findsNothing);
+    await back(tester);
     await selectGroup(undatedGroup);
-    expect(
-      find.descendant(of: renewals, matching: find.text('—')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: renewals,
-        matching: find.text(l10n.r21FinanceRenewalsUnknown),
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(renewals);
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<RenewalsPage>(find.byType(RenewalsPage)).groupId,
-      undatedGroup,
-    );
+    await press(tester, renewals);
+    expect(find.text(l10n.r21FinanceRenewalsUnknown), findsOneWidget);
+    expect(find.text('Synthetic known'), findsNothing);
     expect(find.text(l10n.financeNoKnownRenewals), findsOneWidget);
+    await back(tester);
+    await press(tester, find.text(l10n.v2LedgerTabCalendar));
+    expect(keyed('calendar-event-known-2026-10-12'), findsNothing);
+    for (final key in ['calendar-summary', 'calendar-events']) {
+      expect(
+        find.descendant(
+          of: keyed(key),
+          matching: find.text(l10n.r21FinanceRenewalsUnknown),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(
+      find.text(l10n.financeTotalAmount('no', '—', 'CNY')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -1586,10 +1628,21 @@ void main() {
               );
 
               void checkLabels({required bool vendorSelected}) {
-                final bounds = tester.getRect(split);
+                // Large text gives longer labels a proportional share of the
+                // control. Measure each button rather than assuming halves.
                 for (var i = 0; i < labels.length; i++) {
                   final target = label(labels[i]);
                   expect(target, findsOneWidget);
+                  final bounds = tester.getRect(
+                    find.ancestor(
+                      of: target,
+                      matching: find.byWidgetPredicate(
+                        (w) =>
+                            w is Semantics &&
+                            w.properties.inMutuallyExclusiveGroup == true,
+                      ),
+                    ),
+                  );
                   final paragraph = tester.renderObject<RenderParagraph>(
                     target,
                   );
@@ -1601,7 +1654,7 @@ void main() {
                   expect(
                     paragraph.didExceedMaxLines,
                     isFalse,
-                    reason: labels[i],
+                    reason: '${labels[i]} at ${paragraph.size.width}px',
                   );
                   expect(
                     tester.widget<Text>(target).maxLines,
@@ -1632,15 +1685,11 @@ void main() {
                     final box = boxes.single;
                     expect(
                       origin.dx + box.left,
-                      greaterThanOrEqualTo(
-                        (i == 0 ? bounds.left : bounds.center.dx) - .5,
-                      ),
+                      greaterThanOrEqualTo(bounds.left - .5),
                     );
                     expect(
                       origin.dx + box.right,
-                      lessThanOrEqualTo(
-                        (i == 0 ? bounds.center.dx : bounds.right) + .5,
-                      ),
+                      lessThanOrEqualTo(bounds.right + .5),
                     );
                     expect(
                       origin.dy + box.top,
@@ -1656,9 +1705,7 @@ void main() {
               }
 
               checkLabels(vendorSelected: true);
-              final vendorSlice = find.byKey(
-                const ValueKey('finance-slice-vendor-legacy:East provider'),
-              );
+              final vendorSlice = slice('East provider');
               await reveal(tester, vendorSlice);
               expect(
                 find.descendant(
@@ -1697,9 +1744,7 @@ void main() {
                 tester,
                 '$language-${brightness.name}-${size.$1.toInt()}x${size.$2.toInt()}-distribution-group',
               );
-              final groupSlice = find.byKey(
-                ValueKey('finance-slice-group-${west.id}'),
-              );
+              final groupSlice = slice(west.name);
               await reveal(tester, groupSlice);
               await tester.tap(groupSlice);
               await tester.pumpAndSettle();
@@ -1721,12 +1766,7 @@ void main() {
               await tester.tap(label(l10n.financeByVendor));
               await tester.pumpAndSettle();
               checkLabels(vendorSelected: true);
-              expect(
-                find.byKey(
-                  const ValueKey('finance-slice-vendor-legacy:East provider'),
-                ),
-                findsOneWidget,
-              );
+              expect(slice('East provider'), findsOneWidget);
               expect((await store.exportLedgerBackup()).encode(), before);
               expect(tester.takeException(), isNull);
             } finally {
@@ -1737,6 +1777,128 @@ void main() {
       }
     }
   }
+
+  testWidgets(
+    '320px normal text retains all unconverted currencies for a provider and group',
+    (tester) async {
+      await store.saveGroup('Shared group');
+      final group = (await store.groups()).single.id;
+      for (final code in ['USD', 'EUR', 'GBP']) {
+        await store.saveServer(
+          ServerRecord(
+            id: code,
+            name: code,
+            vendor: 'Shared provider',
+            groupId: group,
+            billing: BillingKind.metered,
+            currency: code,
+            amountMinor: Money.maxMinor,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          isNew: true,
+        );
+      }
+      await ledger.refresh();
+      await mount(
+        tester,
+        language: 'en',
+        brightness: Brightness.light,
+        width: 320,
+      );
+      final l10n = AppLocalizations.of(tester.element(summary));
+      for (final name in ['Shared provider', 'Shared group']) {
+        if (name == 'Shared group') {
+          await press(tester, find.text(l10n.financeByGroup));
+        }
+        final row = slice(name);
+        await reveal(tester, row);
+        final amounts = find.descendant(
+          of: row,
+          matching: find.textContaining('USD 9999999999.99'),
+        );
+        final text = tester.widget<Text>(amounts).data!;
+        expect(text, contains('GBP 9999999999.99'));
+        expect(text, contains('EUR 9999999999.99'));
+        expect(
+          find.descendant(
+            of: row,
+            matching: find.text(l10n.financeCoverage(0, 3, 3)),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester.renderObject<RenderParagraph>(amounts).didExceedMaxLines,
+          isFalse,
+        );
+        expect(
+          tester.getRect(amounts).right,
+          lessThanOrEqualTo(tester.getRect(row).right),
+        );
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets(
+    '320px normal text keeps the full maximum CNY amount tappable by provider and group',
+    (tester) async {
+      await store.saveFx(const FxSettings(displayCurrency: 'CNY'));
+      await store.saveGroup('Maximum group');
+      final group = (await store.groups()).single;
+      await store.saveServer(
+        ServerRecord(
+          id: 'maximum',
+          name: 'Maximum server',
+          vendor: 'Maximum provider',
+          groupId: group.id,
+          billing: BillingKind.metered,
+          currency: 'CNY',
+          amountMinor: Money.maxMinor,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        isNew: true,
+      );
+      await ledger.refresh();
+      await mount(
+        tester,
+        language: 'en',
+        brightness: Brightness.light,
+        width: 320,
+      );
+      final l10n = AppLocalizations.of(tester.element(summary));
+      for (final byGroup in [false, true]) {
+        if (byGroup) {
+          await press(tester, find.text(l10n.financeByGroup));
+        }
+        final row = slice(byGroup ? group.name : 'Maximum provider');
+        final amount = find.descendant(
+          of: row,
+          matching: find.text('¥9999999999.99'),
+        );
+        await reveal(tester, row);
+        expect(amount.hitTestable(), findsOneWidget);
+        expect(
+          tester.renderObject<RenderParagraph>(amount).didExceedMaxLines,
+          isFalse,
+        );
+        final bounds = tester.getRect(amount);
+        expect(bounds.intersect(tester.getRect(row)), bounds);
+        expect(bounds.intersect(const Rect.fromLTWH(0, 0, 320, 844)), bounds);
+        await tester.tap(amount);
+        await tester.pumpAndSettle();
+        final detail = tester.widget<FinanceDetailPage>(
+          find.byType(FinanceDetailPage),
+        );
+        expect(detail.metric, FinanceMetric.monthly);
+        expect(detail.vendor, byGroup ? null : 'legacy:Maximum provider');
+        expect(detail.groupId, byGroup ? group.id : null);
+        expect(find.text('Maximum server'), findsOneWidget);
+        await back(tester);
+      }
+    },
+  );
 
   testWidgets('320px double-text distribution renders ordinary and maximum '
       'amounts without losing their drilldowns', (tester) async {
@@ -1766,9 +1928,7 @@ void main() {
       width: 320,
       scale: 2,
     );
-    final maximum = find.byKey(
-      const ValueKey('finance-slice-vendor-legacy:Maximum provider'),
-    );
+    final maximum = slice('Maximum provider');
     await reveal(tester, maximum);
     final maximumAmount = find.descendant(
       of: maximum,
@@ -1780,9 +1940,7 @@ void main() {
       findsNothing,
     );
     await capture(tester, 'en-light-320x2-distribution-maximum');
-    final ordinary = find.byKey(
-      const ValueKey('finance-slice-vendor-legacy:Ordinary provider'),
-    );
+    final ordinary = slice('Ordinary provider');
     await reveal(tester, ordinary);
     expect(
       find.descendant(of: ordinary, matching: find.text('¥123.45')),
@@ -1811,7 +1969,7 @@ void main() {
     await mount(tester, language: 'en', brightness: Brightness.light);
     final l10n = AppLocalizations.of(tester.element(summary));
     final monthly = find.byKey(const ValueKey('metric-monthly'));
-    expect(find.byKey(const ValueKey('finance-incomplete')), findsNothing);
+    expect(find.byKey(const ValueKey('finance-fix-data')), findsNothing);
     expect(
       find.descendant(
         of: monthly,
@@ -1819,6 +1977,7 @@ void main() {
       ),
       findsNothing,
     );
+    await press(tester, find.text(l10n.v2LedgerTabCalendar));
     final row = find.byKey(const ValueKey('finance-renewal-cny'));
     await reveal(tester, row);
     final price = find.descendant(of: row, matching: find.text('¥120.00'));
@@ -1833,10 +1992,8 @@ void main() {
     expect(tester.widget<ServerDetail>(find.byType(ServerDetail)).id, 'cny');
     await tester.tap(find.byKey(const ValueKey('app-nav-back')).hitTestable());
     await tester.pumpAndSettle();
-    final renewals = find.byKey(const ValueKey('metric-renewals'));
-    await reveal(tester, renewals);
-    await tester.tap(renewals);
-    await tester.pumpAndSettle();
+    await press(tester, find.text(l10n.v2LedgerTabOverview));
+    await press(tester, metric(l10n.uiServersDueSoon));
     expect(find.byType(RenewalsPage), findsOneWidget);
     expect(find.text('Synthetic cny'), findsOneWidget);
     expect(find.textContaining('Approx.'), findsNothing);
@@ -1844,78 +2001,40 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('${brightness.name} summary interaction layers keep contrast', (
+    testWidgets('${brightness.name} pressed hero preserves contrast', (
       tester,
     ) async {
       await seed();
       await mount(tester, language: 'en', brightness: brightness);
-      final previous = FocusManager.instance.highlightStrategy;
-      FocusManager.instance.highlightStrategy =
-          FocusHighlightStrategy.alwaysTraditional;
-      addTearDown(() => FocusManager.instance.highlightStrategy = previous);
-
-      for (final key in ['metric-monthly', 'metric-value']) {
-        final target = find.byKey(ValueKey(key));
-        await reveal(tester, target);
-        final mouse = await tester.createGesture(
-          kind: ui.PointerDeviceKind.mouse,
+      checkColors(tester, brightness);
+      final gesture = await tester.startGesture(
+        tester.getCenter(keyed('metric-monthly')),
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+      final p = AppPalette.of(brightness);
+      final ink = tester.widget<InkWell>(
+        find.descendant(of: summary, matching: find.byType(InkWell)).first,
+      );
+      for (final bg in [p.heroBg, p.heroBgEnd]) {
+        expect(
+          _contrast(p.heroFg, Color.alphaBlend(ink.highlightColor!, bg)),
+          greaterThanOrEqualTo(4.5),
         );
-        await mouse.addPointer(location: Offset.zero);
-        Focus.of(
-          tester.element(
-            find.descendant(
-              of: target,
-              matching: find.byType(FinanceTotalView),
-            ),
-          ),
-        ).requestFocus();
-        await mouse.moveTo(tester.getCenter(target));
-        await tester.pumpAndSettle();
-        final focused = await backgroundPixel(tester, target);
-        // Text on the tile (plus hover / focus layers) stays legible.
-        final text = AppPalette.of(brightness).text;
-        expect(_contrast(text, focused), greaterThanOrEqualTo(4.5));
-        await capture(tester, '${brightness.name}-$key-focused-hovered');
-
-        await mouse.down(tester.getCenter(target));
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.pump(const Duration(milliseconds: 300));
-        final pressed = await backgroundPixel(tester, target);
-        expect(_contrast(text, pressed), greaterThanOrEqualTo(4.5));
-        await capture(tester, '${brightness.name}-$key-pressed');
-        await mouse.cancel();
-        await mouse.removePointer();
-        FocusManager.instance.primaryFocus?.unfocus();
-        await tester.pumpAndSettle();
-        expect(find.byType(FinanceDetailPage), findsNothing);
-        expect(tester.takeException(), isNull);
       }
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(find.byType(FinanceDetailPage), findsNothing);
     });
-
     testWidgets('${brightness.name} empty summary uses the same theme roles', (
       tester,
     ) async {
-      await mount(tester, language: 'en', brightness: brightness);
-      await reveal(tester, find.byKey(const ValueKey('metric-monthly')));
+      await mount(tester, language: 'zh', brightness: brightness);
       checkColors(tester, brightness);
-      final l10n = AppLocalizations.of(tester.element(summary));
       expect(
-        find.descendant(
-          of: summary,
-          matching: find.text(l10n.financeNoServersInRange),
-        ),
-        findsOneWidget,
+        tester.widget<Text>(keyed('metric-monthly')).data,
+        AppLocalizations.of(tester.element(summary)).financeNoServersInRange,
       );
-      expect(find.text('¥0.00'), findsNothing);
-      final totals = tester.widgetList<FinanceTotalView>(
-        find.descendant(of: summary, matching: find.byType(FinanceTotalView)),
-      );
-      for (final total in totals) {
-        expect(total.total.total, 0);
-        expect(total.total.unknown, 0);
-        expect(total.total.missingFx, 0);
-      }
-      await capture(tester, 'en-${brightness.name}-empty');
+      expect(keyed('finance-health-toggle'), findsNothing);
     });
   }
 }

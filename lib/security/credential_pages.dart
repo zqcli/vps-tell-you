@@ -57,6 +57,9 @@ class _CredentialDetailPageState
           canShowSecret &&
           security.revealedCredentialId == c?.id &&
           security.revealedSecret != null;
+      final linkedConfigs = c == null
+          ? const <SshConfiguration>[]
+          : security.referencesTo(c.id);
       return PopScope(
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) leaveRevealRoute();
@@ -64,6 +67,28 @@ class _CredentialDetailPageState
         child: AppScaffold(
           title: l10n.securityCredentialDetails,
           largeTitle: false,
+          actions: c == null
+              ? const []
+              : [
+                  AppNavButton.text(
+                    l10n.v2Edit,
+                    onPressed: security.busy
+                        ? null
+                        : () async {
+                            hideReveal();
+                            await Navigator.push<void>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => CredentialForm(
+                                  ledger: widget.ledger,
+                                  kind: c.kind,
+                                  existing: c,
+                                ),
+                              ),
+                            );
+                          },
+                  ),
+                ],
           children: c == null
               ? [
                   AppEmptyState(
@@ -141,10 +166,45 @@ class _CredentialDetailPageState
                     ),
                   ],
                   AppSection(
+                    header: l10n.securityLinkedServers,
+                    footer: l10n.securityCredentialReferenceCount(
+                      linkedConfigs.length,
+                    ),
+                    children: [
+                      if (linkedConfigs.isEmpty)
+                        securityEmptyRow(
+                          context,
+                          l10n.securityNoCredentialReferences,
+                        ),
+                      for (final config in linkedConfigs)
+                        sshReferenceRow(
+                          context,
+                          widget.ledger,
+                          config,
+                          onTap: () {
+                            hideReveal();
+                            Navigator.push<void>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => ServerDetail(
+                                  controller: widget.ledger,
+                                  id: config.serverId,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                  AppSection(
                     children: [
                       AppRow(
-                        icon: Icons.edit_outlined,
-                        title: l10n.securityEditCredential,
+                        key: const ValueKey('credential-delete-entry'),
+                        icon: Icons.delete_outline_rounded,
+                        iconColor: AppTints.red,
+                        title: l10n.securityDeleteCredential,
+                        subtitle: l10n.securityReviewDeleteImpact,
+                        destructive: true,
                         chevron: true,
                         enabled: !security.busy,
                         onTap: () async {
@@ -152,10 +212,9 @@ class _CredentialDetailPageState
                           await Navigator.push<void>(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => CredentialForm(
+                              builder: (_) => CredentialDeletePage(
                                 ledger: widget.ledger,
-                                kind: c.kind,
-                                existing: c,
+                                credential: c,
                               ),
                             ),
                           );

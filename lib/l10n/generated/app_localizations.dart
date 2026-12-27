@@ -98,6 +98,132 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @v2FxDisplayModeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'多币种显示方式'**
+  String get v2FxDisplayModeTitle;
+
+  /// No description provided for @v2FxModeConvertedWithOriginal.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动转换并标注原币'**
+  String get v2FxModeConvertedWithOriginal;
+
+  /// No description provided for @v2FxModeConvertedOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅显示转换后币种'**
+  String get v2FxModeConvertedOnly;
+
+  /// No description provided for @v2FxModeOriginalOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅显示原币'**
+  String get v2FxModeOriginalOnly;
+
+  /// No description provided for @v2FxAutoUpdate.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动时自动更新汇率'**
+  String get v2FxAutoUpdate;
+
+  /// No description provided for @v2FxRefreshNow.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新汇率'**
+  String get v2FxRefreshNow;
+
+  /// No description provided for @v2FxRefreshing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在获取汇率…'**
+  String get v2FxRefreshing;
+
+  /// No description provided for @v2FxUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'已更新公开汇率'**
+  String get v2FxUpdated;
+
+  /// No description provided for @v2FxRefreshFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'获取汇率失败，已保留本地缓存'**
+  String get v2FxRefreshFailed;
+
+  /// No description provided for @v2FxRefreshFailedNoCache.
+  ///
+  /// In zh, this message translates to:
+  /// **'获取汇率失败，当前暂无可用汇率'**
+  String get v2FxRefreshFailedNoCache;
+
+  /// No description provided for @v2FxSavedReloadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'汇率已保存，但重新读取失败，请重试'**
+  String get v2FxSavedReloadFailed;
+
+  /// No description provided for @v2FxDiscardDraftConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'你有未保存的手动汇率修改，刷新将用公开汇率替换，是否继续？'**
+  String get v2FxDiscardDraftConfirm;
+
+  /// No description provided for @v2FxSaveConflictConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑期间汇率已更新，保存将用当前表单覆盖最新汇率，是否继续？'**
+  String get v2FxSaveConflictConfirm;
+
+  /// No description provided for @v2FxOverviewSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'{source} · {date}'**
+  String v2FxOverviewSource(String source, String date);
+
+  /// No description provided for @v2FxSourcePublic.
+  ///
+  /// In zh, this message translates to:
+  /// **'公开自动汇率'**
+  String get v2FxSourcePublic;
+
+  /// No description provided for @v2FxSourceManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动参考汇率'**
+  String get v2FxSourceManual;
+
+  /// No description provided for @v2FxSourceNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未获取汇率'**
+  String get v2FxSourceNone;
+
+  /// No description provided for @v2FxStatusLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'{source} · {date}'**
+  String v2FxStatusLine(String source, String date);
+
+  /// No description provided for @v2FxManualOverride.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动编辑参考汇率'**
+  String get v2FxManualOverride;
+
+  /// No description provided for @v2FxRatesPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前汇率（对 CNY）'**
+  String get v2FxRatesPreview;
+
+  /// No description provided for @v2FxNotConfiguredShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'点「刷新汇率」自动获取全部 10 种币种汇率'**
+  String get v2FxNotConfiguredShort;
+
   /// No description provided for @r25RowMonthly.
   ///
   /// In zh, this message translates to:
@@ -1445,7 +1571,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoreConfirmation.
   ///
   /// In zh, this message translates to:
-  /// **'{p0}\n保留原始 ID、金额和付款撤销状态；替换手动参考汇率。备注、连接、安全资料和提醒规则不恢复，导入服务器的提醒保持关闭。恢复不会连接或续费服务器。'**
+  /// **'{p0}\n保留原始 ID、金额和付款撤销状态；替换参考汇率。备注、连接、安全资料和提醒规则不恢复，导入服务器的提醒保持关闭。恢复不会连接或续费服务器。'**
   String restoreConfirmation(String p0);
 
   /// No description provided for @confirmRestore.
@@ -1493,7 +1619,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupContentsWarning.
   ///
   /// In zh, this message translates to:
-  /// **'包含服务器名称、厂商、地址、地区、用途、系统、规格、硬件信息、分组、金额、日期、付款和手动汇率。文件未加密，请妥善保管，只分享到可信位置。上述字段若填写了敏感内容，也会随文件导出。'**
+  /// **'包含服务器名称、厂商、地址、地区、用途、系统、规格、硬件信息、分组、金额、日期、付款和参考汇率。文件未加密，请妥善保管，只分享到可信位置。上述字段若填写了敏感内容，也会随文件导出。'**
   String get backupContentsWarning;
 
   /// No description provided for @notIncluded.
@@ -1559,7 +1685,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoreContentsHelp.
   ///
   /// In zh, this message translates to:
-  /// **'仅导入台账记录和手动汇率；上方所列内容不在备份内。'**
+  /// **'仅导入台账记录和参考汇率；上方所列内容不在备份内。'**
   String get restoreContentsHelp;
 
   /// No description provided for @restoreToEmptyLedger.
@@ -1619,7 +1745,7 @@ abstract class AppLocalizations {
   /// No description provided for @currenciesReferenceRates.
   ///
   /// In zh, this message translates to:
-  /// **'币种与参考汇率'**
+  /// **'币种与汇率'**
   String get currenciesReferenceRates;
 
   /// No description provided for @notSet.
@@ -1961,13 +2087,13 @@ abstract class AppLocalizations {
   /// No description provided for @financeFxTitle.
   ///
   /// In zh, this message translates to:
-  /// **'币种与参考汇率'**
+  /// **'币种与汇率'**
   String get financeFxTitle;
 
   /// No description provided for @financeFxScope.
   ///
   /// In zh, this message translates to:
-  /// **'汇率手动填写，仅供折算，不联网获取。'**
+  /// **'可自动获取公开汇率，也可手动填写参考汇率。启动时自动更新可关闭。汇率仅供折算，不改变原始记录。'**
   String get financeFxScope;
 
   /// No description provided for @financeDisplayCurrency.
@@ -2998,7 +3124,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeFxSource.
   ///
   /// In zh, this message translates to:
-  /// **'手动汇率 · {date} · 非实时报价'**
+  /// **'参考汇率 · {date} · 非实时报价'**
   String financeFxSource(String date);
 
   /// No description provided for @financeKnownPeriodsBasis.
@@ -3202,7 +3328,7 @@ abstract class AppLocalizations {
   /// No description provided for @financeFxOverview.
   ///
   /// In zh, this message translates to:
-  /// **'手动汇率 · {date}'**
+  /// **'参考汇率 · {date}'**
   String financeFxOverview(String date);
 
   /// No description provided for @financeSliceLabel.
@@ -8515,7 +8641,7 @@ abstract class AppLocalizations {
   /// No description provided for @r11AboutFootnote.
   ///
   /// In zh, this message translates to:
-  /// **'免费开源：无广告、无内购、无需账号。台账只保存在本机；应用会下载公开的提供商目录，只有在你发起 SSH、SFTP 或 TCP 连接时才会联网连接到你指定的地址。'**
+  /// **'免费开源：无广告、无内购、无需账号。台账只保存在本机。应用可下载公开的提供商目录和参考汇率，两者均可关闭启动时自动更新。汇率也可手动填写，仅供折算，不改变原始记录。SSH、SFTP 和 TCP 连接仅由你发起。'**
   String get r11AboutFootnote;
 
   /// No description provided for @r11AboutTrademark.
@@ -8653,7 +8779,7 @@ abstract class AppLocalizations {
   /// No description provided for @r11OssAboutCrypto.
   ///
   /// In zh, this message translates to:
-  /// **'哈希与摘要'**
+  /// **'哈希、摘要与备份加密'**
   String get r11OssAboutCrypto;
 
   /// No description provided for @r11OssAboutFileSelector.
@@ -8683,7 +8809,7 @@ abstract class AppLocalizations {
   /// No description provided for @r11OssAboutHttp.
   ///
   /// In zh, this message translates to:
-  /// **'下载提供商目录'**
+  /// **'下载提供商目录和公开汇率'**
   String get r11OssAboutHttp;
 
   /// No description provided for @r11OssAboutXml.
@@ -9399,6 +9525,726 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已过期 {p0} 天 · 待核实'**
   String r20ServerExpiredShort(int p0);
+
+  /// No description provided for @v2TabLedger.
+  ///
+  /// In zh, this message translates to:
+  /// **'账本'**
+  String get v2TabLedger;
+
+  /// No description provided for @v2TabOps.
+  ///
+  /// In zh, this message translates to:
+  /// **'运维'**
+  String get v2TabOps;
+
+  /// No description provided for @v2NavManage.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理'**
+  String get v2NavManage;
+
+  /// No description provided for @v2NavReminders.
+  ///
+  /// In zh, this message translates to:
+  /// **'提醒日程'**
+  String get v2NavReminders;
+
+  /// No description provided for @v2FilterViewFlat.
+  ///
+  /// In zh, this message translates to:
+  /// **'平铺'**
+  String get v2FilterViewFlat;
+
+  /// No description provided for @v2FilterViewGrouped.
+  ///
+  /// In zh, this message translates to:
+  /// **'分组'**
+  String get v2FilterViewGrouped;
+
+  /// No description provided for @v2FilterDueSchedule.
+  ///
+  /// In zh, this message translates to:
+  /// **'到期日程'**
+  String get v2FilterDueSchedule;
+
+  /// No description provided for @v2FilterAllTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部标签'**
+  String get v2FilterAllTags;
+
+  /// No description provided for @v2FilterTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'标签'**
+  String get v2FilterTag;
+
+  /// No description provided for @v2ClearDemo.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除演示数据'**
+  String get v2ClearDemo;
+
+  /// No description provided for @v2ClearDemoTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除演示数据？'**
+  String get v2ClearDemoTitle;
+
+  /// No description provided for @v2ClearDemoMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'将移除全部演示服务器及自动创建的空演示分组，不会删除真实记录或用户自建分组。'**
+  String get v2ClearDemoMessage;
+
+  /// No description provided for @v2ClearDemoDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已清除演示数据'**
+  String get v2ClearDemoDone;
+
+  /// No description provided for @v2ArchivePermanentDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'彻底删除'**
+  String get v2ArchivePermanentDelete;
+
+  /// No description provided for @v2ArchiveDeleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'彻底删除「{name}」？'**
+  String v2ArchiveDeleteTitle(String name);
+
+  /// No description provided for @v2ArchiveDeleteMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'此操作将永久删除该本地记录及其关联的付款、提醒和 SSH 配置，不可恢复。远端服务与扣费不受影响。'**
+  String get v2ArchiveDeleteMessage;
+
+  /// No description provided for @v2ArchiveDeleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已彻底删除'**
+  String get v2ArchiveDeleted;
+
+  /// No description provided for @v2SmartAddressLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'主地址'**
+  String get v2SmartAddressLabel;
+
+  /// No description provided for @v2SmartAddressHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动识别 IPv4、IPv6 或主机名'**
+  String get v2SmartAddressHint;
+
+  /// No description provided for @v2MoreAddresses.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部地址（IPv4 / IPv6 / 主机名）'**
+  String get v2MoreAddresses;
+
+  /// No description provided for @v2PanelUrlLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'厂商面板链接'**
+  String get v2PanelUrlLabel;
+
+  /// No description provided for @v2PanelUrlHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'https://panel.example.com'**
+  String get v2PanelUrlHint;
+
+  /// No description provided for @v2PanelUrlInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入有效的 http:// 或 https:// 网址'**
+  String get v2PanelUrlInvalid;
+
+  /// No description provided for @v2PanelUrlCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制面板链接'**
+  String get v2PanelUrlCopy;
+
+  /// No description provided for @v2PanelUrlCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制面板链接'**
+  String get v2PanelUrlCopied;
+
+  /// No description provided for @v2TagsLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'标签'**
+  String get v2TagsLabel;
+
+  /// No description provided for @v2TagsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'用逗号分隔，例如 CN2, 建站, 传家宝'**
+  String get v2TagsHint;
+
+  /// No description provided for @v2HardwareSpecs.
+  ///
+  /// In zh, this message translates to:
+  /// **'硬件规格'**
+  String get v2HardwareSpecs;
+
+  /// No description provided for @v2DirectSsh.
+  ///
+  /// In zh, this message translates to:
+  /// **'直连 SSH'**
+  String get v2DirectSsh;
+
+  /// No description provided for @v2CustomConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义连接'**
+  String get v2CustomConnect;
+
+  /// No description provided for @v2QuickConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速连接'**
+  String get v2QuickConnect;
+
+  /// No description provided for @v2OpsQuickActions.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷工具'**
+  String get v2OpsQuickActions;
+
+  /// No description provided for @v2OpsPinnedServers.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速直连'**
+  String get v2OpsPinnedServers;
+
+  /// No description provided for @v2OpsSecurityHub.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接与安全中心'**
+  String get v2OpsSecurityHub;
+
+  /// No description provided for @v2OpsSftpConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'独立 SFTP 文件管理'**
+  String get v2OpsSftpConnect;
+
+  /// No description provided for @v2OpsSftpHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择已配置 SSH 的服务器浏览与编辑文件'**
+  String get v2OpsSftpHint;
+
+  /// No description provided for @v2OpsNoConfiguredServers.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无已配置 SSH 的服务器'**
+  String get v2OpsNoConfiguredServers;
+
+  /// No description provided for @v2OpsNoConfiguredHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'在服务器详情中配置 SSH 后即可一键直连'**
+  String get v2OpsNoConfiguredHint;
+
+  /// No description provided for @v2OpsHostTrustCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已信任 {count} 台主机'**
+  String v2OpsHostTrustCount(int count);
+
+  /// No description provided for @v2OpsCredentialCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 条凭据'**
+  String v2OpsCredentialCount(int count);
+
+  /// No description provided for @v2OpsProxyCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 条代理'**
+  String v2OpsProxyCount(int count);
+
+  /// No description provided for @v2SshSaveToServer.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步保存到此服务器的 SSH 配置'**
+  String get v2SshSaveToServer;
+
+  /// No description provided for @v2SshNewCredential.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建凭据并选用…'**
+  String get v2SshNewCredential;
+
+  /// No description provided for @v2TerminalDisconnectedBanner.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话已断开：{reason}'**
+  String v2TerminalDisconnectedBanner(String reason);
+
+  /// No description provided for @v2TerminalReconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新连接'**
+  String get v2TerminalReconnect;
+
+  /// No description provided for @v2TerminalFontSize.
+  ///
+  /// In zh, this message translates to:
+  /// **'终端字号'**
+  String get v2TerminalFontSize;
+
+  /// No description provided for @v2TerminalFontSizeValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'{size} pt'**
+  String v2TerminalFontSizeValue(String size);
+
+  /// No description provided for @v2TerminalPreferences.
+  ///
+  /// In zh, this message translates to:
+  /// **'终端显示偏好'**
+  String get v2TerminalPreferences;
+
+  /// No description provided for @v2TerminalPreferencesSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'配色、字号与智能高亮（自动保存）'**
+  String get v2TerminalPreferencesSubtitle;
+
+  /// No description provided for @v2SnippetTrayTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'命令片段与草稿'**
+  String get v2SnippetTrayTitle;
+
+  /// No description provided for @v2SnippetQuickInsert.
+  ///
+  /// In zh, this message translates to:
+  /// **'填入草稿'**
+  String get v2SnippetQuickInsert;
+
+  /// No description provided for @v2PowerSheetTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'电源控制 · {action}'**
+  String v2PowerSheetTitle(String action);
+
+  /// No description provided for @v2PowerConfirmNameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入「{target}」以确认执行'**
+  String v2PowerConfirmNameHint(String target);
+
+  /// No description provided for @v2PowerTargetServer.
+  ///
+  /// In zh, this message translates to:
+  /// **'目标服务器'**
+  String get v2PowerTargetServer;
+
+  /// No description provided for @v2PowerTargetEndpoint.
+  ///
+  /// In zh, this message translates to:
+  /// **'实际连接'**
+  String get v2PowerTargetEndpoint;
+
+  /// No description provided for @v2PowerCommandPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'执行命令'**
+  String get v2PowerCommandPreview;
+
+  /// No description provided for @v2SftpBookmarks.
+  ///
+  /// In zh, this message translates to:
+  /// **'常用路径'**
+  String get v2SftpBookmarks;
+
+  /// No description provided for @v2SftpBookmarkAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏当前目录'**
+  String get v2SftpBookmarkAdd;
+
+  /// No description provided for @v2SftpBookmarkRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消收藏'**
+  String get v2SftpBookmarkRemove;
+
+  /// No description provided for @v2SftpMultiSelect.
+  ///
+  /// In zh, this message translates to:
+  /// **'多选'**
+  String get v2SftpMultiSelect;
+
+  /// No description provided for @v2SftpSelectedCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 项'**
+  String v2SftpSelectedCount(int count);
+
+  /// No description provided for @v2SftpBatchDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除所选'**
+  String get v2SftpBatchDelete;
+
+  /// No description provided for @v2SftpBatchDeleteConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定永久删除已选的 {count} 项远端文件或目录？'**
+  String v2SftpBatchDeleteConfirm(int count);
+
+  /// No description provided for @v2LedgerTabOverview.
+  ///
+  /// In zh, this message translates to:
+  /// **'概览'**
+  String get v2LedgerTabOverview;
+
+  /// No description provided for @v2LedgerTabCalendar.
+  ///
+  /// In zh, this message translates to:
+  /// **'日历'**
+  String get v2LedgerTabCalendar;
+
+  /// No description provided for @v2LedgerTabPayments.
+  ///
+  /// In zh, this message translates to:
+  /// **'付款'**
+  String get v2LedgerTabPayments;
+
+  /// No description provided for @v2LedgerTabValuation.
+  ///
+  /// In zh, this message translates to:
+  /// **'估值'**
+  String get v2LedgerTabValuation;
+
+  /// No description provided for @v2LedgerHealthIssues.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 项账务待完善'**
+  String v2LedgerHealthIssues(int count);
+
+  /// No description provided for @v2PayConfirmButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认已付款 · 续至 {date}'**
+  String v2PayConfirmButton(String date);
+
+  /// No description provided for @v2PayFillReference.
+  ///
+  /// In zh, this message translates to:
+  /// **'填入标价 {amount}'**
+  String v2PayFillReference(String amount);
+
+  /// No description provided for @v2PayShowVoided.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示已撤销'**
+  String get v2PayShowVoided;
+
+  /// No description provided for @v2CalcLiveTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'实时剩余价值'**
+  String get v2CalcLiveTitle;
+
+  /// No description provided for @v2CalcTabBasic.
+  ///
+  /// In zh, this message translates to:
+  /// **'基础估值'**
+  String get v2CalcTabBasic;
+
+  /// No description provided for @v2CalcTabTransfer.
+  ///
+  /// In zh, this message translates to:
+  /// **'转让报价试算'**
+  String get v2CalcTabTransfer;
+
+  /// No description provided for @v2CalcHintEnterPrice.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入续费金额即刻实时计算'**
+  String get v2CalcHintEnterPrice;
+
+  /// No description provided for @v2FxOtherCurrencies.
+  ///
+  /// In zh, this message translates to:
+  /// **'扩展币种参考汇率（对 CNY）'**
+  String get v2FxOtherCurrencies;
+
+  /// No description provided for @v2FxCurrencyRate.
+  ///
+  /// In zh, this message translates to:
+  /// **'1 {currency} 折合 CNY'**
+  String v2FxCurrencyRate(String currency);
+
+  /// No description provided for @v2ReminderDefaultTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'全局默认提醒模板'**
+  String get v2ReminderDefaultTitle;
+
+  /// No description provided for @v2ReminderDefaultSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建预付服务器时自动套用'**
+  String get v2ReminderDefaultSubtitle;
+
+  /// No description provided for @v2ReminderBatchOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部开启'**
+  String get v2ReminderBatchOn;
+
+  /// No description provided for @v2ReminderBatchOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部关闭'**
+  String get v2ReminderBatchOff;
+
+  /// No description provided for @v2ReminderServerList.
+  ///
+  /// In zh, this message translates to:
+  /// **'按服务器管理提醒'**
+  String get v2ReminderServerList;
+
+  /// No description provided for @v2BackupModePlain.
+  ///
+  /// In zh, this message translates to:
+  /// **'明文 JSON'**
+  String get v2BackupModePlain;
+
+  /// No description provided for @v2BackupModeEncrypted.
+  ///
+  /// In zh, this message translates to:
+  /// **'口令加密'**
+  String get v2BackupModeEncrypted;
+
+  /// No description provided for @v2BackupPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'加密口令'**
+  String get v2BackupPassword;
+
+  /// No description provided for @v2BackupPasswordConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认口令'**
+  String get v2BackupPasswordConfirm;
+
+  /// No description provided for @v2BackupPasswordMismatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'两次输入的口令不一致'**
+  String get v2BackupPasswordMismatch;
+
+  /// No description provided for @v2BackupPasswordTooShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'口令至少需要 6 位字符'**
+  String get v2BackupPasswordTooShort;
+
+  /// No description provided for @v2BackupEnterPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入解密口令'**
+  String get v2BackupEnterPassword;
+
+  /// No description provided for @v2BackupWrongPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'口令错误或文件已损坏'**
+  String get v2BackupWrongPassword;
+
+  /// No description provided for @v2BackupIncludeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'附加导出内容（不含任何私钥/密码）'**
+  String get v2BackupIncludeTitle;
+
+  /// No description provided for @v2BackupIncludeNotes.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务器与付款备注'**
+  String get v2BackupIncludeNotes;
+
+  /// No description provided for @v2BackupIncludeSnippets.
+  ///
+  /// In zh, this message translates to:
+  /// **'命令片段'**
+  String get v2BackupIncludeSnippets;
+
+  /// No description provided for @v2BackupIncludeSsh.
+  ///
+  /// In zh, this message translates to:
+  /// **'SSH 连接配置与面板链接（主机/端口/用户名/URL）'**
+  String get v2BackupIncludeSsh;
+
+  /// No description provided for @v2BackupIncludeReminders.
+  ///
+  /// In zh, this message translates to:
+  /// **'提醒规则'**
+  String get v2BackupIncludeReminders;
+
+  /// No description provided for @v2BackupIncludePrefs.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用偏好与 SFTP 书签（含远程路径）'**
+  String get v2BackupIncludePrefs;
+
+  /// No description provided for @v2BackupRestoreMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复方式'**
+  String get v2BackupRestoreMode;
+
+  /// No description provided for @v2BackupRestoreEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅空台账'**
+  String get v2BackupRestoreEmpty;
+
+  /// No description provided for @v2BackupRestoreMerge.
+  ///
+  /// In zh, this message translates to:
+  /// **'合并导入'**
+  String get v2BackupRestoreMerge;
+
+  /// No description provided for @v2BackupRestoreOverwrite.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空覆盖'**
+  String get v2BackupRestoreOverwrite;
+
+  /// No description provided for @v2BackupRestoreOverwriteConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'将清空当前本地台账记录并以备份覆盖。本地凭据库不受影响，操作不可撤销。'**
+  String get v2BackupRestoreOverwriteConfirm;
+
+  /// No description provided for @v2BackupRestoreMerged.
+  ///
+  /// In zh, this message translates to:
+  /// **'已合并导入 {inserted} 项，跳过 {skipped} 项重复或冲突记录'**
+  String v2BackupRestoreMerged(int inserted, int skipped);
+
+  /// No description provided for @v2BackupHelpTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'备份安全边界说明'**
+  String get v2BackupHelpTitle;
+
+  /// No description provided for @v2HelpInfoTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'说明'**
+  String get v2HelpInfoTitle;
+
+  /// No description provided for @v2Copy.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制'**
+  String get v2Copy;
+
+  /// No description provided for @v2Copied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制'**
+  String get v2Copied;
+
+  /// No description provided for @v2Open.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开'**
+  String get v2Open;
+
+  /// No description provided for @v2Close.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get v2Close;
+
+  /// No description provided for @v2Edit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑'**
+  String get v2Edit;
+
+  /// No description provided for @v2Done.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get v2Done;
+
+  /// No description provided for @v2HostKeyFiltered.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前服务器主机信任'**
+  String get v2HostKeyFiltered;
+
+  /// No description provided for @v2HostKeyShowAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看全部受信任主机'**
+  String get v2HostKeyShowAll;
+
+  /// No description provided for @v2CalendarToday.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到本月'**
+  String get v2CalendarToday;
+
+  /// No description provided for @v2CalendarOverdueBanner.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 台服务器待复核或已逾期'**
+  String v2CalendarOverdueBanner(int count);
+
+  /// No description provided for @v2PayRecordQuick.
+  ///
+  /// In zh, this message translates to:
+  /// **'记一笔'**
+  String get v2PayRecordQuick;
+
+  /// No description provided for @v2PayPeriodSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'{period}实付 · {count} 笔'**
+  String v2PayPeriodSummary(String period, int count);
+
+  /// No description provided for @v2CalcMoreDates.
+  ///
+  /// In zh, this message translates to:
+  /// **'更多日期选项（起算日 / 评估日）'**
+  String get v2CalcMoreDates;
+
+  /// No description provided for @v2CalcTransferExpand.
+  ///
+  /// In zh, this message translates to:
+  /// **'进阶：转让报价与手续费试算'**
+  String get v2CalcTransferExpand;
+
+  /// No description provided for @v2CalcTransferHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按报价、溢价或折价计算买家实付与卖家实得'**
+  String get v2CalcTransferHint;
+
+  /// No description provided for @v2CalcQuoteCurrencyReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'展示币种已由 {from} 切换为 {to}，原报价金额已清空，请按新币种重新输入。'**
+  String v2CalcQuoteCurrencyReset(String from, String to);
 }
 
 class _AppLocalizationsDelegate

@@ -10,6 +10,7 @@ import 'calculation_widgets.dart';
 import 'finance_math.dart';
 import 'finance_models.dart';
 import 'finance_widgets.dart';
+import 'fx_rate_service.dart';
 
 /// How the transfer trial's price is entered.
 enum QuoteMode { offer, premium, percent }
@@ -24,6 +25,7 @@ class CalculationResultPage extends StatefulWidget {
     required this.value,
     required this.fx,
     required this.usesKnownPeriods,
+    this.fxOrigin,
   });
   final Money renewal;
   final int cycleMonths;
@@ -31,6 +33,7 @@ class CalculationResultPage extends StatefulWidget {
   final Valuation value;
   final FxSettings fx;
   final bool usesKnownPeriods;
+  final FxRateOrigin? fxOrigin;
   @override
   State<CalculationResultPage> createState() => _CalculationResultPageState();
 }
@@ -83,8 +86,11 @@ class _CalculationResultPageState extends State<CalculationResultPage>
       fx: rate == null
           ? context.l10n.financeReferenceRateMissing
           : '1 ${widget.renewal.currency} = ${formatRational(rate, digits: 8)} ${fx.displayCurrency}',
-      fxSource: context.l10n.financeFxSource(
-        fx.rateDate?.toString() ?? context.l10n.financeDateNotSet,
+      fxSource: fxExportSourceText(
+        context.l10n,
+        fx,
+        widget.fxOrigin ??
+            (fx.ratesToCny.isEmpty ? FxRateOrigin.none : FxRateOrigin.manual),
       ),
       periodBasis: widget.usesKnownPeriods
           ? context.l10n.financeKnownPeriodsBasis(v.inferred ? 'yes' : 'no')

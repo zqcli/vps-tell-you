@@ -24,6 +24,7 @@ ServerRecord duplicateServerTemplate(
     purpose: source.purpose,
     os: source.os,
     groupId: source.groupId,
+    tags: source.tags,
     resources: resources?.withAddress(ip: '', ipv6: '', hostname: ''),
     billing: source.billing,
     currency: source.currency,

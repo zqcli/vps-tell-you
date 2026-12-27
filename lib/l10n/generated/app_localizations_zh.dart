@@ -10,6 +10,73 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get v2FxDisplayModeTitle => '多币种显示方式';
+
+  @override
+  String get v2FxModeConvertedWithOriginal => '自动转换并标注原币';
+
+  @override
+  String get v2FxModeConvertedOnly => '仅显示转换后币种';
+
+  @override
+  String get v2FxModeOriginalOnly => '仅显示原币';
+
+  @override
+  String get v2FxAutoUpdate => '启动时自动更新汇率';
+
+  @override
+  String get v2FxRefreshNow => '刷新汇率';
+
+  @override
+  String get v2FxRefreshing => '正在获取汇率…';
+
+  @override
+  String get v2FxUpdated => '已更新公开汇率';
+
+  @override
+  String get v2FxRefreshFailed => '获取汇率失败，已保留本地缓存';
+
+  @override
+  String get v2FxRefreshFailedNoCache => '获取汇率失败，当前暂无可用汇率';
+
+  @override
+  String get v2FxSavedReloadFailed => '汇率已保存，但重新读取失败，请重试';
+
+  @override
+  String get v2FxDiscardDraftConfirm => '你有未保存的手动汇率修改，刷新将用公开汇率替换，是否继续？';
+
+  @override
+  String get v2FxSaveConflictConfirm => '编辑期间汇率已更新，保存将用当前表单覆盖最新汇率，是否继续？';
+
+  @override
+  String v2FxOverviewSource(String source, String date) {
+    return '$source · $date';
+  }
+
+  @override
+  String get v2FxSourcePublic => '公开自动汇率';
+
+  @override
+  String get v2FxSourceManual => '手动参考汇率';
+
+  @override
+  String get v2FxSourceNone => '尚未获取汇率';
+
+  @override
+  String v2FxStatusLine(String source, String date) {
+    return '$source · $date';
+  }
+
+  @override
+  String get v2FxManualOverride => '手动编辑参考汇率';
+
+  @override
+  String get v2FxRatesPreview => '当前汇率（对 CNY）';
+
+  @override
+  String get v2FxNotConfiguredShort => '点「刷新汇率」自动获取全部 10 种币种汇率';
+
+  @override
   String get r25RowMonthly => '/月';
 
   @override
@@ -769,7 +836,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String restoreConfirmation(String p0) {
-    return '$p0\n保留原始 ID、金额和付款撤销状态；替换手动参考汇率。备注、连接、安全资料和提醒规则不恢复，导入服务器的提醒保持关闭。恢复不会连接或续费服务器。';
+    return '$p0\n保留原始 ID、金额和付款撤销状态；替换参考汇率。备注、连接、安全资料和提醒规则不恢复，导入服务器的提醒保持关闭。恢复不会连接或续费服务器。';
   }
 
   @override
@@ -799,7 +866,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backupContentsWarning =>
-      '包含服务器名称、厂商、地址、地区、用途、系统、规格、硬件信息、分组、金额、日期、付款和手动汇率。文件未加密，请妥善保管，只分享到可信位置。上述字段若填写了敏感内容，也会随文件导出。';
+      '包含服务器名称、厂商、地址、地区、用途、系统、规格、硬件信息、分组、金额、日期、付款和参考汇率。文件未加密，请妥善保管，只分享到可信位置。上述字段若填写了敏感内容，也会随文件导出。';
 
   @override
   String get notIncluded => '不包含：';
@@ -837,7 +904,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get restoreContentsHelp => '仅导入台账记录和手动汇率；上方所列内容不在备份内。';
+  String get restoreContentsHelp => '仅导入台账记录和参考汇率；上方所列内容不在备份内。';
 
   @override
   String get restoreToEmptyLedger => '恢复到空台账';
@@ -867,7 +934,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get archivedRecords => '已归档记录';
 
   @override
-  String get currenciesReferenceRates => '币种与参考汇率';
+  String get currenciesReferenceRates => '币种与汇率';
 
   @override
   String get notSet => '未设置';
@@ -1048,10 +1115,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get financeCurrentPeriod => '当前周期';
 
   @override
-  String get financeFxTitle => '币种与参考汇率';
+  String get financeFxTitle => '币种与汇率';
 
   @override
-  String get financeFxScope => '汇率手动填写，仅供折算，不联网获取。';
+  String get financeFxScope =>
+      '可自动获取公开汇率，也可手动填写参考汇率。启动时自动更新可关闭。汇率仅供折算，不改变原始记录。';
 
   @override
   String get financeDisplayCurrency => '合计显示币种';
@@ -1624,7 +1692,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String financeFxSource(String date) {
-    return '手动汇率 · $date · 非实时报价';
+    return '参考汇率 · $date · 非实时报价';
   }
 
   @override
@@ -1762,7 +1830,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String financeFxOverview(String date) {
-    return '手动汇率 · $date';
+    return '参考汇率 · $date';
   }
 
   @override
@@ -4640,7 +4708,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get r11AboutFootnote =>
-      '免费开源：无广告、无内购、无需账号。台账只保存在本机；应用会下载公开的提供商目录，只有在你发起 SSH、SFTP 或 TCP 连接时才会联网连接到你指定的地址。';
+      '免费开源：无广告、无内购、无需账号。台账只保存在本机。应用可下载公开的提供商目录和参考汇率，两者均可关闭启动时自动更新。汇率也可手动填写，仅供折算，不改变原始记录。SSH、SFTP 和 TCP 连接仅由你发起。';
 
   @override
   String get r11AboutTrademark => '提供商的名称和 Logo 归各自所有者所有，仅用于识别。';
@@ -4711,7 +4779,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r11OssAboutXterm => '终端界面';
 
   @override
-  String get r11OssAboutCrypto => '哈希与摘要';
+  String get r11OssAboutCrypto => '哈希、摘要与备份加密';
 
   @override
   String get r11OssAboutFileSelector => '系统文件选择与保存';
@@ -4726,7 +4794,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get r11OssAboutSharePlus => '系统分享面板';
 
   @override
-  String get r11OssAboutHttp => '下载提供商目录';
+  String get r11OssAboutHttp => '下载提供商目录和公开汇率';
 
   @override
   String get r11OssAboutXml => '解析 XML';
@@ -5111,5 +5179,403 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String r20ServerExpiredShort(int p0) {
     return '已过期 $p0 天 · 待核实';
+  }
+
+  @override
+  String get v2TabLedger => '账本';
+
+  @override
+  String get v2TabOps => '运维';
+
+  @override
+  String get v2NavManage => '管理';
+
+  @override
+  String get v2NavReminders => '提醒日程';
+
+  @override
+  String get v2FilterViewFlat => '平铺';
+
+  @override
+  String get v2FilterViewGrouped => '分组';
+
+  @override
+  String get v2FilterDueSchedule => '到期日程';
+
+  @override
+  String get v2FilterAllTags => '全部标签';
+
+  @override
+  String get v2FilterTag => '标签';
+
+  @override
+  String get v2ClearDemo => '清除演示数据';
+
+  @override
+  String get v2ClearDemoTitle => '清除演示数据？';
+
+  @override
+  String get v2ClearDemoMessage => '将移除全部演示服务器及自动创建的空演示分组，不会删除真实记录或用户自建分组。';
+
+  @override
+  String get v2ClearDemoDone => '已清除演示数据';
+
+  @override
+  String get v2ArchivePermanentDelete => '彻底删除';
+
+  @override
+  String v2ArchiveDeleteTitle(String name) {
+    return '彻底删除「$name」？';
+  }
+
+  @override
+  String get v2ArchiveDeleteMessage =>
+      '此操作将永久删除该本地记录及其关联的付款、提醒和 SSH 配置，不可恢复。远端服务与扣费不受影响。';
+
+  @override
+  String get v2ArchiveDeleted => '已彻底删除';
+
+  @override
+  String get v2SmartAddressLabel => '主地址';
+
+  @override
+  String get v2SmartAddressHint => '自动识别 IPv4、IPv6 或主机名';
+
+  @override
+  String get v2MoreAddresses => '全部地址（IPv4 / IPv6 / 主机名）';
+
+  @override
+  String get v2PanelUrlLabel => '厂商面板链接';
+
+  @override
+  String get v2PanelUrlHint => 'https://panel.example.com';
+
+  @override
+  String get v2PanelUrlInvalid => '请输入有效的 http:// 或 https:// 网址';
+
+  @override
+  String get v2PanelUrlCopy => '复制面板链接';
+
+  @override
+  String get v2PanelUrlCopied => '已复制面板链接';
+
+  @override
+  String get v2TagsLabel => '标签';
+
+  @override
+  String get v2TagsHint => '用逗号分隔，例如 CN2, 建站, 传家宝';
+
+  @override
+  String get v2HardwareSpecs => '硬件规格';
+
+  @override
+  String get v2DirectSsh => '直连 SSH';
+
+  @override
+  String get v2CustomConnect => '自定义连接';
+
+  @override
+  String get v2QuickConnect => '快速连接';
+
+  @override
+  String get v2OpsQuickActions => '快捷工具';
+
+  @override
+  String get v2OpsPinnedServers => '快速直连';
+
+  @override
+  String get v2OpsSecurityHub => '连接与安全中心';
+
+  @override
+  String get v2OpsSftpConnect => '独立 SFTP 文件管理';
+
+  @override
+  String get v2OpsSftpHint => '选择已配置 SSH 的服务器浏览与编辑文件';
+
+  @override
+  String get v2OpsNoConfiguredServers => '暂无已配置 SSH 的服务器';
+
+  @override
+  String get v2OpsNoConfiguredHint => '在服务器详情中配置 SSH 后即可一键直连';
+
+  @override
+  String v2OpsHostTrustCount(int count) {
+    return '已信任 $count 台主机';
+  }
+
+  @override
+  String v2OpsCredentialCount(int count) {
+    return '$count 条凭据';
+  }
+
+  @override
+  String v2OpsProxyCount(int count) {
+    return '$count 条代理';
+  }
+
+  @override
+  String get v2SshSaveToServer => '同步保存到此服务器的 SSH 配置';
+
+  @override
+  String get v2SshNewCredential => '新建凭据并选用…';
+
+  @override
+  String v2TerminalDisconnectedBanner(String reason) {
+    return '会话已断开：$reason';
+  }
+
+  @override
+  String get v2TerminalReconnect => '重新连接';
+
+  @override
+  String get v2TerminalFontSize => '终端字号';
+
+  @override
+  String v2TerminalFontSizeValue(String size) {
+    return '$size pt';
+  }
+
+  @override
+  String get v2TerminalPreferences => '终端显示偏好';
+
+  @override
+  String get v2TerminalPreferencesSubtitle => '配色、字号与智能高亮（自动保存）';
+
+  @override
+  String get v2SnippetTrayTitle => '命令片段与草稿';
+
+  @override
+  String get v2SnippetQuickInsert => '填入草稿';
+
+  @override
+  String v2PowerSheetTitle(String action) {
+    return '电源控制 · $action';
+  }
+
+  @override
+  String v2PowerConfirmNameHint(String target) {
+    return '输入「$target」以确认执行';
+  }
+
+  @override
+  String get v2PowerTargetServer => '目标服务器';
+
+  @override
+  String get v2PowerTargetEndpoint => '实际连接';
+
+  @override
+  String get v2PowerCommandPreview => '执行命令';
+
+  @override
+  String get v2SftpBookmarks => '常用路径';
+
+  @override
+  String get v2SftpBookmarkAdd => '收藏当前目录';
+
+  @override
+  String get v2SftpBookmarkRemove => '取消收藏';
+
+  @override
+  String get v2SftpMultiSelect => '多选';
+
+  @override
+  String v2SftpSelectedCount(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get v2SftpBatchDelete => '删除所选';
+
+  @override
+  String v2SftpBatchDeleteConfirm(int count) {
+    return '确定永久删除已选的 $count 项远端文件或目录？';
+  }
+
+  @override
+  String get v2LedgerTabOverview => '概览';
+
+  @override
+  String get v2LedgerTabCalendar => '日历';
+
+  @override
+  String get v2LedgerTabPayments => '付款';
+
+  @override
+  String get v2LedgerTabValuation => '估值';
+
+  @override
+  String v2LedgerHealthIssues(int count) {
+    return '$count 项账务待完善';
+  }
+
+  @override
+  String v2PayConfirmButton(String date) {
+    return '确认已付款 · 续至 $date';
+  }
+
+  @override
+  String v2PayFillReference(String amount) {
+    return '填入标价 $amount';
+  }
+
+  @override
+  String get v2PayShowVoided => '显示已撤销';
+
+  @override
+  String get v2CalcLiveTitle => '实时剩余价值';
+
+  @override
+  String get v2CalcTabBasic => '基础估值';
+
+  @override
+  String get v2CalcTabTransfer => '转让报价试算';
+
+  @override
+  String get v2CalcHintEnterPrice => '输入续费金额即刻实时计算';
+
+  @override
+  String get v2FxOtherCurrencies => '扩展币种参考汇率（对 CNY）';
+
+  @override
+  String v2FxCurrencyRate(String currency) {
+    return '1 $currency 折合 CNY';
+  }
+
+  @override
+  String get v2ReminderDefaultTitle => '全局默认提醒模板';
+
+  @override
+  String get v2ReminderDefaultSubtitle => '新建预付服务器时自动套用';
+
+  @override
+  String get v2ReminderBatchOn => '全部开启';
+
+  @override
+  String get v2ReminderBatchOff => '全部关闭';
+
+  @override
+  String get v2ReminderServerList => '按服务器管理提醒';
+
+  @override
+  String get v2BackupModePlain => '明文 JSON';
+
+  @override
+  String get v2BackupModeEncrypted => '口令加密';
+
+  @override
+  String get v2BackupPassword => '加密口令';
+
+  @override
+  String get v2BackupPasswordConfirm => '确认口令';
+
+  @override
+  String get v2BackupPasswordMismatch => '两次输入的口令不一致';
+
+  @override
+  String get v2BackupPasswordTooShort => '口令至少需要 6 位字符';
+
+  @override
+  String get v2BackupEnterPassword => '输入解密口令';
+
+  @override
+  String get v2BackupWrongPassword => '口令错误或文件已损坏';
+
+  @override
+  String get v2BackupIncludeTitle => '附加导出内容（不含任何私钥/密码）';
+
+  @override
+  String get v2BackupIncludeNotes => '服务器与付款备注';
+
+  @override
+  String get v2BackupIncludeSnippets => '命令片段';
+
+  @override
+  String get v2BackupIncludeSsh => 'SSH 连接配置与面板链接（主机/端口/用户名/URL）';
+
+  @override
+  String get v2BackupIncludeReminders => '提醒规则';
+
+  @override
+  String get v2BackupIncludePrefs => '应用偏好与 SFTP 书签（含远程路径）';
+
+  @override
+  String get v2BackupRestoreMode => '恢复方式';
+
+  @override
+  String get v2BackupRestoreEmpty => '仅空台账';
+
+  @override
+  String get v2BackupRestoreMerge => '合并导入';
+
+  @override
+  String get v2BackupRestoreOverwrite => '清空覆盖';
+
+  @override
+  String get v2BackupRestoreOverwriteConfirm =>
+      '将清空当前本地台账记录并以备份覆盖。本地凭据库不受影响，操作不可撤销。';
+
+  @override
+  String v2BackupRestoreMerged(int inserted, int skipped) {
+    return '已合并导入 $inserted 项，跳过 $skipped 项重复或冲突记录';
+  }
+
+  @override
+  String get v2BackupHelpTitle => '备份安全边界说明';
+
+  @override
+  String get v2HelpInfoTitle => '说明';
+
+  @override
+  String get v2Copy => '复制';
+
+  @override
+  String get v2Copied => '已复制';
+
+  @override
+  String get v2Open => '打开';
+
+  @override
+  String get v2Close => '关闭';
+
+  @override
+  String get v2Edit => '编辑';
+
+  @override
+  String get v2Done => '完成';
+
+  @override
+  String get v2HostKeyFiltered => '当前服务器主机信任';
+
+  @override
+  String get v2HostKeyShowAll => '查看全部受信任主机';
+
+  @override
+  String get v2CalendarToday => '回到本月';
+
+  @override
+  String v2CalendarOverdueBanner(int count) {
+    return '$count 台服务器待复核或已逾期';
+  }
+
+  @override
+  String get v2PayRecordQuick => '记一笔';
+
+  @override
+  String v2PayPeriodSummary(String period, int count) {
+    return '$period实付 · $count 笔';
+  }
+
+  @override
+  String get v2CalcMoreDates => '更多日期选项（起算日 / 评估日）';
+
+  @override
+  String get v2CalcTransferExpand => '进阶：转让报价与手续费试算';
+
+  @override
+  String get v2CalcTransferHint => '按报价、溢价或折价计算买家实付与卖家实得';
+
+  @override
+  String v2CalcQuoteCurrencyReset(String from, String to) {
+    return '展示币种已由 $from 切换为 $to，原报价金额已清空，请按新币种重新输入。';
   }
 }

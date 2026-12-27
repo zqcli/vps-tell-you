@@ -17,6 +17,7 @@ export 'app_list.dart';
 export 'app_logo.dart';
 export 'app_metrics.dart';
 export 'app_nav_motion.dart';
+export 'app_ops_widgets.dart';
 export 'app_overlays.dart';
 export 'app_press.dart';
 export 'app_scaffold.dart';

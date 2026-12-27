@@ -1,7 +1,7 @@
 part of 'finance_detail_pages.dart';
 
-class _RenewalCalendar extends StatefulWidget {
-  const _RenewalCalendar({
+class RenewalCalendar extends StatefulWidget {
+  const RenewalCalendar({
     super.key,
     required this.firstMonth,
     required this.start,
@@ -9,37 +9,67 @@ class _RenewalCalendar extends StatefulWidget {
     required this.byDay,
     required this.selected,
     required this.onChanged,
+    this.today,
+    this.displayedMonth,
+    this.onMonthChanged,
   });
 
   final LedgerDate firstMonth, start, end;
   final Map<LedgerDate, List<RenewalEvent>> byDay;
   final LedgerDate? selected;
   final ValueChanged<LedgerDate?> onChanged;
+  final LedgerDate? today;
+  final LedgerDate? displayedMonth;
+  final ValueChanged<LedgerDate>? onMonthChanged;
 
   @override
-  State<_RenewalCalendar> createState() => _RenewalCalendarState();
+  State<RenewalCalendar> createState() => _RenewalCalendarState();
 }
 
-class _RenewalCalendarState extends State<_RenewalCalendar> {
-  late LedgerDate month = widget.firstMonth;
+class _RenewalCalendarState extends State<RenewalCalendar> {
+  late LedgerDate _month = _clampMonth(
+    widget.displayedMonth ?? widget.firstMonth,
+  );
+
+  LedgerDate _clampMonth(LedgerDate candidate) {
+    final normalized = LedgerDate(candidate.year, candidate.month, 1);
+    if (normalized.compareTo(widget.firstMonth) < 0 ||
+        normalized.compareTo(widget.end) >= 0) {
+      return widget.firstMonth;
+    }
+    return normalized;
+  }
+
+  LedgerDate get _effectiveMonth =>
+      widget.displayedMonth != null ? _clampMonth(widget.displayedMonth!) : _month;
 
   @override
-  void didUpdateWidget(_RenewalCalendar oldWidget) {
+  void didUpdateWidget(RenewalCalendar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (month.compareTo(widget.firstMonth) < 0 ||
-        month.compareTo(widget.end) >= 0) {
-      month = widget.firstMonth;
+    if (widget.displayedMonth != null) {
+      _month = _clampMonth(widget.displayedMonth!);
+    } else if (_month.compareTo(widget.firstMonth) < 0 ||
+        _month.compareTo(widget.end) >= 0) {
+      _month = widget.firstMonth;
     }
   }
 
-  void move(int delta) {
-    setState(() => month = month.addMonths(delta));
+  void _move(int delta) {
+    final next = _effectiveMonth.addMonths(delta);
+    if (next.compareTo(widget.firstMonth) < 0 ||
+        next.compareTo(widget.end) >= 0) {
+      return;
+    }
+    setState(() => _month = next);
+    widget.onMonthChanged?.call(next);
     widget.onChanged(null);
   }
 
   @override
   Widget build(BuildContext context) {
     final local = MaterialLocalizations.of(context);
+    final p = context.palette;
+    final month = _effectiveMonth;
     final first = local.firstDayOfWeekIndex;
     final offset = (month.ordinal.weekday - first) % 7;
     final next = month.addMonths(1);
@@ -47,7 +77,7 @@ class _RenewalCalendarState extends State<_RenewalCalendar> {
     final multiple = widget.firstMonth.addMonths(1).compareTo(widget.end) < 0;
 
     return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
       child: Column(
         children: [
           Row(
@@ -57,7 +87,7 @@ class _RenewalCalendarState extends State<_RenewalCalendar> {
                   Icons.chevron_left_rounded,
                   bare: true,
                   tooltip: local.previousMonthTooltip,
-                  onPressed: month == widget.firstMonth ? null : () => move(-1),
+                  onPressed: month == widget.firstMonth ? null : () => _move(-1),
                 ),
               Expanded(
                 child: Semantics(
@@ -67,9 +97,9 @@ class _RenewalCalendarState extends State<_RenewalCalendar> {
                     local.formatMonthYear(month.ordinal),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: context.palette.text,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w700,
+                      color: p.text,
                     ),
                   ),
                 ),
@@ -81,24 +111,44 @@ class _RenewalCalendarState extends State<_RenewalCalendar> {
                   tooltip: local.nextMonthTooltip,
                   onPressed: next.compareTo(widget.end) >= 0
                       ? null
-                      : () => move(1),
+                      : () => _move(1),
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Table(
             defaultVerticalAlignment: TableCellVerticalAlignment.middle,
             children: [
               TableRow(
+                decoration: BoxDecoration(
+                  color: p.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 children: [
                   for (var i = 0; i < 7; i++)
                     ExcludeSemantics(
-                      child: Text(
-                        local.narrowWeekdays[(first + i) % 7],
-                        textAlign: TextAlign.center,
-                        style: context.footnoteStyle,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text(
+                          local.narrowWeekdays[(first + i) % 7],
+                          textAlign: TextAlign.center,
+                          style: context.footnoteStyle.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
+                ],
+              ),
+              const TableRow(
+                children: [
+                  SizedBox(height: 4),
+                  SizedBox(height: 4),
+                  SizedBox(height: 4),
+                  SizedBox(height: 4),
+                  SizedBox(height: 4),
+                  SizedBox(height: 4),
+                  SizedBox(height: 4),
                 ],
               ),
               for (var week = -offset; week < days; week += 7)
@@ -124,14 +174,38 @@ class _RenewalCalendarState extends State<_RenewalCalendar> {
     final active =
         date.compareTo(widget.start) >= 0 && date.compareTo(widget.end) < 0;
     final selected = date == widget.selected;
+    final isToday = widget.today != null && date == widget.today;
+    final hasEvents = active && count > 0;
     final local = MaterialLocalizations.of(context);
     final label = local.formatFullDate(date.ordinal);
-    final accent = selected ? p.onPrimarySoft : p.primary;
-    final dayColor = !active
+
+    final Color? fill = selected
+        ? p.primary
+        : hasEvents
+        ? p.primarySoft
+        : null;
+    final BoxBorder? border = selected
+        ? null
+        : isToday
+        ? Border.all(color: p.primary.withValues(alpha: .6), width: 1.25)
+        : hasEvents
+        ? Border.all(color: p.primary.withValues(alpha: .22))
+        : null;
+    final Color dayColor = !active
         ? p.text3
-        : count > 0 || selected
-        ? accent
+        : selected
+        ? p.onPrimary
+        : hasEvents
+        ? p.onPrimarySoft
+        : isToday
+        ? p.primary
         : p.text;
+    final Color badgeColor = selected
+        ? p.onPrimary
+        : hasEvents
+        ? p.onPrimarySoft
+        : p.primary;
+
     return Semantics(
       key: ValueKey('renewal-day-$date'),
       button: true,
@@ -139,16 +213,16 @@ class _RenewalCalendarState extends State<_RenewalCalendar> {
       selected: selected,
       label: active ? context.l10n.r25CalendarDay(label, count) : label,
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(11),
         onTap: active ? () => widget.onChanged(selected ? null : date) : null,
         child: ExcludeSemantics(
           child: Container(
             constraints: const BoxConstraints(minHeight: 48),
-            margin: const EdgeInsets.all(1),
+            margin: const EdgeInsets.all(2),
             decoration: BoxDecoration(
-              color: selected ? p.primarySoft : null,
-              border: selected ? Border.all(color: p.primary) : null,
-              borderRadius: BorderRadius.circular(10),
+              color: fill,
+              border: border,
+              borderRadius: BorderRadius.circular(11),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -158,24 +232,42 @@ class _RenewalCalendarState extends State<_RenewalCalendar> {
                   child: Text(
                     '${date.day}',
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: count > 0 || selected
+                      fontSize: 15.5,
+                      fontWeight: (hasEvents || selected || isToday)
                           ? FontWeight.w700
                           : FontWeight.w400,
                       color: dayColor,
+                      fontFeatures: kTabularFigures,
                     ),
                   ),
                 ),
+                const SizedBox(height: 1),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(
-                    count > 0 ? '×$count' : ' ',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: accent,
-                    ),
-                  ),
+                  child: hasEvents
+                      ? Text(
+                          '×$count',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: badgeColor,
+                            fontFeatures: kTabularFigures,
+                          ),
+                        )
+                      : isToday
+                      ? Container(
+                          width: 4.5,
+                          height: 4.5,
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          decoration: BoxDecoration(
+                            color: badgeColor,
+                            shape: BoxShape.circle,
+                          ),
+                        )
+                      : const Text(
+                          ' ',
+                          style: TextStyle(fontSize: 11.5),
+                        ),
                 ),
               ],
             ),

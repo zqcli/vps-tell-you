@@ -53,6 +53,7 @@ class AppPinnedSearch extends StatelessWidget {
           onChanged: onChanged,
           focusNode: focusNode,
           autofocus: autofocus,
+          blur: true,
         ),
       ),
     );
@@ -153,30 +154,41 @@ class AppGroupedRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final radius = BorderRadius.vertical(
+      top: Radius.circular(first ? AppRadius.card : 0),
+      bottom: Radius.circular(last ? AppRadius.card : 0),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Material(
-        color: p.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(first ? AppRadius.card : 0),
-            bottom: Radius.circular(last ? AppRadius.card : 0),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: radius,
+          border: Border(
+            left: BorderSide(color: p.border, width: 1),
+            right: BorderSide(color: p.border, width: 1),
+            top: first ? BorderSide(color: p.border, width: 1) : BorderSide.none,
+            bottom: last ? BorderSide(color: p.border, width: 1) : BorderSide.none,
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!first)
-              Padding(
-                padding: EdgeInsetsDirectional.only(start: inset),
-                child: SizedBox(
-                  height: .5,
-                  child: ColoredBox(color: p.separator),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!first)
+                Padding(
+                  padding: EdgeInsetsDirectional.only(start: inset),
+                  child: SizedBox(
+                    height: .5,
+                    child: ColoredBox(color: p.separator),
+                  ),
                 ),
-              ),
-            child,
-          ],
+              child,
+            ],
+          ),
         ),
       ),
     );

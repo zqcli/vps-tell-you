@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../connections/terminal_scheme.dart';
 import '../core/app_info.dart';
 import '../core/app_theme.dart';
 import '../core/ui/ui.dart';
 import '../finance/fx_page.dart';
 import '../l10n/locale_preference.dart';
+import '../l10n/localized_message.dart';
 import '../providers/provider_lists.dart';
 import '../security/proxy_pages.dart';
 import '../security/security_pages.dart';
@@ -12,8 +14,8 @@ import '../servers/ledger_controller.dart';
 import '../servers/refresh_failure_notice.dart';
 import '../servers/server_management_pages.dart';
 import 'about_page.dart';
-import 'privacy_page.dart';
 import 'backup_page.dart';
+import 'privacy_page.dart';
 import 'reminder_page.dart';
 import 'reminder_scheduler.dart';
 
@@ -55,19 +57,14 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
     );
-    if (preference == null) {
-      return;
-    }
+    if (preference == null) return;
     try {
       await controller.setLanguage(preference);
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Builder(
-              builder: (context) => Text(context.l10n.languageSaveFailed),
-            ),
-          ),
+        showAppToast(
+          context,
+          LocalizedText((l10n) => l10n.languageSaveFailed),
         );
       }
     }
@@ -100,23 +97,17 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
       ],
     );
-    if (mode == null) {
-      return;
-    }
+    if (mode == null) return;
     try {
       await controller.setThemeMode(mode);
     } catch (error) {
-      if (context.mounted) {
-        showFailure(context, error);
-      }
+      if (context.mounted) showFailure(context, error);
     }
   }
 
   bool openingCloud = false;
   Future<void> openCloud() async {
-    if (openingCloud) {
-      return;
-    }
+    if (openingCloud) return;
     openingCloud = true;
     try {
       await Navigator.push<void>(
@@ -146,23 +137,18 @@ class _SettingsPageState extends State<SettingsPage> {
                   controller.reminders.planned.length.toString(),
                 ),
         ReminderSyncState.denied => context.l10n.uiTabsNotifyDenied,
-        ReminderSyncState.unsupported => context.l10n.uiTabsNotifyUnsupported,
         ReminderSyncState.idle => context.l10n.uiTabsNotifyUnchecked,
         ReminderSyncState.syncing => context.l10n.uiTabsNotifyChecking,
         ReminderSyncState.failed => context.l10n.uiTabsNotifyFailed,
+        ReminderSyncState.unsupported => context.l10n.uiTabsNotifyUnsupported,
       };
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-      // Keep the current value below its label when the two cannot fit well.
-      return _buildSettings(constraints.maxWidth < 360 * scale);
-    },
-  );
-
-  Widget _buildSettings(bool stackPreferences) => ListenableBuilder(
-    listenable: controller,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([
+      controller,
+      terminalSchemeChoice,
+    ]),
     builder: (context, _) {
       final l10n = context.l10n;
       final appearanceValue = themeName(context, controller.themeMode);
@@ -171,109 +157,91 @@ class _SettingsPageState extends State<SettingsPage> {
         controller.languagePreference,
       );
       final remindersValue = notificationValue(context);
-      final stackNotifications =
-          stackPreferences ||
-          (controller.reminders.state == ReminderSyncState.ready &&
-              controller.reminders.notCovered.isNotEmpty);
-      final currencyValue = controller.fx.displayCurrency.toString();
-      return AppScaffold(
+      final currencyValue = controller.fx.displayCurrency;
+      final terminalValue = terminalSchemeChoice.value.name;
+      final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final stack = scale > 1.35 || constraints.maxWidth < 360;
+          return AppScaffold(
         title: l10n.settings,
+        actions: [
+          AppHelpButton(
+            title: l10n.v2HelpInfoTitle,
+            items: [l10n.appLocalDataHelp],
+          ),
+        ],
         children: [
           if (controller.refreshFailed)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: RefreshFailureNotice(controller: controller),
             ),
           AppSection(
-            header: l10n.uiTabsLedgerSection,
-            topSpacing: 14,
-            children: [
-              AppRow(
-                key: const ValueKey('settings-groups'),
-                icon: Icons.folder_outlined,
-                title: l10n.manageGroups,
-                value: controller.groups.length.toString(),
-                chevron: true,
-                onTap: () => push((_) => GroupsPage(controller: controller)),
-              ),
-              AppRow(
-                key: const ValueKey('settings-archived'),
-                icon: Icons.inventory_2_outlined,
-                title: l10n.archivedRecords,
-                value: controller.archived.length.toString(),
-                chevron: true,
-                onTap: () => push((_) => ArchivePage(controller: controller)),
-              ),
-              AppRow(
-                key: const ValueKey('settings-providers'),
-                icon: Icons.apartment_outlined,
-                title: l10n.providerUiTitle,
-                value: controller.providers.length.toString(),
-                chevron: true,
-                onTap: openCloud,
-              ),
-            ],
-          ),
-          AppSection(
-            header: l10n.uiTabsSecuritySection,
-            topSpacing: 14,
-            children: [
-              AppRow(
-                key: const ValueKey('settings-security'),
-                icon: Icons.key_outlined,
-                title: l10n.r21SettingsSecurity,
-                chevron: true,
-                onTap: () => push((_) => SecurityPage(ledger: controller)),
-              ),
-              AppRow(
-                key: const ValueKey('settings-proxies'),
-                icon: proxyIcon,
-                title: l10n.r13ProxiesTitle,
-                chevron: true,
-                onTap: () => push((_) => ProxyListPage(ledger: controller)),
-              ),
-            ],
-          ),
-          AppSection(
             header: l10n.uiTabsPreferencesSection,
-            topSpacing: 14,
+            topSpacing: 8,
             children: [
               AppRow(
                 key: const ValueKey('settings-appearance'),
-                icon: Icons.brightness_6_outlined,
+                leading: const AppIconSquare(
+                  icon: Icons.brightness_6_outlined,
+                  color: AppTints.indigo,
+                ),
                 title: l10n.appearance,
-                subtitle: stackPreferences ? appearanceValue : null,
-                value: stackPreferences ? null : appearanceValue,
+                subtitle: stack ? appearanceValue : null,
+                value: stack ? null : appearanceValue,
                 chevron: true,
                 enabled: controller.canMutate,
                 onTap: () => appearance(context),
               ),
               AppRow(
                 key: const ValueKey('language-setting'),
-                icon: Icons.language_rounded,
+                leading: const AppIconSquare(
+                  icon: Icons.language_rounded,
+                  color: AppTints.accent,
+                ),
                 title: l10n.language,
-                subtitle: stackPreferences ? languageValue : null,
-                value: stackPreferences ? null : languageValue,
+                subtitle: stack ? languageValue : null,
+                value: stack ? null : languageValue,
                 chevron: true,
                 enabled: controller.canMutate && !controller.savingLanguage,
                 onTap: () => language(context),
               ),
               AppRow(
+                key: const ValueKey('settings-terminal'),
+                leading: const AppIconSquare(
+                  icon: Icons.terminal_rounded,
+                  color: AppTints.teal,
+                ),
+                title: l10n.v2TerminalPreferences,
+                subtitle: stack ? terminalValue : null,
+                value: stack ? null : terminalValue,
+                chevron: true,
+                onTap: () => showTerminalSchemePicker(context),
+              ),
+              AppRow(
                 key: const ValueKey('settings-notifications'),
-                icon: Icons.notifications_none_rounded,
+                leading: const AppIconSquare(
+                  icon: Icons.notifications_none_rounded,
+                  color: AppTints.amber,
+                ),
                 title: l10n.r22DetailNotifications,
-                subtitle: stackNotifications ? remindersValue : null,
-                value: stackNotifications ? null : remindersValue,
+                subtitle: stack ? remindersValue : null,
+                value: stack ? null : remindersValue,
                 chevron: true,
                 onTap: () =>
                     push((_) => NotificationPage(controller: controller)),
               ),
               AppRow(
                 key: const ValueKey('settings-rates'),
-                icon: Icons.currency_exchange,
+                leading: const AppIconSquare(
+                  icon: Icons.currency_exchange_rounded,
+                  color: AppTints.green,
+                ),
                 title: l10n.currenciesReferenceRates,
-                subtitle: stackPreferences ? currencyValue : null,
-                value: stackPreferences ? null : currencyValue,
+                subtitle: stack ? currencyValue : null,
+                value: stack ? null : currencyValue,
                 chevron: true,
                 onTap: () => showAppModal<void>(
                   context,
@@ -283,28 +251,97 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
           AppSection(
-            header: l10n.r21SettingsDataAbout,
-            topSpacing: 14,
-            footer: l10n.appLocalDataHelp,
+            header: l10n.uiTabsLedgerSection,
             children: [
               AppRow(
                 key: const ValueKey('settings-backup'),
-                icon: Icons.save_alt,
+                leading: const AppIconSquare(
+                  icon: Icons.backup_outlined,
+                  color: AppTints.accent,
+                ),
                 title: l10n.ledgerBackupRestore,
-                subtitle: l10n.backupExclusionsSummary,
                 chevron: true,
                 onTap: () => push((_) => BackupPage(controller: controller)),
               ),
               AppRow(
+                key: const ValueKey('settings-groups'),
+                leading: const AppIconSquare(
+                  icon: Icons.folder_outlined,
+                  color: AppTints.indigo,
+                ),
+                title: l10n.manageGroups,
+                value: controller.groups.length.toString(),
+                chevron: true,
+                onTap: () => push((_) => GroupsPage(controller: controller)),
+              ),
+              AppRow(
+                key: const ValueKey('settings-providers'),
+                leading: const AppIconSquare(
+                  icon: Icons.apartment_outlined,
+                  color: AppTints.teal,
+                ),
+                title: l10n.providerUiTitle,
+                value: controller.providers.length.toString(),
+                chevron: true,
+                onTap: openCloud,
+              ),
+              AppRow(
+                key: const ValueKey('settings-archived'),
+                leading: const AppIconSquare(
+                  icon: Icons.inventory_2_outlined,
+                  color: AppTints.amber,
+                ),
+                title: l10n.archivedRecords,
+                value: controller.archived.length.toString(),
+                chevron: true,
+                onTap: () => push((_) => ArchivePage(controller: controller)),
+              ),
+            ],
+          ),
+          AppSection(
+            header: l10n.uiTabsSecuritySection,
+            children: [
+              AppRow(
+                key: const ValueKey('settings-security'),
+                leading: const AppIconSquare(
+                  icon: Icons.key_outlined,
+                  color: AppTints.indigo,
+                ),
+                title: l10n.r21SettingsSecurity,
+                chevron: true,
+                onTap: () => push((_) => SecurityPage(ledger: controller)),
+              ),
+              AppRow(
+                key: const ValueKey('settings-proxies'),
+                leading: const AppIconSquare(
+                  icon: proxyIcon,
+                  color: AppTints.teal,
+                ),
+                title: l10n.r13ProxiesTitle,
+                chevron: true,
+                onTap: () => push((_) => ProxyListPage(ledger: controller)),
+              ),
+            ],
+          ),
+          AppSection(
+            header: l10n.r21SettingsDataAbout,
+            children: [
+              AppRow(
                 key: const ValueKey('settings-privacy'),
-                icon: Icons.privacy_tip_outlined,
+                leading: const AppIconSquare(
+                  icon: Icons.privacy_tip_outlined,
+                  color: AppTints.green,
+                ),
                 title: l10n.r18PrivacyPolicy,
                 chevron: true,
                 onTap: () => push((_) => const PrivacyPolicyPage()),
               ),
               AppRow(
                 key: const ValueKey('settings-about'),
-                icon: Icons.info_outline_rounded,
+                leading: const AppIconSquare(
+                  icon: Icons.info_outline_rounded,
+                  color: AppTints.accent,
+                ),
                 title: l10n.about,
                 value: kAppVersion,
                 chevron: true,
@@ -313,6 +350,8 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
         ],
+          );
+        },
       );
     },
   );

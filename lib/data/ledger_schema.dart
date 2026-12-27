@@ -13,7 +13,7 @@ Future<void> _createLedgerSchema(DatabaseExecutor db) async {
       group_id TEXT REFERENCES server_groups(id) ON DELETE SET NULL,
       favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1)),
       billing TEXT NOT NULL CHECK(billing IN ('unknown','prepaid','metered')),
-      currency TEXT NOT NULL CHECK(currency IN ('USD','CNY','EUR')),
+      currency TEXT NOT NULL CHECK(currency IN ($_currenciesSql)),
       amount_minor INTEGER CHECK(amount_minor >= 0), cycle_months INTEGER NOT NULL,
       start_date TEXT, due_date TEXT, archived_at TEXT,
       created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
@@ -21,7 +21,7 @@ Future<void> _createLedgerSchema(DatabaseExecutor db) async {
       is_demo INTEGER NOT NULL DEFAULT 0 CHECK(is_demo IN (0,1)))''');
   await db.execute('CREATE INDEX servers_group ON servers(group_id)');
   await db.execute('CREATE INDEX servers_archive ON servers(archived_at)');
-  await _addFinanceSchema(db);
+  await _addFinanceSchema(db, fresh: true);
   await _addSecuritySchema(db);
   await _addSnippetSchema(db);
   await _addSettingsSchema(db);
@@ -31,6 +31,7 @@ Future<void> _createLedgerSchema(DatabaseExecutor db) async {
   await _addCatalogLink(db);
   await _addDirectorySettings(db);
   await _addProxySchema(db);
+  await _addV15(db, fresh: true);
 }
 
 /// Nullable by design: old/manual records are not populated with fabricated
@@ -38,14 +39,20 @@ Future<void> _createLedgerSchema(DatabaseExecutor db) async {
 Future<void> _addResourcesSchema(DatabaseExecutor db) =>
     db.execute('ALTER TABLE servers ADD COLUMN resources_json TEXT');
 
-Future<void> _addFinanceSchema(DatabaseExecutor db) async {
+String get _currenciesSql =>
+    Money.currencies.map((code) => "'$code'").join(',');
+Future<void> _addFinanceSchema(
+  DatabaseExecutor db, {
+  bool fresh = false,
+}) async {
+  final currencies = fresh ? _currenciesSql : "'USD','CNY','EUR'";
   await db.execute('ALTER TABLE servers ADD COLUMN renewal_anchor_date TEXT');
   await db.execute(
     '''CREATE TABLE payments (
       id TEXT PRIMARY KEY,
       server_id TEXT REFERENCES servers(id), target_name TEXT NOT NULL,
       account_label TEXT, amount_minor INTEGER NOT NULL CHECK(amount_minor >= 0),
-      currency TEXT NOT NULL CHECK(currency IN ('USD','CNY','EUR')),
+      currency TEXT NOT NULL CHECK(currency IN ($currencies)),
       paid_date TEXT NOT NULL, from_date TEXT, until_date TEXT,
       cycle_count INTEGER NOT NULL, note TEXT NOT NULL,
       previous_due TEXT, applied_server_revision INTEGER,
@@ -446,5 +453,58 @@ Future<void> _upgradeLedgerSchema(
   // runs onUpgrade in one transaction, so a failure rolls both back.
   if (oldVersion < 14) {
     await _addProxySchema(db);
+  }
+  if (oldVersion < 15) await _addV15(db);
+  if ((await db.rawQuery('PRAGMA foreign_key_check')).isNotEmpty) {
+    throw StateError('Invalid ledger migration references');
+  }
+}
+
+Future<void> _addV15(DatabaseExecutor db, {bool fresh = false}) async {
+  // Rebuild from the original DDL: upgraded databases can retain retired
+  // columns that were never present in a fresh database.
+  if (!fresh) {
+    for (final table in ['servers', 'payments']) {
+      final objects = await db.rawQuery(
+        "SELECT type,sql FROM sqlite_master WHERE tbl_name=? AND sql IS NOT NULL ORDER BY rowid",
+        [table],
+      );
+      final ddl =
+          objects.singleWhere((r) => r['type'] == 'table')['sql'] as String;
+      final updated = ddl.replaceFirst(
+        RegExp(r"currency\s+IN\s*\([^)]*\)", caseSensitive: false),
+        'currency IN ($_currenciesSql)',
+      );
+      if (updated == ddl) {
+        throw StateError('Unexpected currency constraint in $table');
+      }
+      await db.execute(
+        'CREATE TABLE new_$table ${updated.substring(updated.indexOf('('))}',
+      );
+      await db.execute('INSERT INTO new_$table SELECT * FROM $table');
+      await db.execute('DROP TABLE $table');
+      await db.execute('ALTER TABLE new_$table RENAME TO $table');
+      for (final row in objects.where((r) => r['type'] != 'table')) {
+        await db.execute(row['sql'] as String);
+      }
+    }
+  }
+  await db.execute(
+    "ALTER TABLE servers ADD COLUMN panel_url TEXT NOT NULL DEFAULT ''",
+  );
+  await db.execute(
+    "ALTER TABLE servers ADD COLUMN tags_json TEXT NOT NULL DEFAULT '[]'",
+  );
+  await db.execute(
+    'CREATE TABLE app_preferences (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+  );
+  await db.execute(
+    'CREATE TABLE fx_rates (currency TEXT PRIMARY KEY, rate_to_cny TEXT NOT NULL)',
+  );
+  for (final code in ['USD', 'EUR']) {
+    final column = '${code.toLowerCase()}_to_cny';
+    await db.execute(
+      "INSERT INTO fx_rates SELECT '$code',$column FROM finance_settings WHERE $column IS NOT NULL",
+    );
   }
 }

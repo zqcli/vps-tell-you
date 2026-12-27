@@ -71,9 +71,7 @@ class TerminalScheme {
       all.firstWhere((scheme) => scheme.id == id, orElse: () => defaultScheme);
 }
 
-/// Session-wide choice. `ledger_settings.dart` has no generic key/value
-/// mechanism (`app_settings` is a fixed-column row), and persisting would need
-/// a schema change, so the choice lives for the app session only.
+/// Persisted by the ledger controller when attached.
 final ValueNotifier<TerminalScheme> terminalSchemeChoice =
     ValueNotifier<TerminalScheme>(TerminalScheme.defaultScheme);
 
@@ -314,31 +312,86 @@ class TerminalSchemePreview extends StatelessWidget {
 Future<TerminalScheme?> showTerminalSchemePicker(BuildContext context) async {
   final picked = await showAppSheet<TerminalScheme>(
     context,
-    title: context.l10n.r3TermColorScheme,
+    title: context.l10n.v2TerminalPreferences,
     builder: (sheetContext) {
       final l10n = sheetContext.l10n;
       final p = sheetContext.palette;
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AppSection(
-            topSpacing: 4,
-            footer: l10n.r3TermSchemeFootnote,
-            children: [
-              for (final scheme in TerminalScheme.all)
-                AppRow(
-                  key: ValueKey('terminal-scheme-${scheme.id}'),
-                  leading: TerminalSchemePreview(scheme),
-                  title: scheme.name,
-                  subtitle: scheme.isDark
-                      ? l10n.r3TermSchemeDark
-                      : l10n.r3TermSchemeLight,
-                  trailing: scheme == terminalSchemeChoice.value
-                      ? Icon(Icons.check_rounded, size: 22, color: p.primary)
-                      : null,
-                  onTap: () => Navigator.pop(sheetContext, scheme),
+          ValueListenableBuilder<TerminalScheme>(
+            valueListenable: terminalSchemeChoice,
+            builder: (context, current, _) => AppSection(
+              header: l10n.r3TermColorScheme,
+              topSpacing: 4,
+              children: [
+                for (final scheme in TerminalScheme.all)
+                  AppRow(
+                    key: ValueKey('terminal-scheme-${scheme.id}'),
+                    leading: TerminalSchemePreview(scheme),
+                    title: scheme.name,
+                    subtitle: scheme.isDark
+                        ? l10n.r3TermSchemeDark
+                        : l10n.r3TermSchemeLight,
+                    trailing: scheme == current
+                        ? Icon(Icons.check_rounded, size: 22, color: p.primary)
+                        : null,
+                    onTap: () {
+                      terminalSchemeChoice.value = scheme;
+                      Navigator.pop(sheetContext, scheme);
+                    },
+                  ),
+              ],
+            ),
+          ),
+          ValueListenableBuilder<double>(
+            valueListenable: terminalFontSize,
+            builder: (context, size, _) => AppSection(
+              header: l10n.v2TerminalFontSize,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'ssh root@203.0.113.10',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: terminalFontFamily,
+                                fontSize: size,
+                                color: p.text,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          StatusPill(
+                            l10n.v2TerminalFontSizeValue(
+                              size.round().toString(),
+                            ),
+                            tone: AppTone.blue,
+                          ),
+                        ],
+                      ),
+                      Slider(
+                        key: const ValueKey('terminal-font-size-slider'),
+                        min: 11,
+                        max: 20,
+                        divisions: 9,
+                        value: size.clamp(11.0, 20.0),
+                        onChanged: (v) =>
+                            terminalFontSize.value = v.roundToDouble(),
+                      ),
+                    ],
+                  ),
                 ),
-            ],
+              ],
+            ),
           ),
           ValueListenableBuilder<bool>(
             valueListenable: terminalSmartHighlight,

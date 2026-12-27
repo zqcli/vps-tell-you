@@ -64,8 +64,14 @@ class _ChangelogPageState extends State<ChangelogPage> {
                     title: release.version,
                     subtitle: release.label.isEmpty ? null : release.label,
                     value: release.version == kAppVersion
-                        ? l10n.r17CurrentVersion
+                        ? null
                         : l10n.r17ChangelogCount(release.bulletCount),
+                    trailing: release.version == kAppVersion
+                        ? StatusPill(
+                            l10n.r17CurrentVersion,
+                            tone: AppTone.blue,
+                          )
+                        : null,
                     chevron: true,
                     onTap: () => Navigator.push<void>(
                       context,
@@ -108,7 +114,10 @@ class ChangelogReleasePage extends StatelessWidget {
             children: [
               AppRow(
                 key: const ValueKey('changelog-github-release'),
-                icon: Icons.sell_outlined,
+                leading: const AppIconSquare(
+                  icon: Icons.sell_outlined,
+                  color: AppTints.accent,
+                ),
                 title: l10n.r17GithubRelease,
                 subtitle: release.tag,
                 onTap: () => copyAboutLink(

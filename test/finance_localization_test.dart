@@ -8,7 +8,6 @@ import 'package:vps_tell_you/core/app_theme.dart';
 import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/finance/calculation_share.dart';
-import 'package:vps_tell_you/finance/calculation_result_page.dart';
 import 'package:vps_tell_you/finance/calculator_page.dart';
 import 'package:vps_tell_you/finance/finance_math.dart';
 import 'package:vps_tell_you/finance/finance_models.dart';
@@ -298,15 +297,7 @@ void main() {
       'remaining value details': () =>
           FinanceDetailPage(controller: ledger, metric: FinanceMetric.value),
       'renewals': () => RenewalsPage(controller: ledger),
-      'calculation result': () => CalculationResultPage(
-        renewal: server.money!,
-        cycleMonths: 12,
-        asOf: today,
-        due: server.dueDate!,
-        value: serverValuation(server, ledger.periodsFor(server.id), today)!,
-        fx: ledger.fx,
-        usesKnownPeriods: true,
-      ),
+      'empty calculator': () => CalculatorPage(controller: ledger),
     };
     for (final entry in pages.entries) {
       testWidgets('${entry.key} supports English at 320 pixels and 2x text', (
@@ -317,104 +308,86 @@ void main() {
     }
 
     testWidgets(
-      'calculator language changes preserve drafts and refresh errors',
+      'calculator language changes preserve drafts and refresh output',
       (tester) async {
         final page = CalculatorPage(controller: ledger, server: server);
         await mount(tester, page, locale: 'zh');
         final price = find.byKey(const ValueKey('calc-price'));
         await reveal(tester, price);
-        final controller = tester.widget<FinanceFieldRow>(price).controller;
+        final controller = tester.widget<TextField>(price).controller!;
         await tester.enterText(price, '52.34');
-        final due = find.byKey(const ValueKey('calc-due'));
-        await reveal(tester, due);
-        await pickDate(tester, due, null);
-        final calculate = find.byKey(const ValueKey('calculate-value'));
-        await reveal(tester, calculate);
-        await tester.tap(calculate);
         await tester.pumpAndSettle();
-        await reveal(tester, due);
-        expect(tester.state<FormFieldState<String>>(due).errorText, '请输入有效到期日');
+        final live = find.byKey(const ValueKey('calc-live-amount'));
+        final value = tester.widget<Text>(live).data;
+        await tester.enterText(price, '52.345');
+        await tester.pumpAndSettle();
+        expect(live, findsNothing);
+        expect(find.text(zh.financeAmountError), findsOneWidget);
         await tester.pumpWidget(app(page));
         await tester.pumpAndSettle();
-        expect(
-          tester.state<FormFieldState<String>>(due).errorText,
-          'Enter a valid due date',
-        );
-        expect(tester.widget<FinanceDateRow>(due).controller.text, isEmpty);
-        await reveal(tester, price);
-        expect(
-          tester.widget<FinanceFieldRow>(price).controller,
-          same(controller),
-        );
-        expect(controller.text, '52.34');
+        expect(find.text(en.financeAmountError), findsOneWidget);
+        expect(tester.widget<TextField>(price).controller, same(controller));
+        expect(controller.text, '52.345');
+        await tester.enterText(price, '52.34');
+        await tester.pumpAndSettle();
+        expect(tester.widget<Text>(live).data, value);
         expect(ledger.byId(server.id)!.amountMinor, 3650);
         expect(ledger.byId(server.id)!.name, '用户自填服务器名');
       },
     );
 
-    testWidgets(
-      'payment draft and confirmation error survive a language switch',
-      (tester) async {
-        final page = PaymentForm(controller: ledger);
-        await mount(tester, page, locale: 'zh');
-        final account = find.byKey(const ValueKey('pay-account'));
-        await reveal(tester, account);
-        await tester.enterText(account, '原样保存用户输入');
-        final amount = find.byKey(const ValueKey('pay-amount'));
-        await reveal(tester, amount);
-        await tester.enterText(amount, 'not-a-number');
-        final save = find.byKey(const ValueKey('save-payment'));
-        await reveal(tester, save);
-        await tester.tap(save);
-        await tester.pumpAndSettle();
-        expect(find.text('请确认已完成厂商付款并核对资料'), findsOneWidget);
-        await tester.pumpWidget(app(page));
-        await tester.pumpAndSettle();
-        await reveal(tester, find.text(en.financePaymentConfirmError));
-        expect(find.text(en.financePaymentConfirmError), findsOneWidget);
-        await reveal(tester, amount);
-        expect(
-          tester.widget<FinanceFieldRow>(amount).controller.text,
-          'not-a-number',
-        );
-        expect(
-          tester.state<FormFieldState<String>>(amount).errorText,
-          en.financePaidAmountError,
-        );
-        await reveal(tester, account);
-        expect(
-          tester.widget<FinanceFieldRow>(account).controller.text,
-          '原样保存用户输入',
-        );
-        expect(ledger.payments.length, 1);
-      },
-    );
+    testWidgets('payment draft and amount error survive a language switch', (
+      tester,
+    ) async {
+      final page = PaymentForm(controller: ledger);
+      await mount(tester, page, locale: 'zh');
+      final account = find.byKey(const ValueKey('pay-account'));
+      await reveal(tester, account);
+      await tester.enterText(account, '原样保存用户输入');
+      final amount = find.byKey(const ValueKey('pay-amount'));
+      await reveal(tester, amount);
+      await tester.enterText(amount, 'not-a-number');
+      final save = find.byKey(const ValueKey('save-payment'));
+      await reveal(tester, save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text('请输入有效实付金额，0 表示免费'), findsOneWidget);
+      await tester.pumpWidget(app(page));
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text(en.financePaidAmountError));
+      expect(find.text(en.financePaidAmountError), findsOneWidget);
+      await reveal(tester, amount);
+      expect(
+        tester.widget<FinanceFieldRow>(amount).controller.text,
+        'not-a-number',
+      );
+      expect(
+        tester.state<FormFieldState<String>>(amount).errorText,
+        en.financePaidAmountError,
+      );
+      await reveal(tester, account);
+      expect(
+        tester.widget<FinanceFieldRow>(account).controller.text,
+        '原样保存用户输入',
+      );
+      expect(ledger.payments.length, 1);
+    });
 
     testWidgets(
       'expanded transfer quote keeps drafts and retranslates errors',
       (tester) async {
-        final page = CalculationResultPage(
-          renewal: server.money!,
-          cycleMonths: 12,
-          asOf: today,
-          due: server.dueDate!,
-          value: serverValuation(server, ledger.periodsFor(server.id), today)!,
-          fx: ledger.fx,
-          usesKnownPeriods: true,
-        );
+        final page = CalculatorPage(controller: ledger, server: server);
         await mount(tester, page, width: 320, scale: 2);
-        final panel = find.text(en.financeQuoteTitle);
+        final panel = find.text(en.v2CalcTransferExpand);
         await reveal(tester, panel);
         await tester.tap(panel);
         await tester.pumpAndSettle();
         final offer = find.byKey(const ValueKey('quote-offer'));
         await reveal(tester, offer);
         await tester.enterText(offer, '100.50');
-        final settle = find.text(en.financeCalculateQuote);
-        await reveal(tester, settle);
-        await tester.tap(settle);
         await tester.pumpAndSettle();
-        await reveal(tester, find.text(en.financeQuoteFxError));
+        expect(find.byKey(const ValueKey('quote-settlement')), findsNothing);
+        expect(find.text(en.financeMissingFxPreserved), findsOneWidget);
         expect(find.text(en.financeQuoteFxError), findsOneWidget);
         await inspectScroll(tester);
         await tester.pumpWidget(app(page, locale: 'zh', scale: 2));
@@ -422,12 +395,12 @@ void main() {
         await reveal(tester, find.text(zh.financeQuoteFxError));
         expect(find.text(zh.financeQuoteFxError), findsOneWidget);
         await reveal(tester, offer);
-        expect(tester.widget<FinanceFieldRow>(offer).controller.text, '100.50');
+        expect(tester.widget<TextField>(offer).controller!.text, '100.50');
         expect(tester.takeException(), isNull);
       },
     );
 
-    testWidgets('expanded algorithm explanation fits narrow English screens', (
+    testWidgets('transfer calculator fits narrow English screens', (
       tester,
     ) async {
       await mount(
@@ -436,7 +409,7 @@ void main() {
         width: 320,
         scale: 2,
       );
-      final title = find.text(en.financeAlgorithmTitle);
+      final title = find.text(en.v2CalcTransferExpand);
       await reveal(tester, title);
       await tester.tap(title);
       await tester.pumpAndSettle();
@@ -499,8 +472,6 @@ void main() {
     ) async {
       final page = Scaffold(body: FinancePage(controller: ledger));
       await mount(tester, page);
-      await tester.tap(find.byKey(const ValueKey('finance-more')));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('finance-rules')));
       await tester.pumpAndSettle();
       expect(find.text(en.financeRulesTitle), findsOneWidget);

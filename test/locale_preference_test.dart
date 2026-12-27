@@ -201,7 +201,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Tools'), findsOneWidget);
+    expect(find.text('Ops'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     final relaunched = tester
         .widget<HomeShell>(find.byType(HomeShell))

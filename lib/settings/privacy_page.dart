@@ -48,7 +48,10 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage> {
       children: [
         AppRow(
           key: const ValueKey('privacy-copy-link'),
-          icon: Icons.link,
+          leading: const AppIconSquare(
+            icon: Icons.link_rounded,
+            color: AppTints.green,
+          ),
           title: l10n.r18PrivacyCopyLink,
           subtitle: url.replaceFirst('https://', ''),
           onTap: () =>

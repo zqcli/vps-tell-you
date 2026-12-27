@@ -56,12 +56,35 @@ class LedgerDate implements Comparable<LedgerDate> {
       '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-${day.toString().padLeft(2, '0')}';
 }
 
-/// USD/CNY/EUR use integer minor units. A null amount is unknown, not zero.
+/// All supported currencies use integer minor units. A null amount is unknown, not zero.
 class Money {
   const Money(this.currency, this.minor);
   final String currency;
   final int minor;
-  static const currencies = ['USD', 'CNY', 'EUR'];
+  static const currencies = [
+    'USD',
+    'CNY',
+    'EUR',
+    'HKD',
+    'GBP',
+    'JPY',
+    'CAD',
+    'AUD',
+    'SGD',
+    'TWD',
+  ];
+  static const symbols = {
+    'USD': r'$',
+    'CNY': '¥',
+    'EUR': '€',
+    'HKD': r'HK$',
+    'GBP': '£',
+    'JPY': 'JP¥',
+    'CAD': r'C$',
+    'AUD': r'A$',
+    'SGD': r'S$',
+    'TWD': r'NT$',
+  };
   static const maxMinor = 999999999999;
   static int? parseMinor(String value) {
     if (!_amount.hasMatch(value.trim())) return null;
@@ -74,8 +97,7 @@ class Money {
 
   String get decimal =>
       "${minor < 0 ? '-' : ''}${minor.abs() ~/ 100}.${(minor.abs() % 100).toString().padLeft(2, '0')}";
-  String get formatted =>
-      '${{'USD': '\$', 'CNY': '¥', 'EUR': '€'}[currency] ?? currency}$decimal';
+  String get formatted => '${symbols[currency] ?? currency}$decimal';
 }
 
 final _isoDate = RegExp(r'^\d{4}-\d{2}-\d{2}$');

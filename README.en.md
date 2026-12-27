@@ -8,7 +8,7 @@
 
 **A local-first ledger for your personal VPS fleet: costs, renewals, and quick SSH / SFTP.**
 
-[![Version](https://img.shields.io/badge/version-0.9.0-blue)](CHANGELOG.en.md)
+[![Version](https://img.shields.io/badge/version-0.9.1-blue)](CHANGELOG.en.md)
 [![Release](https://img.shields.io/github/v/release/zqcli/vps-tell-you)](https://github.com/zqcli/vps-tell-you/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/zqcli/vps-tell-you/ci.yml?branch=dev&label=CI)](https://github.com/zqcli/vps-tell-you/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -19,7 +19,7 @@
 
 </div>
 
-> Images on this page show the previous interface; see [status](docs/STATUS.md) for the scope of 0.9.0 candidate verification.
+> Images on this page show an earlier interface; see the [changelog](CHANGELOG.en.md) for current release notes.
 
 ## Why
 
@@ -128,16 +128,16 @@ As the number of VPS grows, the details scatter: which provider, when it expires
 - **A changed host key blocks the connection** until you verify it again.
 - **Proxy passwords are kept the same way**, in secure storage and never in backups. Proxies apply only to the SSH / SFTP / TCP connections you start, and never fall back to direct.
 - **Error Details live in memory only**, with passwords, passphrases, keys and proxy credentials removed before you copy them; they are never saved, logged or exported.
-- **JSON backups are not encrypted, and they contain no credentials or proxies.** Names, addresses and costs are plain text, so store the file carefully.
+- **Backups support optional local passphrase encryption or plain JSON, and never include credentials or proxies.** If you choose plain JSON, names, addresses and costs are readable text, so store the file carefully.
 - **Archiving is not cancelling.** Archiving a server in the app does not cancel the service with the provider or stop billing.
 - **Payments are bookkeeping.** The app never pays anyone.
-- **Valuations and FX rates are for reference only.** They are computed from the figures you enter and are not quotes.
+- **Valuations and FX rates are for reference only.** They are computed from public reference rates or figures you enter and are not live quotes.
 
 For the full boundaries see the [developer guide](docs/DEVELOPMENT.md) (Chinese) and the wiki's Security and Privacy page.
 
 ## Install
 
-This branch contains **0.9.0 in development (unreleased)**, with the Due view, server directory and group-scoped payment improvements (see the [changelog](CHANGELOG.en.md)). Build from source with Flutter 3.47.6 (stable).
+Current version is **0.9.1+1** (see the [changelog](CHANGELOG.en.md)). Build from source with Flutter 3.47.6 (stable).
 
 ```sh
 git clone https://github.com/zqcli/vps-tell-you.git

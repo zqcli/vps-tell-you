@@ -13,6 +13,7 @@ import 'package:vps_tell_you/connections/sftp_session.dart';
 import 'package:vps_tell_you/connections/ssh_service.dart';
 import 'package:vps_tell_you/connections/tcp_test.dart';
 import 'package:vps_tell_you/connections/tcp_test_page.dart';
+import 'package:vps_tell_you/connections/terminal_font.dart';
 import 'package:vps_tell_you/connections/terminal_page.dart';
 import 'package:vps_tell_you/core/app_theme.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
@@ -335,7 +336,7 @@ void main() {
         find.byKey(const ValueKey('error-details-technical')),
       );
       expect(technical.data, details.technical);
-      expect(technical.style!.fontFamily, 'Menlo');
+      expect(technical.style!.fontFamily, terminalFontFamily);
       await tester.tap(find.byKey(const ValueKey('error-details-copy')));
       await tester.pumpAndSettle();
       expect(clipboard, details.report(en));
@@ -475,7 +476,7 @@ void main() {
     });
 
     testWidgets(
-      'terminal: an ended session offers the details from the toast',
+      'terminal: an ended session offers details in the disconnect banner',
       (tester) async {
         final id = await prepareServer();
         final ssh = _DetailedSsh();
@@ -519,7 +520,14 @@ void main() {
           ..status = SshStatus.disconnected
           ..notifyListeners();
         await tester.pumpAndSettle();
-        expect(find.text('SSH session ended.'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('terminal-disconnected-banner')),
+            matching: find.textContaining('SSH session ended.'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Exit status: 130'), findsNothing);
         await tester.tap(find.text('Error Details'));
         await tester.pumpAndSettle();
         expect(find.textContaining('Exit status: 130'), findsOneWidget);

@@ -5,11 +5,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:vps_tell_you/connections/snippet.dart';
 import 'package:vps_tell_you/core/value_types.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/finance/finance_math.dart';
 import 'package:vps_tell_you/finance/finance_models.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations_zh.dart';
+import 'package:vps_tell_you/providers/provider_record.dart';
 import 'package:vps_tell_you/servers/server_record.dart';
 import 'package:vps_tell_you/servers/server_resources.dart';
 
@@ -117,6 +119,169 @@ void main() {
     await source.close();
     await target.close();
     await directory.delete(recursive: true);
+  });
+
+  test(
+    'only opted-in clean panel addresses can cross the backup boundary',
+    () async {
+      const clean = 'https://panel.example.com:8443/dashboard';
+      ServerRecord withPanel(String url) =>
+          ServerRecord.fromMap({...backupServer().toMap(), 'panel_url': url});
+      expect(ServerRecord.validPanelUrl(null), isTrue);
+      await source.saveServer(withPanel(clean), isNew: true);
+      final plain = await source.exportLedgerBackup();
+      expect(plain.servers.single, isNot(contains('panel_url')));
+      expect(plain.encode(), isNot(contains(clean)));
+      final optedIn = await source.exportLedgerBackup(includeSshConfigs: true);
+      expect(optedIn.servers.single['panel_url'], clean);
+      await target.restoreLedgerBackup(
+        LedgerBackupSnapshot.decode(optedIn.encode()),
+      );
+      expect((await target.servers()).single.panelUrl, clean);
+      for (final url in [
+        'https://user@panel.example.com/',
+        '$clean?session=x',
+        '$clean#access',
+        '$clean?',
+        '$clean#',
+        'ftp://panel.example.com',
+      ]) {
+        expect(ServerRecord.validPanelUrl(url), isFalse);
+        await expectLater(
+          source.saveServer(withPanel(url), isNew: false),
+          throwsArgumentError,
+        );
+        final invalid = jsonDecode(optedIn.encode()) as Map<String, dynamic>;
+        invalid['servers'].single['panel_url'] = url;
+        expect(
+          () => LedgerBackupSnapshot.decode(jsonEncode(invalid)),
+          throwsFormatException,
+        );
+      }
+      final db = await databaseFactoryFfiNoIsolate.openDatabase(sourcePath);
+      await db.update('servers', {'panel_url': '$clean?legacy=1'});
+      expect(
+        (await source.exportLedgerBackup()).encode(),
+        isNot(contains('legacy=1')),
+      );
+      await expectLater(
+        source.exportLedgerBackup(includeSshConfigs: true),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test('overwrite preview distinguishes empty and omitted snippets', () async {
+    await target.saveSnippet(
+      const CommandSnippet(id: 'existing', name: 'name', content: 'ls'),
+      isNew: true,
+    );
+    await target.saveServer(backupServer(), isNew: true);
+    final missing = await source.exportLedgerBackup();
+    expect(missing.extras.containsKey('snippets'), isFalse);
+    final empty = LedgerBackupSnapshot.decode(
+      (await source.exportLedgerBackup(includeSnippets: true)).encode(),
+    );
+    final preview = await target.previewLedgerRestore(
+      empty,
+      mode: BackupRestoreMode.overwrite,
+    );
+    expect(preview.localCounts, {
+      'providers': 0,
+      'server_groups': 0,
+      'servers': 1,
+      'payments': 0,
+      'service_periods': 1,
+      'snippets': 1,
+      'ssh_configurations': 0,
+      'reminder_rules': 1,
+      'app_preferences': 0,
+      'sftp_bookmarks': 0,
+    });
+    expect(preview.snapshot.extras.containsKey('snippets'), isTrue);
+    expect(preview.snapshot.extras['snippets'], isEmpty);
+    await target.restoreLedgerBackup(
+      missing,
+      mode: BackupRestoreMode.overwrite,
+    );
+    expect((await target.snippets()).single.id, 'existing');
+    await target.restoreLedgerBackup(empty, mode: BackupRestoreMode.overwrite);
+    expect(await target.snippets(), isEmpty);
+  });
+
+  test('merge maps same-name groups and providers to local IDs without losing billing history', () async {
+    for (final store in [source, target]) {
+      await store.saveGroup('生产');
+      await store.saveProvider(
+        ProviderRecord(
+          id: store == source ? 'remote' : 'local',
+          name: store == source ? 'EXAMPLE' : 'Example',
+          createdAt: backupNow,
+        ),
+        isNew: true,
+      );
+    }
+    final remote = (await source.groups()).single.id;
+    final local = (await target.groups()).single.id;
+    expect(remote, isNot(local));
+    await source.saveServer(
+      ServerRecord.fromMap({
+        ...backupServer(group: remote).toMap(),
+        'provider_id': 'remote',
+      }),
+      isNew: true,
+    );
+    final server = (await source.servers()).single;
+    await source.recordPayment(
+      id: 'payment',
+      server: server,
+      amount: const Money('USD', 100),
+      paidDate: const LedgerDate(2026, 2, 1),
+      cycleCount: 1,
+      until: renewalDate(server, 1),
+      confirmed: true,
+    );
+    final snapshot = await source.exportLedgerBackup();
+    final result = await target.restoreLedgerBackup(
+      snapshot,
+      mode: BackupRestoreMode.merge,
+    );
+    expect(result.skipped, 2);
+    expect(result.inserted, 4);
+    final imported = (await target.servers()).single;
+    expect(imported.groupId, local);
+    expect(imported.providerId, 'local');
+    expect((await target.groups()).single.id, local);
+    expect((await target.providers()).single.name, 'Example');
+    expect((await target.payments()).single.serverId, imported.id);
+    expect(await target.servicePeriods(), hasLength(2));
+    final again = await target.restoreLedgerBackup(
+      snapshot,
+      mode: BackupRestoreMode.merge,
+    );
+    expect(again.inserted, 0);
+    expect(again.skipped, 6);
+  });
+
+  test('future payments and FX are rejected at preview and before destructive restore', () async {
+    await populateBackupFixture(source);
+    await target.saveGroup('keep');
+    final text = (await source.exportLedgerBackup()).encode();
+    for (final key in ['paid_date', 'rate_date']) {
+      final data = jsonDecode(text) as Map<String, dynamic>;
+      final row = key == 'paid_date' ? data['payments'].first : data['fx'];
+      row[key] = LedgerDate.today(backupNow).addDays(1).toString();
+      final snapshot = LedgerBackupSnapshot.decode(jsonEncode(data));
+      await expectLater(
+        target.previewLedgerRestore(snapshot),
+        throwsFormatException,
+      );
+      await expectLater(
+        target.restoreLedgerBackup(snapshot, mode: BackupRestoreMode.overwrite),
+        throwsFormatException,
+      );
+      expect((await target.groups()).single.name, 'keep');
+    }
   });
 
   test(
@@ -558,7 +723,7 @@ void main() {
     await populateBackupFixture(source);
     final text = (await source.exportLedgerBackup()).encode();
     final mutations = <void Function(Map<String, dynamic>)>[
-      (m) => m['version'] = 3,
+      (m) => m['version'] = 4,
       (m) => m['version'] = 2.0,
       (m) => m.remove('providers'),
       (m) => m['servers'].first.remove('provider_id'),

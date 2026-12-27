@@ -250,7 +250,13 @@ void main() {
       );
       expect((await store.servers()).single.notes, isEmpty);
       await harness.capture(tester, 'date-error-320-2x');
-      expect(fieldController(tester, 'field-notes').text, 'Keep this draft');
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('field-notes')))
+            .controller!
+            .text,
+        'Keep this draft',
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -302,10 +308,7 @@ void main() {
       await harness.capture(tester, 'new-server-390-1x');
       await expandFormSection(tester, 'form-notes-toggle');
       final notes = tester.widget<TextField>(
-        find.descendant(
-          of: find.byKey(const ValueKey('field-notes')),
-          matching: find.byType(TextField),
-        ),
+        find.byKey(const ValueKey('field-notes')),
       );
       expect(notes.keyboardType, TextInputType.multiline);
       expect(notes.textInputAction, TextInputAction.newline);
