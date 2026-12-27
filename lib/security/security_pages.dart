@@ -10,8 +10,6 @@ import 'security_controller.dart';
 import 'security_models.dart';
 import 'security_widgets.dart';
 
-// Re-exported for app.dart and the connection pages (other areas).
-
 class SecurityPage extends StatefulWidget {
   const SecurityPage({super.key, required this.ledger});
   final LedgerController ledger;
@@ -204,71 +202,4 @@ class _SecurityPageState extends State<SecurityPage> {
       );
     },
   );
-}
-
-Future<void> credentialMenu(
-  BuildContext context,
-  LedgerController ledger,
-  CredentialMetadata credential,
-) async {
-  final action = await showAppSheet<String>(
-    context,
-    title: credential.name,
-    builder: (sheetContext) {
-      final l10n = sheetContext.l10n;
-      return AppSection(
-        topSpacing: 4,
-        header: credentialKind(credential, l10n: l10n),
-        children: [
-          AppRow(
-            icon: Icons.visibility_outlined,
-            title: l10n.securityViewDetails,
-            subtitle: credential.kind == CredentialKind.privateKey
-                ? l10n.securityPrivateKeyDetailsSubtitle
-                : l10n.securityPasswordDetailsSubtitle,
-            chevron: true,
-            onTap: () => Navigator.pop(sheetContext, 'detail'),
-          ),
-          AppRow(
-            icon: Icons.edit_outlined,
-            title: l10n.securityEditCredential,
-            subtitle: l10n.securityKeepSecret,
-            chevron: true,
-            onTap: () => Navigator.pop(sheetContext, 'edit'),
-          ),
-          AppRow(
-            icon: Icons.link,
-            title: l10n.securityLinkedServers,
-            subtitle: l10n.securityIndependentUsernames,
-            chevron: true,
-            onTap: () => Navigator.pop(sheetContext, 'references'),
-          ),
-          AppRow(
-            icon: Icons.delete_outline_rounded,
-            iconColor: AppTints.red,
-            title: l10n.securityDeleteCredential,
-            subtitle: l10n.securityReviewDeleteImpact,
-            destructive: true,
-            chevron: true,
-            onTap: () => Navigator.pop(sheetContext, 'delete'),
-          ),
-        ],
-      );
-    },
-  );
-  if (!context.mounted || action == null) return;
-  final page = switch (action) {
-    'edit' => CredentialForm(
-      ledger: ledger,
-      kind: credential.kind,
-      existing: credential,
-    ),
-    'references' => CredentialReferencesPage(
-      ledger: ledger,
-      credential: credential,
-    ),
-    'delete' => CredentialDeletePage(ledger: ledger, credential: credential),
-    _ => CredentialDetailPage(ledger: ledger, credentialId: credential.id),
-  };
-  await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => page));
 }

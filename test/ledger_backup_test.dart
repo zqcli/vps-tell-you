@@ -171,6 +171,47 @@ void main() {
     },
   );
 
+  test(
+    'portable list and terminal preferences reject unknown values',
+    () async {
+      const valid = {
+        'server_list_grouped': 'false',
+        'server_list_sort': 'favorites',
+        'server_agenda_sort': 'due',
+        'terminal_scheme': 'tokyo-night',
+        'terminal_smart_highlight': 'true',
+        'terminal_font_size': '14.0',
+      };
+      await source.setPreferences(valid);
+      final snapshot = await source.exportLedgerBackup(
+        includePreferences: true,
+      );
+      expect(
+        LedgerBackupSnapshot.decode(snapshot.encode())
+            .extras['app_preferences'],
+        hasLength(valid.length),
+      );
+      for (final invalid in {
+        'server_list_grouped': '1',
+        'server_list_sort': 'newest',
+        'server_agenda_sort': 'DUE',
+        'terminal_scheme': 'unknown',
+        'terminal_smart_highlight': 'False',
+        'terminal_font_size': 'NaN',
+      }.entries) {
+        final data = jsonDecode(snapshot.encode()) as Map<String, dynamic>;
+        final rows = data['app_preferences'] as List;
+        rows.singleWhere((row) => row['key'] == invalid.key)['value'] =
+            invalid.value;
+        expect(
+          () => LedgerBackupSnapshot.decode(jsonEncode(data)),
+          throwsFormatException,
+          reason: invalid.key,
+        );
+      }
+    },
+  );
+
   test('overwrite preview distinguishes empty and omitted snippets', () async {
     await target.saveSnippet(
       const CommandSnippet(id: 'existing', name: 'name', content: 'ls'),

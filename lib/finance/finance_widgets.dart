@@ -615,6 +615,27 @@ String formatServerBillingCycle(
   };
 }
 
+/// Opens a currency picker over all supported [Money.currencies].
+/// When [keyPrefix] is set, each option receives `ValueKey('$keyPrefix$code')`.
+Future<String?> showCurrencyPicker(
+  BuildContext context, {
+  required String title,
+  required String selected,
+  String? keyPrefix,
+}) => showAppPicker<String>(
+  context,
+  title: title,
+  selected: selected,
+  options: [
+    for (final code in Money.currencies)
+      AppPickerOption(
+        key: keyPrefix == null ? null : ValueKey('$keyPrefix$code'),
+        value: code,
+        title: '$code · ${currencySymbol(code)}',
+      ),
+  ],
+);
+
 /// Human-readable label for how the current reference rates were obtained.
 String fxOriginLabel(AppLocalizations l10n, FxRateOrigin origin) =>
     switch (origin) {
@@ -623,39 +644,40 @@ String fxOriginLabel(AppLocalizations l10n, FxRateOrigin origin) =>
       FxRateOrigin.none => l10n.v2FxSourceNone,
     };
 
-/// Short FX origin + date summary for overview and FX status surfaces.
-String fxOverviewStatusText(
+String _fxStatusText(
   AppLocalizations l10n,
   FxSettings fx,
-  FxRateOrigin origin,
-) {
+  FxRateOrigin origin, {
+  required String missingDate,
+}) {
   if (origin == FxRateOrigin.none || fx.ratesToCny.isEmpty) {
     return l10n.v2FxSourceNone;
   }
   return l10n.v2FxOverviewSource(
     fxOriginLabel(l10n, origin),
-    fx.rateDate?.toString() ?? l10n.financeNotSet,
+    fx.rateDate?.toString() ?? missingDate,
   );
 }
+
+/// Short FX origin + date summary for overview and FX status surfaces.
+String fxOverviewStatusText(
+  AppLocalizations l10n,
+  FxSettings fx,
+  FxRateOrigin origin,
+) => _fxStatusText(l10n, fx, origin, missingDate: l10n.financeNotSet);
 
 /// Accurate FX origin + date summary for copied text and exported PNG cards.
 String fxExportSourceText(
   AppLocalizations l10n,
   FxSettings fx,
   FxRateOrigin origin,
-) {
-  if (origin == FxRateOrigin.none || fx.ratesToCny.isEmpty) {
-    return l10n.v2FxSourceNone;
-  }
-  return l10n.v2FxOverviewSource(
-    fxOriginLabel(l10n, origin),
-    fx.rateDate?.toString() ?? l10n.financeDateNotSet,
-  );
-}
+) => _fxStatusText(l10n, fx, origin, missingDate: l10n.financeDateNotSet);
 
 /// Localized explanation matching the exact FX sync failure reason.
 String fxFailureMessage(AppLocalizations l10n, FxSyncFailureKind kind) =>
     switch (kind) {
+      FxSyncFailureKind.staleMirror => l10n.v2FxStaleMirror,
+      FxSyncFailureKind.saveFailed => l10n.v2FxSaveFailed,
       FxSyncFailureKind.reloadFailed => l10n.v2FxSavedReloadFailed,
       FxSyncFailureKind.networkNoCache => l10n.v2FxRefreshFailedNoCache,
       FxSyncFailureKind.networkKeptCache ||

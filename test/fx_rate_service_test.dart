@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -42,7 +43,10 @@ class _Source implements FxRateSource {
   bool fail = false;
   Completer<void>? gate;
   @override
-  Future<FxFetchResult> fetchLatest({required LedgerDate today}) async {
+  Future<FxFetchResult> fetchLatest({
+    required LedgerDate today,
+    LedgerDate? minDate,
+  }) async {
     calls++;
     await gate?.future;
     if (fail) throw const FxFetchException('offline');
@@ -69,7 +73,9 @@ void main() {
   test('generic rates require a CNY base; dates cannot exceed today', () {
     final quotes = jsonDecode(payload)['CNY'];
     for (final field in ['base', 'Base_Code']) {
-      final result = parse(jsonEncode({field: 'cNy', 'rates': quotes}));
+      final result = parse(
+        jsonEncode({field: 'cNy', 'rates': quotes, 'date': today.toString()}),
+      );
       expect(result.ratesToCny, rates);
       expect(result.rateDate, today);
     }
@@ -81,16 +87,72 @@ void main() {
       {'base': 'CNY', 'base_code': 'GBP', 'cny': quotes},
     ]) {
       expect(
-        () => parse(jsonEncode(invalid)),
+        () => parse(jsonEncode({...invalid, 'date': today.toString()})),
         throwsA(isA<FxFetchException>()),
       );
     }
-    expect(parse(payload.replaceFirst('12-26', '12-28')).rateDate, today);
   });
+
+  test(
+    'missing, invalid or future rate dates fall back to the mirror',
+    () async {
+      for (final invalid in [
+        payload.replaceFirst('"Date":"2026-12-26",', ''),
+        payload.replaceFirst('2026-12-26', 'not-a-date'),
+        payload.replaceFirst('2026-12-26', '2026-02-29'),
+        payload.replaceFirst('2026-12-26', '2026-12-28'),
+      ]) {
+        expect(
+          () => parse(invalid),
+          throwsA(
+            isA<FxFetchException>().having(
+              (e) => e.detail,
+              'reason',
+              'Missing or invalid rate date',
+            ),
+          ),
+        );
+        var requests = 0;
+        final source = HttpFxRateSource(
+          client: MockClient(
+            (_) async =>
+                http.Response(++requests == 1 ? invalid : payload, 200),
+          ),
+        );
+        final result = await source.fetchLatest(today: today);
+        expect(requests, 2);
+        expect(result.sourceHost, 'latest.currency-api.pages.dev');
+        expect(result.rateDate, today.addDays(-1));
+      }
+    },
+  );
+
+  test(
+    'a stale primary tries the mirror and retains the newest quote',
+    () async {
+      for (final second in [today, today.addDays(-2)]) {
+        var requests = 0;
+        final source = HttpFxRateSource(
+          client: MockClient(
+            (_) async => http.Response(
+              ++requests == 1
+                  ? payload
+                  : payload.replaceFirst('2026-12-26', second.toString()),
+              200,
+            ),
+          ),
+        );
+        final result = await source.fetchLatest(today: today, minDate: today);
+        expect(requests, 2);
+        expect(result.rateDate, second == today ? today : today.addDays(-1));
+      }
+    },
+  );
 
   test('a non-CNY rates table falls through to the next mirror', () async {
     final wrong = jsonEncode({
       'base': 'USD',
+      'date': today.toString(),
       'rates': jsonDecode(payload)['CNY'],
     });
     var calls = 0;
@@ -261,8 +323,12 @@ void main() {
       path: path(),
       clock: () => now,
     );
-    Future<void> load() async {
-      ledger = LedgerController(store, clock: () => now, fxRateSource: source);
+    Future<void> load([FxRateSource? override]) async {
+      ledger = LedgerController(
+        store,
+        clock: () => now,
+        fxRateSource: override ?? source,
+      );
       await ledger.refresh();
     }
 
@@ -399,6 +465,78 @@ void main() {
     });
 
     test(
+      'two stale mirrors cannot roll back public rates or extend the throttle',
+      () async {
+        expect(await ledger.refreshFxRates(), isTrue);
+        final syncedAt = now;
+        final before = await store.preferences();
+        now = now.add(const Duration(hours: 12));
+        var requests = 0;
+        var recovered = false;
+        final mirrors = HttpFxRateSource(
+          client: MockClient((_) async {
+            requests++;
+            final date = recovered
+                ? today
+                : today.addDays(requests.isOdd ? -3 : -2);
+            return http.Response(
+              payload.replaceFirst('2026-12-26', date.toString()),
+              200,
+            );
+          }),
+        );
+        ledger.dispose();
+        await load(mirrors);
+        for (final manual in [true, false]) {
+          expect(await ledger.refreshFxRates(manual: manual), isFalse);
+          expect(ledger.fxFailureKind, FxSyncFailureKind.staleMirror);
+          expect(ledger.fxSyncState, FxSyncState.failed);
+          expect(ledger.fx.rateDate, today.addDays(-1));
+          expect((await store.fxSettings()).rateDate, today.addDays(-1));
+          expect(ledger.fxLastSyncedAt, syncedAt);
+          expect(await store.preferences(), before);
+        }
+        expect(requests, 4);
+        recovered = true;
+        expect(await ledger.refreshFxRates(manual: false), isTrue);
+        expect(ledger.fx.rateDate, today);
+        expect(ledger.fxLastSyncedAt, now);
+        expect(requests, 5);
+      },
+    );
+
+    test('failed view preferences leave mutations available and retry the same snapshot', () async {
+      final db = await openRawLedger(path());
+      await db.execute(
+        '''CREATE TRIGGER abort_list BEFORE INSERT ON app_preferences
+        WHEN NEW.key='server_list_grouped' BEGIN SELECT RAISE(ABORT, 'grouping failure'); END''',
+      );
+      final reported = Completer<FlutterErrorDetails>();
+      final previous = FlutterError.onError;
+      FlutterError.onError = reported.complete;
+      try {
+        ledger.listState.toggleGrouping();
+        expect(
+          (await reported.future).exceptionAsString(),
+          contains('grouping failure'),
+        );
+      } finally {
+        FlutterError.onError = previous;
+      }
+      expect(ledger.viewPreferencesSaveFailed, isTrue);
+      expect(ledger.refreshFailed, isFalse);
+      expect(ledger.canMutate, isTrue);
+      expect((await store.preferences())['server_list_grouped'], isNull);
+      await ledger.mutate(() => store.saveGroup('New group'));
+      expect(ledger.groups.single.name, 'New group');
+      expect(ledger.listState.grouped, isTrue);
+      await db.execute('DROP TRIGGER abort_list');
+      await ledger.retryViewPreferences();
+      expect(ledger.viewPreferencesSaveFailed, isFalse);
+      expect((await store.preferences())['server_list_grouped'], 'true');
+    });
+
+    test(
       'failure writing the last preference rolls back the entire snapshot',
       () async {
         await ledger.saveFx(const FxSettings(usdToCny: '6', rateDate: today));
@@ -410,6 +548,8 @@ void main() {
         );
         expect(await ledger.refreshFxRates(), isFalse);
         expect(ledger.fxLastError, contains('metadata failure'));
+        expect(ledger.fxFailureKind, FxSyncFailureKind.saveFailed);
+        expect(ledger.fxSyncState, FxSyncState.failed);
         expect(ledger.refreshFailed, isFalse);
         expect(await store.preferences(), before);
         final saved = await store.fxSettings();

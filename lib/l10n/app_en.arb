@@ -10,9 +10,16 @@
   "v2FxUpdated": "Public rates updated",
   "v2FxRefreshFailed": "Failed to update rates; kept cached values",
   "v2FxRefreshFailedNoCache": "Failed to fetch rates; no cached rates available",
+  "v2FxSaveFailed": "Public rates fetched, but could not be saved locally. Please retry.",
+  "v2FxStaleMirror": "Public mirrors returned older rates; kept your newer cached values.",
+  "viewPreferencesSaveFailedTitle": "Display preferences couldn’t be saved",
+  "viewPreferencesSaveFailedHelp": "Sort, filter, or terminal display settings weren’t saved locally and may reset after restart. Ledger edits still work.",
+  "viewPreferencesRetry": "Retry Save",
+  "viewPreferencesRetryStillFailed": "Display preferences still couldn’t be saved. Try again later.",
   "v2FxSavedReloadFailed": "Rates were saved, but reloading failed. Tap Retry.",
   "v2FxDiscardDraftConfirm": "You have unsaved manual rate edits. Refreshing will replace them with public rates. Continue?",
   "v2FxSaveConflictConfirm": "Rates changed while you were editing. Saving will overwrite the latest rates with this form. Continue?",
+  "securityMetadataLoading": "Loading connection settings…",
   "v2FxOverviewSource": "{source} · {date}",
   "@v2FxOverviewSource": {"placeholders":{"source":{"type":"String"},"date":{"type":"String"}}},
   "v2FxSourcePublic": "Public rates",
@@ -322,12 +329,12 @@
   "backupSavedPath": "Backup saved:\n{p0}",
   "backupSaveFailed": "Couldn’t save the backup. Check storage and permissions, then try again.",
   "backupSelectionCancelled": "Backup selection canceled.",
-  "backupReadInvalid": "Couldn’t read or validate the file. Choose a complete version 1 or 2 JSON ledger backup no larger than 10 MiB. Existing data is unchanged.",
+  "backupReadInvalid": "Couldn’t read or validate the file. Choose a complete version 1–3 ledger backup no larger than 10 MiB. Existing data is unchanged.",
   "restoreEmptyLedgerQuestion": "Restore to this empty ledger?",
   "restoreConfirmation": "{p0}\nOriginal IDs, amounts, and voided payments are kept. Reference exchange rates are replaced. Notes, connections, security data, and reminder rules aren’t restored, and reminders for imported servers stay off. Restoring never connects to or renews servers.",
   "confirmRestore": "Restore",
   "ledgerRestored": "Ledger restored. Set up connections and reminders again. No servers were connected.",
-  "restoreFailed": "Couldn’t restore. Existing data is unchanged. Only empty ledgers can be restored. Choose the backup and check it again.",
+  "restoreFailed": "Couldn’t restore. Existing data is unchanged. Choose the backup and check the restore mode again.",
   "deviceTime": "{p0} (device time)",
   "backupCounts": "Servers: {p0} · Groups: {p1}\nPayments (including voided): {p2} · Service periods: {p3}",
   "ledgerBackupRestore": "Ledger Backup & Restore",
@@ -900,14 +907,6 @@
         "type": "String"
       },
       "end": {
-        "type": "String"
-      }
-    }
-  },
-  "financeFxOverview": "Reference rates · {date}",
-  "@financeFxOverview": {
-    "placeholders": {
-      "date": {
         "type": "String"
       }
     }
@@ -3222,8 +3221,6 @@
   "v2TabOps": "Ops",
   "v2NavManage": "Manage",
   "v2NavReminders": "Reminders",
-  "v2FilterViewFlat": "Flat",
-  "v2FilterViewGrouped": "Grouped",
   "v2FilterDueSchedule": "Schedule",
   "v2FilterAllTags": "All tags",
   "v2FilterTag": "Tag",
@@ -3242,9 +3239,6 @@
   },
   "v2ArchiveDeleteMessage": "Permanently removes this local record, its payments, reminders, and SSH configuration. Cannot be undone. Remote service and billing are unaffected.",
   "v2ArchiveDeleted": "Permanently deleted",
-  "v2SmartAddressLabel": "Primary address",
-  "v2SmartAddressHint": "Auto-detects IPv4, IPv6, or hostname",
-  "v2MoreAddresses": "All addresses (IPv4 / IPv6 / Hostname)",
   "v2PanelUrlLabel": "Provider panel URL",
   "v2PanelUrlHint": "https://panel.example.com",
   "v2PanelUrlInvalid": "Enter a valid http:// or https:// URL",
@@ -3254,8 +3248,6 @@
   "v2TagsHint": "Comma-separated, e.g. CN2, Web, Core",
   "v2HardwareSpecs": "Hardware Specs",
   "v2DirectSsh": "SSH",
-  "v2CustomConnect": "Custom connect",
-  "v2QuickConnect": "Quick connect",
   "v2OpsQuickActions": "Quick Tools",
   "v2OpsPinnedServers": "Quick Launch",
   "v2OpsSecurityHub": "Connection & Security",
@@ -3308,21 +3300,10 @@
     }
   },
   "v2TerminalPreferences": "Terminal Display",
-  "v2TerminalPreferencesSubtitle": "Color scheme, font size & smart highlight",
-  "v2SnippetTrayTitle": "Snippets & Draft",
-  "v2SnippetQuickInsert": "Load to draft",
   "v2PowerSheetTitle": "Power Control · {action}",
   "@v2PowerSheetTitle": {
     "placeholders": {
       "action": {
-        "type": "String"
-      }
-    }
-  },
-  "v2PowerConfirmNameHint": "Type \"{target}\" to confirm",
-  "@v2PowerConfirmNameHint": {
-    "placeholders": {
-      "target": {
         "type": "String"
       }
     }
@@ -3381,8 +3362,6 @@
   },
   "v2PayShowVoided": "Show voided",
   "v2CalcLiveTitle": "Live Residual Value",
-  "v2CalcTabBasic": "Valuation",
-  "v2CalcTabTransfer": "Transfer Quote",
   "v2CalcHintEnterPrice": "Enter renewal price for instant valuation",
   "v2FxOtherCurrencies": "Additional currency rates (to CNY)",
   "v2FxCurrencyRate": "1 {currency} in CNY",
@@ -3431,8 +3410,6 @@
   "v2BackupHelpTitle": "Backup Security Scope",
   "v2HelpInfoTitle": "Details",
   "v2Copy": "Copy",
-  "v2Copied": "Copied",
-  "v2Open": "Open",
   "v2Close": "Close",
   "v2Edit": "Edit",
   "v2Done": "Done",
@@ -3461,7 +3438,6 @@
   },
   "v2CalcMoreDates": "More dates (start / as-of)",
   "v2CalcTransferExpand": "Transfer quote & fee simulator",
-  "v2CalcTransferHint": "Estimate buyer total & seller net by offer, premium or discount",
   "v2CalcQuoteCurrencyReset": "Display currency changed from {from} to {to}. Previous quote amount was cleared; re-enter in {to}.",
   "@v2CalcQuoteCurrencyReset": {
     "placeholders": {

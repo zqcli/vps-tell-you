@@ -41,6 +41,29 @@ class AppLocalizationsEn extends AppLocalizations {
       'Failed to fetch rates; no cached rates available';
 
   @override
+  String get v2FxSaveFailed =>
+      'Public rates fetched, but could not be saved locally. Please retry.';
+
+  @override
+  String get v2FxStaleMirror =>
+      'Public mirrors returned older rates; kept your newer cached values.';
+
+  @override
+  String get viewPreferencesSaveFailedTitle =>
+      'Display preferences couldn’t be saved';
+
+  @override
+  String get viewPreferencesSaveFailedHelp =>
+      'Sort, filter, or terminal display settings weren’t saved locally and may reset after restart. Ledger edits still work.';
+
+  @override
+  String get viewPreferencesRetry => 'Retry Save';
+
+  @override
+  String get viewPreferencesRetryStillFailed =>
+      'Display preferences still couldn’t be saved. Try again later.';
+
+  @override
   String get v2FxSavedReloadFailed =>
       'Rates were saved, but reloading failed. Tap Retry.';
 
@@ -51,6 +74,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get v2FxSaveConflictConfirm =>
       'Rates changed while you were editing. Saving will overwrite the latest rates with this form. Continue?';
+
+  @override
+  String get securityMetadataLoading => 'Loading connection settings…';
 
   @override
   String v2FxOverviewSource(String source, String date) {
@@ -930,7 +956,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupReadInvalid =>
-      'Couldn’t read or validate the file. Choose a complete version 1 or 2 JSON ledger backup no larger than 10 MiB. Existing data is unchanged.';
+      'Couldn’t read or validate the file. Choose a complete version 1–3 ledger backup no larger than 10 MiB. Existing data is unchanged.';
 
   @override
   String get restoreEmptyLedgerQuestion => 'Restore to this empty ledger?';
@@ -949,7 +975,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreFailed =>
-      'Couldn’t restore. Existing data is unchanged. Only empty ledgers can be restored. Choose the backup and check it again.';
+      'Couldn’t restore. Existing data is unchanged. Choose the backup and check the restore mode again.';
 
   @override
   String deviceTime(String p0) {
@@ -2038,11 +2064,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String financePaymentPeriodRange(String start, String end) {
     return '$start to $end';
-  }
-
-  @override
-  String financeFxOverview(String date) {
-    return 'Reference rates · $date';
   }
 
   @override
@@ -5855,12 +5876,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v2NavReminders => 'Reminders';
 
   @override
-  String get v2FilterViewFlat => 'Flat';
-
-  @override
-  String get v2FilterViewGrouped => 'Grouped';
-
-  @override
   String get v2FilterDueSchedule => 'Schedule';
 
   @override
@@ -5898,15 +5913,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v2ArchiveDeleted => 'Permanently deleted';
 
   @override
-  String get v2SmartAddressLabel => 'Primary address';
-
-  @override
-  String get v2SmartAddressHint => 'Auto-detects IPv4, IPv6, or hostname';
-
-  @override
-  String get v2MoreAddresses => 'All addresses (IPv4 / IPv6 / Hostname)';
-
-  @override
   String get v2PanelUrlLabel => 'Provider panel URL';
 
   @override
@@ -5932,12 +5938,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get v2DirectSsh => 'SSH';
-
-  @override
-  String get v2CustomConnect => 'Custom connect';
-
-  @override
-  String get v2QuickConnect => 'Quick connect';
 
   @override
   String get v2OpsQuickActions => 'Quick Tools';
@@ -6002,23 +6002,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v2TerminalPreferences => 'Terminal Display';
 
   @override
-  String get v2TerminalPreferencesSubtitle =>
-      'Color scheme, font size & smart highlight';
-
-  @override
-  String get v2SnippetTrayTitle => 'Snippets & Draft';
-
-  @override
-  String get v2SnippetQuickInsert => 'Load to draft';
-
-  @override
   String v2PowerSheetTitle(String action) {
     return 'Power Control · $action';
-  }
-
-  @override
-  String v2PowerConfirmNameHint(String target) {
-    return 'Type \"$target\" to confirm';
   }
 
   @override
@@ -6087,12 +6072,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get v2CalcLiveTitle => 'Live Residual Value';
-
-  @override
-  String get v2CalcTabBasic => 'Valuation';
-
-  @override
-  String get v2CalcTabTransfer => 'Transfer Quote';
 
   @override
   String get v2CalcHintEnterPrice =>
@@ -6197,12 +6176,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get v2Copy => 'Copy';
 
   @override
-  String get v2Copied => 'Copied';
-
-  @override
-  String get v2Open => 'Open';
-
-  @override
   String get v2Close => 'Close';
 
   @override
@@ -6251,10 +6224,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get v2CalcTransferExpand => 'Transfer quote & fee simulator';
-
-  @override
-  String get v2CalcTransferHint =>
-      'Estimate buyer total & seller net by offer, premium or discount';
 
   @override
   String v2CalcQuoteCurrencyReset(String from, String to) {

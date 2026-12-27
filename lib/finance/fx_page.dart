@@ -141,18 +141,11 @@ class _FxPageState extends State<FxPage> with LocaleRevalidatingForm<FxPage> {
   };
 
   Future<void> _pickDisplayCurrency() async {
-    final picked = await showAppPicker<String>(
+    final picked = await showCurrencyPicker(
       context,
       title: context.l10n.financeDisplayCurrency,
       selected: currency,
-      options: [
-        for (final code in Money.currencies)
-          AppPickerOption(
-            key: ValueKey('fx-currency-$code'),
-            value: code,
-            title: '$code · ${currencySymbol(code)}',
-          ),
-      ],
+      keyPrefix: 'fx-currency-',
     );
     if (picked != null && !saving && mounted) {
       setState(() => currency = picked);

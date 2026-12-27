@@ -21,6 +21,27 @@ import 'error_details_ui.dart';
 import 'ssh_service.dart';
 import 'terminal_page.dart';
 
+Future<TerminalFailure?> openSshTerminal(
+  BuildContext context, {
+  required LedgerController ledger,
+  required SshTarget target,
+  required bool fromSavedConfig,
+  bool powerMode = false,
+  SshServiceFactory? serviceFactory,
+}) => Navigator.push<TerminalFailure>(
+  context,
+  MaterialPageRoute<TerminalFailure>(
+    settings: const RouteSettings(name: sshTerminalRouteName),
+    builder: (_) => TerminalPage(
+      ledger: ledger,
+      target: target,
+      fromSavedConfig: fromSavedConfig,
+      powerMode: powerMode,
+      serviceFactory: serviceFactory,
+    ),
+  ),
+);
+
 /// Saved configurations and temporary targets use the same terminal flow.
 /// Opening this page only reads metadata; the connect button is the network gate.
 class SshConnectPage extends StatefulWidget {
@@ -168,18 +189,13 @@ class _SshConnectPageState extends State<SshConnectPage>
           _configRevision = revision + 1;
         }
       }
-      final failure = await Navigator.push<TerminalFailure>(
+      final failure = await openSshTerminal(
         context,
-        MaterialPageRoute<TerminalFailure>(
-          settings: const RouteSettings(name: sshTerminalRouteName),
-          builder: (_) => TerminalPage(
-            ledger: widget.ledger,
-            target: target,
-            fromSavedConfig: fromSavedConfig,
-            powerMode: widget.powerMode,
-            serviceFactory: widget.serviceFactory,
-          ),
-        ),
+        ledger: widget.ledger,
+        target: target,
+        fromSavedConfig: fromSavedConfig,
+        powerMode: widget.powerMode,
+        serviceFactory: widget.serviceFactory,
       );
       if (mounted && failure != null) {
         setState(() => _sessionError = failure);

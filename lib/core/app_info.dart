@@ -5,7 +5,7 @@ library;
 
 const kAppName = 'VPS Tell You';
 const kAppVersion = '0.9.1';
-const kAppBuild = 1;
+const kAppBuild = 2;
 const kAppVersionFull = '$kAppVersion+$kAppBuild';
 const kRepoUrl = 'https://github.com/zqcli/vps-tell-you';
 

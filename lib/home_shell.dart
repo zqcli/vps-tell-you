@@ -37,7 +37,7 @@ class _HomeShellState extends State<HomeShell> {
     0 => ServerList(
       controller: widget.controller,
       onOpenCosts: () {
-        _costsKey.currentState?.showAllGroups();
+        _costsKey.currentState?.showMonthlyOverview();
         if (tab != 1) _select(1);
         _pagesKey.currentState?.scrollToTop(1);
       },

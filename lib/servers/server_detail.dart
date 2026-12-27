@@ -1,24 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../connections/connection_pages.dart';
-import '../connections/direct_ssh.dart';
-import '../connections/sftp_connect_page.dart';
 import '../connections/ssh_service.dart' show SshServiceFactory;
-import '../connections/tcp_test_page.dart';
 import '../core/app_theme.dart';
 import '../core/net_address.dart';
 import '../core/ui/ui.dart';
 import '../finance/calculator_page.dart';
 import '../finance/finance_math.dart';
-import '../finance/finance_models.dart';
-import '../finance/finance_widgets.dart';
-import '../finance/fx_rate_service.dart';
 import '../finance/payment_pages.dart';
 import '../l10n/locale_preference.dart';
 import '../l10n/localized_message.dart';
-import '../providers/directory_widgets.dart';
 import '../security/host_trust_pages.dart';
+import '../security/security_status.dart';
 import '../security/ssh_configuration_page.dart';
 import '../settings/reminder_page.dart';
 import '../settings/reminder_scheduler.dart';
@@ -27,6 +20,8 @@ import 'ledger_controller.dart';
 import 'refresh_failure_notice.dart';
 import 'server_add.dart';
 import 'server_archive.dart';
+import 'server_detail_cost.dart';
+import 'server_detail_hero.dart';
 import 'server_detail_widgets.dart';
 import 'server_duplicate.dart';
 import 'server_form.dart';
@@ -152,12 +147,6 @@ class ServerDetail extends StatelessWidget {
   String _hostKey(String host) =>
       NetAddress.tryParse(host.trim())?.host ?? host;
 
-  String _dueText(BuildContext context, int days) => days < 0
-      ? context.l10n.serverExpiredDays(-days)
-      : days == 0
-      ? context.l10n.serverDueToday
-      : context.l10n.r23DetailDaysLeft(days);
-
   void _recordPayment(BuildContext context, ServerRecord s) {
     final l10n = context.l10n;
     final reason = s.archived
@@ -174,437 +163,6 @@ class ServerDetail extends StatelessWidget {
     showAppModal<bool>(
       context,
       builder: (_) => PaymentForm(controller: controller, server: s),
-    );
-  }
-
-  /// Block 1: Signature dark slate Identity & Connection Cockpit.
-  Widget _heroCockpit(BuildContext context, ServerRecord s) {
-    final l10n = context.l10n;
-    final p = context.palette;
-    final provider = controller.providerFor(s);
-    final security = controller.security;
-    final config = security.needsReload ? null : security.configFor(s.id);
-    final blocked = s.archived || s.isDemo;
-    final primary = s.primaryAddress;
-    final targetHost = config == null ? null : _hostKey(config.host);
-    final proxy = security.proxyById(config?.proxyId);
-    final missingProxy = config?.proxyId != null && proxy == null;
-    final credential = security.credentials
-        .where((item) => item.id == config?.credentialId)
-        .firstOrNull;
-    final target = config == null
-        ? null
-        : formatUserHostPort(config.username, targetHost!, config.port);
-    final routeLabel = config?.proxyId == null
-        ? l10n.r13ProxyDirect
-        : proxy == null
-        ? l10n.r13ProxyMissing
-        : l10n.r13ProxyVia(proxy.name);
-    final subtitle = [
-      if (provider != null) provider.name,
-      controller.groupName(s.groupId, l10n: l10n),
-      if (s.region.isNotEmpty) s.region,
-      if (s.purpose.isNotEmpty) s.purpose,
-    ].join(' · ');
-    final days = controller.dueIn(s);
-
-    void configure() => _openSshConfiguration(context, s);
-
-    Widget quickMini({
-      required Key key,
-      required IconData icon,
-      required String label,
-      bool danger = false,
-      bool horizontal = false,
-      VoidCallback? onTap,
-    }) => Semantics(
-      button: true,
-      enabled: onTap != null,
-      child: Material(
-        color: onTap == null
-            ? p.heroSurface.withValues(alpha: .45)
-            : p.heroSurface,
-        borderRadius: BorderRadius.circular(11),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          key: key,
-          onTap: onTap,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: horizontal ? 12 : 6,
-              vertical: 9,
-            ),
-            child: horizontal
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        icon,
-                        size: 18,
-                        color: onTap == null
-                            ? p.heroMuted.withValues(alpha: .5)
-                            : danger
-                            ? p.heroDanger
-                            : p.heroFg,
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          label,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: onTap == null
-                                ? p.heroMuted.withValues(alpha: .5)
-                                : danger
-                                ? p.heroDanger
-                                : p.heroMuted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        icon,
-                        size: 18,
-                        color: onTap == null
-                            ? p.heroMuted.withValues(alpha: .5)
-                            : danger
-                            ? p.heroDanger
-                            : p.heroFg,
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: onTap == null
-                              ? p.heroMuted.withValues(alpha: .5)
-                              : danger
-                              ? p.heroDanger
-                              : p.heroMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ),
-      ),
-    );
-
-    return AppHeroCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (provider != null) ...[
-                ProviderLogo(
-                  ledger: controller,
-                  provider: provider,
-                  mark: serverProviderMark(controller, s),
-                  size: 44,
-                ),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            s.name,
-                            style: TextStyle(
-                              fontSize: 22,
-                              height: 1.2,
-                              fontWeight: FontWeight.w700,
-                              color: p.heroFg,
-                            ),
-                          ),
-                        ),
-                        if (days != null)
-                          ExpiryPill(
-                            _dueText(context, days),
-                            tone: expiryTone(days),
-                          ),
-                      ],
-                    ),
-                    if (subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          height: 1.35,
-                          color: p.heroMuted,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (s.tags.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final tag in s.tags)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.heroSurface,
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    child: Text(
-                      '#$tag',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: p.heroFg,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-          if (primary.isNotEmpty || target != null) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (primary.isNotEmpty)
-                  AppMonoChip(
-                    key: const ValueKey('server-primary-address'),
-                    text: primary,
-                    onHero: true,
-                    icon: Icons.public_rounded,
-                  ),
-                if (target != null)
-                  AppMonoChip(
-                    key: const ValueKey('server-ssh-endpoint'),
-                    text: '$target · $routeLabel',
-                    copyValue: target,
-                    onHero: true,
-                    icon: Icons.terminal_rounded,
-                    onTap: blocked ? null : configure,
-                  ),
-              ],
-            ),
-          ],
-          if (blocked) ...[
-            const SizedBox(height: 10),
-            Text(
-              s.archived
-                  ? l10n.uiDetailArchivedUnavailable
-                  : l10n.serverDemoWarning,
-              style: TextStyle(fontSize: 12.5, color: p.heroMuted),
-            ),
-          ] else ...[
-            const SizedBox(height: 14),
-            if (config == null)
-              AppButton(
-                key: const ValueKey('server-ssh-settings'),
-                label: security.needsReload
-                    ? l10n.securityReloadSaved
-                    : l10n.r22DetailSetup,
-                icon: Icons.terminal_rounded,
-                expand: true,
-                onPressed: security.needsReload ? security.reload : configure,
-              )
-            else
-              LayoutBuilder(
-                builder: (context, box) {
-                  final scale = MediaQuery.textScalerOf(context).scale(1);
-                  final stackPrimary =
-                      scale > 1.35 ||
-                      box.maxWidth < 230 * scale ||
-                      (credential == null && box.maxWidth < 330 * scale);
-                  final sshButton = AppButton(
-                    key: const ValueKey('server-quick-ssh'),
-                    label: l10n.v2DirectSsh,
-                    icon: Icons.terminal_rounded,
-                    expand: true,
-                    onPressed: () => launchSshForServer(
-                      context,
-                      ledger: controller,
-                      server: s,
-                      serviceFactory: sshServiceFactory,
-                    ),
-                  );
-                  final sftpTap = missingProxy
-                      ? null
-                      : credential == null
-                      ? configure
-                      : () => openSftpForServer(
-                          context,
-                          ledger: controller,
-                          snapshot: (
-                            config: config,
-                            credential: credential,
-                            proxy: proxy,
-                          ),
-                          serviceFactory: sshServiceFactory,
-                        );
-                  final sftpButton = Semantics(
-                    button: true,
-                    enabled: sftpTap != null,
-                    child: Material(
-                      color: p.heroSurface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.button),
-                        side: BorderSide(color: p.heroHairline),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        key: const ValueKey('server-sftp'),
-                        onTap: sftpTap,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 50),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.folder_open_rounded,
-                                  size: 19,
-                                  color: p.heroFg,
-                                ),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    credential == null
-                                        ? l10n.r22DetailSftpCredential
-                                        : l10n.r22DetailSftp,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: p.heroFg,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                  if (stackPrimary) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        sshButton,
-                        const SizedBox(height: 8),
-                        sftpButton,
-                      ],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(flex: 5, child: sshButton),
-                      const SizedBox(width: 8),
-                      Expanded(flex: 4, child: sftpButton),
-                    ],
-                  );
-                },
-              ),
-            const SizedBox(height: 10),
-            LayoutBuilder(
-              builder: (context, box) {
-                final scale = MediaQuery.textScalerOf(context).scale(1);
-                final stackMini =
-                    scale > 1.35 || box.maxWidth / 3 < 92 * scale;
-                final items = [
-                  quickMini(
-                    key: const ValueKey('server-ssh-configure-mini'),
-                    icon: Icons.settings_ethernet_rounded,
-                    label: l10n.r22DetailConfigure,
-                    horizontal: stackMini,
-                    onTap: security.needsReload ? null : configure,
-                  ),
-                  quickMini(
-                    key: const ValueKey('server-quick-tcp'),
-                    icon: Icons.cable_outlined,
-                    label: 'TCP',
-                    horizontal: stackMini,
-                    onTap: () => _push(
-                      context,
-                      TcpTestPage(
-                        ledger: controller,
-                        initialHost: s.primaryAddress,
-                        initialPort: config?.port ?? 22,
-                      ),
-                    ),
-                  ),
-                  quickMini(
-                    key: const ValueKey('server-quick-power'),
-                    icon: Icons.power_settings_new_rounded,
-                    label: l10n.uiDetailQuickPower,
-                    danger: true,
-                    horizontal: stackMini,
-                    onTap: security.needsReload
-                        ? null
-                        : config == null
-                        ? configure
-                        : () => _push(
-                            context,
-                            SshConnectPage(
-                              ledger: controller,
-                              initialServerId: s.id,
-                              powerMode: true,
-                            ),
-                          ),
-                  ),
-                ];
-                if (stackMini) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < items.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 8),
-                        items[i],
-                      ],
-                    ],
-                  );
-                }
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < items.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        Expanded(child: items[i]),
-                      ],
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
-        ],
-      ),
     );
   }
 
@@ -664,228 +222,6 @@ class ServerDetail extends StatelessWidget {
     );
   }
 
-  /// Block 3: Billing, Term Progress, Inline Residual Value & Renewal Actions.
-  Widget _costSection(BuildContext context, ServerRecord s) {
-    final l10n = context.l10n;
-    final p = context.palette;
-    if (s.billing == BillingKind.unknown) {
-      final editable = controller.canMutate && !s.archived;
-      return AppSection(
-        header: l10n.r22DetailTerm,
-        children: [
-          AppRow(
-            key: const ValueKey('server-fill-costs'),
-            icon: Icons.payments_outlined,
-            title: l10n.serverCostsMissing,
-            value: editable ? l10n.uiDetailFillIn : null,
-            valueMaxLines: 2,
-            chevron: editable,
-            onTap: editable ? () => _openForm(context, s) : null,
-          ),
-        ],
-      );
-    }
-
-    final prepaid = s.billing == BillingKind.prepaid;
-    final money = s.money;
-    final mode = controller.currencyDisplayMode;
-    final displayPrice = displayServerMoney(s, controller.fx, mode, l10n);
-    final valuation = prepaid
-        ? serverValuation(s, controller.periodsFor(s.id), controller.today)
-        : null;
-    final convertedVal =
-        valuation != null &&
-            mode != CurrencyDisplayMode.originalOnly &&
-            valuation.amount.known &&
-            valuation.amount.currency != controller.fx.displayCurrency
-        ? controller.fx.convert(
-            valuation.amount.minor!,
-            valuation.amount.currency,
-          )
-        : null;
-    final convertedDaily =
-        valuation != null &&
-            mode != CurrencyDisplayMode.originalOnly &&
-            valuation.amount.currency != controller.fx.displayCurrency
-        ? controller.fx.convert(valuation.dailyMinor, valuation.amount.currency)
-        : null;
-    final start = s.startDate ?? valuation?.activePeriod.start;
-    final due = s.dueDate;
-    final paymentCount = controller.payments
-        .where((pay) => !pay.voided && pay.serverId == s.id)
-        .length;
-
-    return AppSection(
-      header: prepaid ? l10n.r22DetailTerm : l10n.serverMeteredBilling,
-      headerAction: Wrap(
-        spacing: 4,
-        runSpacing: 2,
-        alignment: WrapAlignment.end,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (prepaid)
-            Text(
-              s.cycleMonths == 12
-                  ? l10n.serverEveryYear
-                  : l10n.serverEveryMonths(s.cycleMonths),
-              style: context.footnoteStyle,
-            ),
-          AppHelpButton(
-            title: l10n.r22DetailValuation,
-            items: [
-              prepaid ? l10n.serverRenewalValueHelp : l10n.serverMeteredValueHelp,
-              if (valuation != null && valuation.futurePeriods > 0)
-                l10n.financeFuturePeriodsNote(valuation.futurePeriods),
-              if (valuation?.inferred == true) l10n.financeInferredPeriods,
-            ],
-          ),
-        ],
-      ),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              displayPrice.primary,
-                              key: const ValueKey('server-detail-price'),
-                              style: TextStyle(
-                                fontSize: 28,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.4,
-                                color: p.text,
-                                fontFeatures: kTabularFigures,
-                              ),
-                            ),
-                          ),
-                          if (money != null) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              displayPrice.currency,
-                              style: context.footnoteStyle,
-                            ),
-                          ],
-                        ],
-                      ),
-                      if (displayPrice.secondary != null)
-                        Text(
-                          '${displayPrice.secondary} ${s.currency}',
-                          key: const ValueKey('server-detail-price-original'),
-                          style: context.footnoteStyle.copyWith(
-                            fontFeatures: kTabularFigures,
-                          ),
-                        ),
-                    ],
-                  ),
-                  if (prepaid)
-                    Text(
-                      due == null
-                          ? l10n.serverDueUnknown
-                          : l10n.uiDetailDueOn(due.toString()),
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: p.text2,
-                        fontFeatures: kTabularFigures,
-                      ),
-                    ),
-                ],
-              ),
-              if (prepaid &&
-                  start != null &&
-                  due != null &&
-                  start.daysUntil(due) > 0) ...[
-                const SizedBox(height: 10),
-                AppProgressBar(
-                  value: (start.daysUntil(controller.today) / start.daysUntil(due))
-                      .clamp(0.0, 1.0),
-                  tone: expiryTone(controller.dueIn(s)) == AppTone.neutral
-                      ? AppTone.blue
-                      : expiryTone(controller.dueIn(s)),
-                ),
-              ],
-              if (valuation != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    color: p.surfaceSubtle,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: p.border, width: .8),
-                  ),
-                  child: AppMetricStrip(
-                    metrics: [
-                      AppMetric(
-                        label: l10n.r2DetailMetricValue,
-                        value: convertedVal != null
-                            ? '${l10n.r25CostApprox} ${formatMinor(convertedVal.round(), currency: controller.fx.displayCurrency)}'
-                            : valuation.amount.formatted,
-                      ),
-                      AppMetric(
-                        label: l10n.r2DetailMetricDays,
-                        value: l10n.financeDaysValue(valuation.remainingDays),
-                      ),
-                      AppMetric(
-                        label: l10n.r2DetailMetricDaily,
-                        value: convertedDaily != null
-                            ? '${l10n.r25CostApprox} ${currencySymbol(controller.fx.displayCurrency)}${formatRational(convertedDaily, digits: 4)}'
-                            : '${currencySymbol(valuation.amount.currency)}${formatRational(valuation.dailyMinor, digits: 4)}',
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (prepaid) ...[
-          AppRow(
-            key: const ValueKey('server-quick-payment'),
-            icon: Icons.receipt_long_outlined,
-            iconColor: AppTints.accent,
-            title: l10n.serverRecordPayment,
-            chevron: true,
-            onTap: () => _recordPayment(context, s),
-          ),
-          AppRow(
-            key: const ValueKey('server-payments'),
-            icon: Icons.history_rounded,
-            title: l10n.uiDetailPayments,
-            value: paymentCount > 0 ? '$paymentCount' : null,
-            chevron: true,
-            onTap: () => _push(
-              context,
-              PaymentListPage(controller: controller, serverId: s.id),
-            ),
-          ),
-          AppRow(
-            key: const ValueKey('server-valuation'),
-            icon: Icons.calculate_outlined,
-            title: l10n.uiDetailValuation,
-            chevron: true,
-            enabled: !controller.refreshFailed,
-            onTap: () => _openCalculator(context, s),
-          ),
-        ],
-      ],
-    );
-  }
-
   String? _reminderIssue(BuildContext context, ServerRecord s) {
     final scheduler = controller.reminders;
     final l10n = context.l10n;
@@ -926,13 +262,24 @@ class ServerDetail extends StatelessWidget {
     final rule = controller.reminderFor(s.id);
     final issue = _reminderIssue(context, s);
     final security = controller.security;
-    final config = security.needsReload ? null : security.configFor(s.id);
+    final secStatus = security.status;
+    final ready = secStatus == SecurityStatus.ready;
+    final config = ready ? security.configFor(s.id) : null;
     final targetHost = config == null ? null : _hostKey(config.host);
     final trusted =
+        ready &&
         config != null &&
         security.hostTrusts.any(
           (t) => t.port == config.port && t.host == targetHost,
         );
+
+    final hostKeySubtitle = switch (secStatus) {
+      SecurityStatus.loading => l10n.securityMetadataLoading,
+      SecurityStatus.failed =>
+        security.errorFor(l10n) ?? l10n.securityReadFailed,
+      SecurityStatus.ready =>
+        trusted ? l10n.uiDetailHostKeyTrusted : l10n.uiDetailHostKeyFirstUse,
+    };
 
     return AppSection(
       header: l10n.r22DetailSecurity,
@@ -956,8 +303,10 @@ class ServerDetail extends StatelessWidget {
                 l10n.serverRemindersOff,
             ].join(' · '),
             chevron: true,
-            onTap: () =>
-                _push(context, ReminderPage(controller: controller, serverId: s.id)),
+            onTap: () => _push(
+              context,
+              ReminderPage(controller: controller, serverId: s.id),
+            ),
           ),
         if (issue != null)
           AppRow(
@@ -972,11 +321,13 @@ class ServerDetail extends StatelessWidget {
         AppRow(
           key: const ValueKey('server-host-key'),
           icon: Icons.verified_user_outlined,
-          iconColor: trusted ? AppTints.green : AppTints.amber,
+          iconColor: secStatus == SecurityStatus.loading
+              ? AppTints.neutral
+              : trusted
+              ? AppTints.green
+              : AppTints.amber,
           title: l10n.uiDetailHostKey,
-          subtitle: trusted
-              ? l10n.uiDetailHostKeyTrusted
-              : l10n.uiDetailHostKeyFirstUse,
+          subtitle: hostKeySubtitle,
           chevron: true,
           onTap: () => _push(
             context,
@@ -1061,9 +412,25 @@ class ServerDetail extends StatelessWidget {
               child: RefreshFailureNotice(controller: controller),
             ),
           const SizedBox(height: 6),
-          _heroCockpit(context, s),
+          ServerDetailHero(
+            controller: controller,
+            server: s,
+            onConfigure: () => _openSshConfiguration(context, s),
+            onPush: (page) => _push(context, page),
+            sshServiceFactory: sshServiceFactory,
+          ),
           _hardwareSection(context, s),
-          _costSection(context, s),
+          ServerDetailCostSection(
+            controller: controller,
+            server: s,
+            onFillCosts: () => _openForm(context, s),
+            onRecordPayment: () => _recordPayment(context, s),
+            onOpenPayments: () => _push(
+              context,
+              PaymentListPage(controller: controller, serverId: s.id),
+            ),
+            onOpenCalculator: () => _openCalculator(context, s),
+          ),
           OrphanTermBanner(controller: controller, server: s),
           _metaSection(context, s),
           if (provider != null)

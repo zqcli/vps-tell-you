@@ -14,8 +14,11 @@ import '../servers/server_picker.dart';
 import '../servers/server_record.dart';
 import 'finance_math.dart';
 import 'finance_models.dart';
+import 'finance_snapshot.dart';
 import 'finance_widgets.dart';
 import 'payment_detail_page.dart';
+
+export 'finance_snapshot.dart' show PaymentPeriod, paymentInPeriod;
 
 class PaymentForm extends StatefulWidget {
   const PaymentForm({
@@ -631,42 +634,6 @@ class _DueChange extends StatelessWidget {
   }
 }
 
-/// Look-back window of the payment list, counted in days including today
-/// (a "month" is the same 30-day window as the Costs entry).
-enum PaymentPeriod {
-  week(7),
-  month(30),
-  quarter(90),
-  halfYear(180),
-  year(365),
-  all(null);
-
-  const PaymentPeriod(this.days);
-  final int? days;
-
-  String label(AppLocalizations l10n) => switch (this) {
-    week => l10n.r3FinancePeriodWeek,
-    month => l10n.r3FinancePeriodMonth,
-    quarter => l10n.r3FinancePeriodQuarter,
-    halfYear => l10n.r3FinancePeriodHalfYear,
-    year => l10n.r3FinancePeriodYear,
-    all => l10n.r3FinancePeriodAll,
-  };
-}
-
-/// Shared date-window predicate used by both the Ledger Payments tab and
-/// [PaymentListPage]: excludes future-dated entries and keeps `[0, days)`.
-bool paymentInPeriod(
-  PaymentRecord payment,
-  PaymentPeriod period,
-  LedgerDate today,
-) {
-  final age = payment.paidDate.daysUntil(today);
-  if (age < 0) return false;
-  final days = period.days;
-  return days == null || age < days;
-}
-
 class PaymentListPage extends StatefulWidget {
   /// [period] is the window the user came from (the Costs entry passes
   /// [PaymentPeriod.month]); the default shows everything.
@@ -691,45 +658,12 @@ class _PaymentListPageState extends State<PaymentListPage> {
   late bool showVoided = widget.initialShowVoided;
   late String? serverId = widget.serverId;
 
-  (Object, Object, Object, LedgerDate, String?, String?, int?, bool)?
-  _projectionKey;
-  late ({List<PaymentRecord> rows, FinanceTotal total}) _projection;
-
   bool _inScope(ServerRecord s) =>
       widget.groupId == null || (s.groupId ?? '') == widget.groupId;
 
   ServerRecord? _target(String? id) {
     final s = id == null ? null : widget.controller.byId(id);
     return s != null && _inScope(s) ? s : null;
-  }
-
-  void _project(LedgerController c) {
-    final today = c.today;
-    final key = (
-      c.payments,
-      c.records,
-      c.fx,
-      today,
-      serverId,
-      widget.groupId,
-      period.days,
-      showVoided,
-    );
-    if (key == _projectionKey) return;
-    final rows = c.payments.where((p) {
-      if (!showVoided && p.voided) return false;
-      if (serverId != null && p.serverId != serverId) return false;
-      if (widget.groupId != null && _target(p.serverId) == null) return false;
-      return paymentInPeriod(p, period, today);
-    }).toList()..sort((a, b) => b.paidDate.compareTo(a.paidDate));
-    _projection = (
-      rows: rows,
-      total: aggregateAmounts(
-        rows.where((p) => !p.voided).map((p) => FinanceAmount.money(p.amount)),
-        c.fx,
-      ),
-    );
-    _projectionKey = key;
   }
 
   Future<void> chooseTarget() async {
@@ -765,11 +699,15 @@ class _PaymentListPageState extends State<PaymentListPage> {
       final target = _target(serverId);
       // A refresh can move the selected machine out of this list's group.
       serverId = target?.id;
-      _project(c);
-      final rows = _projection.rows;
-      final total = _projection.total;
+      final projection = FinanceScope.of(c, widget.groupId).projectPayments(
+        serverId: serverId,
+        period: period,
+        showVoided: showVoided,
+      );
+      final rows = projection.rows;
+      final total = projection.total;
       // Missing FX affects coverage, not the number of valid payments.
-      final validCount = total.total;
+      final validCount = projection.validCount;
       final secondary = TextStyle(fontSize: 13, height: 1.4, color: p.text2);
       return AppScaffold(
         largeTitle: false,

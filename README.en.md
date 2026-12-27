@@ -137,7 +137,7 @@ For the full boundaries see the [developer guide](docs/DEVELOPMENT.md) (Chinese)
 
 ## Install
 
-Current version is **0.9.1+1** (see the [changelog](CHANGELOG.en.md)). Build from source with Flutter 3.47.6 (stable).
+Current version is **0.9.1+2** (see the [changelog](CHANGELOG.en.md)). Build from source with Flutter 3.47.6 (stable).
 
 ```sh
 git clone https://github.com/zqcli/vps-tell-you.git

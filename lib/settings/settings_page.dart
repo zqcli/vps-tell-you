@@ -178,6 +178,11 @@ class _SettingsPageState extends State<SettingsPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: RefreshFailureNotice(controller: controller),
             ),
+          if (controller.viewPreferencesSaveFailed)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: PreferencesSaveFailureNotice(controller: controller),
+            ),
           AppSection(
             header: l10n.uiTabsPreferencesSection,
             topSpacing: 8,

@@ -10,7 +10,7 @@ void main() {
       final line = File('pubspec.yaml')
           .readAsLinesSync()
           .firstWhere((l) => l.startsWith('version:'));
-      expect(line, 'version: 0.9.1+1');
+      expect(line, 'version: 0.9.1+2');
       final parts = line.substring('version:'.length).trim().split('+');
       expect(kAppVersion, parts.first);
       expect(kAppBuild, int.parse(parts.last));

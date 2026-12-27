@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../core/app_viewport.dart';
 import '../core/ui/ui.dart';
 import '../l10n/locale_preference.dart';
 import '../security/host_trust.dart';
@@ -9,19 +8,17 @@ import '../servers/ledger_controller.dart';
 import '../servers/server_record.dart';
 import 'connection_pages.dart';
 import 'error_details_ui.dart';
+import 'saved_ssh_snapshot.dart';
 import 'ssh_service.dart';
-import 'terminal_page.dart';
 
 /// Launches SSH for [server] in one tap whenever a complete SSH configuration
 /// (host, port, username, valid saved credential, valid proxy if configured)
-/// already exists. Falls back to [SshConnectPage] when setup is incomplete or
-/// custom parameters are requested.
+/// already exists. Falls back to [SshConnectPage] when setup is incomplete.
 Future<void> launchSshForServer(
   BuildContext context, {
   required LedgerController ledger,
   required ServerRecord server,
   SshServiceFactory? serviceFactory,
-  bool forceForm = false,
 }) async {
   if (kIsWeb || server.archived || server.isDemo) return;
   final security = ledger.security;
@@ -36,7 +33,7 @@ Future<void> launchSshForServer(
     }
   }
   final snapshot = reviewed ?? SavedSshSnapshot.capture(ledger, server.id);
-  if (!forceForm && snapshot != null) {
+  if (snapshot != null) {
     final config = snapshot.config;
     final SshTarget target;
     final bool current;
@@ -62,17 +59,12 @@ Future<void> launchSshForServer(
       showAppToast(context, context.l10n.securityDataChanged);
       return;
     }
-    final failure = await Navigator.push<TerminalFailure>(
+    final failure = await openSshTerminal(
       context,
-      MaterialPageRoute<TerminalFailure>(
-        settings: const RouteSettings(name: sshTerminalRouteName),
-        builder: (_) => TerminalPage(
-          ledger: ledger,
-          target: target,
-          fromSavedConfig: true,
-          serviceFactory: serviceFactory,
-        ),
-      ),
+      ledger: ledger,
+      target: target,
+      fromSavedConfig: true,
+      serviceFactory: serviceFactory,
     );
     if (!context.mounted || failure == null) return;
     final details = failure.details;

@@ -15,6 +15,14 @@ import '../l10n/generated/app_localizations.dart';
 import '../l10n/locale_preference.dart';
 import '../l10n/localized_message.dart';
 
+typedef SecurityMetadata = ({
+  List<CredentialMetadata> credentials,
+  List<SshConfiguration> configurations,
+  List<ProxyRecord> proxies,
+  List<HostTrustRecord> trusts,
+  int cleanupCount,
+});
+
 class SecurityController extends ChangeNotifier {
   SecurityController({
     required this.store,
@@ -33,6 +41,9 @@ class SecurityController extends ChangeNotifier {
   List<HostTrustRecord> hostTrusts = const [];
   bool _working = false, _disposed = false, _authenticating = false;
   bool _loaded = false;
+  int _metadataRevision = 0;
+  int _workRevision = 0;
+  Completer<bool>? _pendingReload;
   bool get busy => _working || _authenticating;
   bool get loaded => _loaded;
   bool get authenticating => _authenticating;
@@ -41,9 +52,14 @@ class SecurityController extends ChangeNotifier {
   /// Marks cached security metadata stale immediately (e.g. after a restore)
   /// so no direct connection can read outdated SSH/proxy/credential bindings.
   void invalidate() {
+    _metadataRevision++;
+    _pendingReload?.complete(false);
+    _pendingReload = null;
+    _error = null;
     needsReload = true;
-    _notify();
+    hideSensitive();
   }
+
   int cleanupCount = 0;
   bool get cleanupPending => cleanupCount > 0;
   LocalizedMessage? _error;
@@ -69,18 +85,30 @@ class SecurityController extends ChangeNotifier {
   /// opening a page never creates, unlocks or writes a native keyring.
   Future<bool> initialize() => reload();
 
-  Future<bool> reload() async {
-    if (busy || _disposed) return false;
+  void _beginWork() {
     _working = true;
+    _workRevision = _metadataRevision;
     _error = null;
+  }
+
+  Future<bool> reload() async {
+    if (_disposed) return false;
+    if (busy) {
+      // Restore calls reload after its transaction finishes. Wait for that
+      // request before re-reading; invalidation alone precedes the write.
+      if (!_working || !needsReload) return false;
+      return (_pendingReload ??= Completer<bool>()).future;
+    }
+    _beginWork();
     // Pages call this from initState; notifying synchronously would rebuild
     // listeners in the middle of a build.
     await Future<void>.value();
     _notify();
     try {
       await readMetadata();
-      return true;
+      return !_disposed && !needsReload;
     } catch (_) {
+      if (_disposed || _workRevision != _metadataRevision) return false;
       needsReload = true;
       _error = LocalizedText((l10n) => l10n.securityReadFailed);
       return false;
@@ -90,18 +118,25 @@ class SecurityController extends ChangeNotifier {
   }
 
   @protected
+  Future<SecurityMetadata> queryMetadata() async => (
+    credentials: await store.credentials(),
+    configurations: await store.sshConfigurations(),
+    proxies: await store.proxies(),
+    trusts: await store.hostTrusts(),
+    cleanupCount: (await store.pendingSecretCleanup()).length,
+  );
+
+  @protected
   Future<void> readMetadata() async {
-    final nextCredentials = await store.credentials();
-    final nextConfigurations = await store.sshConfigurations();
-    final nextProxies = await store.proxies();
-    final nextTrusts = await store.hostTrusts();
-    final cleanup = await store.pendingSecretCleanup();
-    if (_disposed) return;
-    credentials = List.unmodifiable(nextCredentials);
-    sshConfigurations = List.unmodifiable(nextConfigurations);
-    proxies = List.unmodifiable(nextProxies);
-    hostTrusts = List.unmodifiable(nextTrusts);
-    cleanupCount = cleanup.length;
+    final revision = _metadataRevision;
+    if (_disposed || revision != _workRevision) return;
+    final next = await queryMetadata();
+    if (_disposed || revision != _metadataRevision) return;
+    credentials = List.unmodifiable(next.credentials);
+    sshConfigurations = List.unmodifiable(next.configurations);
+    proxies = List.unmodifiable(next.proxies);
+    hostTrusts = List.unmodifiable(next.trusts);
+    cleanupCount = next.cleanupCount;
     _loaded = true;
     needsReload = false;
   }
@@ -132,8 +167,7 @@ class SecurityController extends ChangeNotifier {
   bool _startMutation() {
     if (busy || needsReload || _disposed) return false;
     hideSensitive();
-    _working = true;
-    _error = null;
+    _beginWork();
     _notify();
     return true;
   }
@@ -142,6 +176,7 @@ class SecurityController extends ChangeNotifier {
     try {
       await readMetadata();
     } catch (_) {
+      if (_disposed || _workRevision != _metadataRevision) return;
       // The mutation already committed. Never invite duplicate submission.
       needsReload = true;
       _error = LocalizedText((l10n) => l10n.securitySavedReloadFailed);
@@ -158,6 +193,12 @@ class SecurityController extends ChangeNotifier {
 
   void _finish() {
     _working = false;
+    final pending = _pendingReload;
+    _pendingReload = null;
+    if (pending != null) {
+      pending.complete(reload());
+      return;
+    }
     _notify();
   }
 
@@ -529,17 +570,19 @@ class SecurityController extends ChangeNotifier {
 
   Future<bool> retryCleanup() async {
     if (busy || _disposed) return false;
-    _working = true;
-    _error = null;
+    _beginWork();
     _notify();
     try {
       await _cleanup(await store.pendingSecretCleanup());
       await readMetadata();
+      if (_disposed || needsReload) return false;
       if (cleanupPending) {
         _error = LocalizedText((l10n) => l10n.securityCleanupIncomplete);
       }
       return !cleanupPending;
     } catch (_) {
+      if (_disposed || _workRevision != _metadataRevision) return false;
+      needsReload = true;
       _error = LocalizedText((l10n) => l10n.securityCleanupReadFailed);
       return false;
     } finally {
@@ -777,6 +820,8 @@ class SecurityController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _pendingReload?.complete(false);
+    _pendingReload = null;
     hideSensitive();
     super.dispose();
   }

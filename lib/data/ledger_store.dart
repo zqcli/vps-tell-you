@@ -9,6 +9,8 @@ import '../l10n/generated/app_localizations.dart';
 import '../l10n/localized_message.dart';
 import '../providers/provider_record.dart';
 import '../connections/snippet.dart';
+import '../connections/terminal_scheme.dart' show TerminalScheme;
+import '../servers/server_list_state.dart' show ServerSort;
 import '../servers/server_record.dart';
 import '../finance/finance_models.dart';
 import '../finance/finance_math.dart';
@@ -18,6 +20,8 @@ import '../settings/reminder_rule.dart';
 
 part 'ledger_settings.dart';
 part 'ledger_backup.dart';
+part 'ledger_backup_validator.dart';
+part 'ledger_backup_restore.dart';
 part 'ledger_providers.dart';
 part 'ledger_schema.dart';
 part 'ledger_servers.dart';

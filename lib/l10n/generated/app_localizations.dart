@@ -158,6 +158,42 @@ abstract class AppLocalizations {
   /// **'获取汇率失败，当前暂无可用汇率'**
   String get v2FxRefreshFailedNoCache;
 
+  /// No description provided for @v2FxSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'公开汇率已获取，但保存到本机失败，请重试'**
+  String get v2FxSaveFailed;
+
+  /// No description provided for @v2FxStaleMirror.
+  ///
+  /// In zh, this message translates to:
+  /// **'公开镜像返回了更旧的汇率，已保留当前更新的缓存'**
+  String get v2FxStaleMirror;
+
+  /// No description provided for @viewPreferencesSaveFailedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示偏好未能保存'**
+  String get viewPreferencesSaveFailedTitle;
+
+  /// No description provided for @viewPreferencesSaveFailedHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'列表排序、筛选或终端显示设置暂未写入本机，重启后可能恢复原值。台账编辑不受影响。'**
+  String get viewPreferencesSaveFailedHelp;
+
+  /// No description provided for @viewPreferencesRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试保存'**
+  String get viewPreferencesRetry;
+
+  /// No description provided for @viewPreferencesRetryStillFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示偏好保存仍失败，请稍后重试。'**
+  String get viewPreferencesRetryStillFailed;
+
   /// No description provided for @v2FxSavedReloadFailed.
   ///
   /// In zh, this message translates to:
@@ -175,6 +211,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'编辑期间汇率已更新，保存将用当前表单覆盖最新汇率，是否继续？'**
   String get v2FxSaveConflictConfirm;
+
+  /// No description provided for @securityMetadataLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在读取连接配置…'**
+  String get securityMetadataLoading;
 
   /// No description provided for @v2FxOverviewSource.
   ///
@@ -1559,7 +1601,7 @@ abstract class AppLocalizations {
   /// No description provided for @backupReadInvalid.
   ///
   /// In zh, this message translates to:
-  /// **'读取或校验失败。请选择格式 v1 或 v2、10 MiB 以内的完整 JSON 台账备份；现有数据未改动。'**
+  /// **'读取或校验失败。请选择格式 v1–v3、10 MiB 以内的完整台账备份；现有数据未改动。'**
   String get backupReadInvalid;
 
   /// No description provided for @restoreEmptyLedgerQuestion.
@@ -1589,7 +1631,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoreFailed.
   ///
   /// In zh, this message translates to:
-  /// **'恢复未完成，现有数据未改动。恢复仅支持空台账，请重新选择备份并核对。'**
+  /// **'恢复未完成，现有数据未改动。请重新选择备份并核对恢复模式。'**
   String get restoreFailed;
 
   /// No description provided for @deviceTime.
@@ -3324,12 +3366,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{start} 至 {end}'**
   String financePaymentPeriodRange(String start, String end);
-
-  /// No description provided for @financeFxOverview.
-  ///
-  /// In zh, this message translates to:
-  /// **'参考汇率 · {date}'**
-  String financeFxOverview(String date);
 
   /// No description provided for @financeSliceLabel.
   ///
@@ -9550,18 +9586,6 @@ abstract class AppLocalizations {
   /// **'提醒日程'**
   String get v2NavReminders;
 
-  /// No description provided for @v2FilterViewFlat.
-  ///
-  /// In zh, this message translates to:
-  /// **'平铺'**
-  String get v2FilterViewFlat;
-
-  /// No description provided for @v2FilterViewGrouped.
-  ///
-  /// In zh, this message translates to:
-  /// **'分组'**
-  String get v2FilterViewGrouped;
-
   /// No description provided for @v2FilterDueSchedule.
   ///
   /// In zh, this message translates to:
@@ -9628,24 +9652,6 @@ abstract class AppLocalizations {
   /// **'已彻底删除'**
   String get v2ArchiveDeleted;
 
-  /// No description provided for @v2SmartAddressLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'主地址'**
-  String get v2SmartAddressLabel;
-
-  /// No description provided for @v2SmartAddressHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动识别 IPv4、IPv6 或主机名'**
-  String get v2SmartAddressHint;
-
-  /// No description provided for @v2MoreAddresses.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部地址（IPv4 / IPv6 / 主机名）'**
-  String get v2MoreAddresses;
-
   /// No description provided for @v2PanelUrlLabel.
   ///
   /// In zh, this message translates to:
@@ -9699,18 +9705,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'直连 SSH'**
   String get v2DirectSsh;
-
-  /// No description provided for @v2CustomConnect.
-  ///
-  /// In zh, this message translates to:
-  /// **'自定义连接'**
-  String get v2CustomConnect;
-
-  /// No description provided for @v2QuickConnect.
-  ///
-  /// In zh, this message translates to:
-  /// **'快速连接'**
-  String get v2QuickConnect;
 
   /// No description provided for @v2OpsQuickActions.
   ///
@@ -9814,35 +9808,11 @@ abstract class AppLocalizations {
   /// **'终端显示偏好'**
   String get v2TerminalPreferences;
 
-  /// No description provided for @v2TerminalPreferencesSubtitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'配色、字号与智能高亮（自动保存）'**
-  String get v2TerminalPreferencesSubtitle;
-
-  /// No description provided for @v2SnippetTrayTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'命令片段与草稿'**
-  String get v2SnippetTrayTitle;
-
-  /// No description provided for @v2SnippetQuickInsert.
-  ///
-  /// In zh, this message translates to:
-  /// **'填入草稿'**
-  String get v2SnippetQuickInsert;
-
   /// No description provided for @v2PowerSheetTitle.
   ///
   /// In zh, this message translates to:
   /// **'电源控制 · {action}'**
   String v2PowerSheetTitle(String action);
-
-  /// No description provided for @v2PowerConfirmNameHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'输入「{target}」以确认执行'**
-  String v2PowerConfirmNameHint(String target);
 
   /// No description provided for @v2PowerTargetServer.
   ///
@@ -9957,18 +9927,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'实时剩余价值'**
   String get v2CalcLiveTitle;
-
-  /// No description provided for @v2CalcTabBasic.
-  ///
-  /// In zh, this message translates to:
-  /// **'基础估值'**
-  String get v2CalcTabBasic;
-
-  /// No description provided for @v2CalcTabTransfer.
-  ///
-  /// In zh, this message translates to:
-  /// **'转让报价试算'**
-  String get v2CalcTabTransfer;
 
   /// No description provided for @v2CalcHintEnterPrice.
   ///
@@ -10156,18 +10114,6 @@ abstract class AppLocalizations {
   /// **'复制'**
   String get v2Copy;
 
-  /// No description provided for @v2Copied.
-  ///
-  /// In zh, this message translates to:
-  /// **'已复制'**
-  String get v2Copied;
-
-  /// No description provided for @v2Open.
-  ///
-  /// In zh, this message translates to:
-  /// **'打开'**
-  String get v2Open;
-
   /// No description provided for @v2Close.
   ///
   /// In zh, this message translates to:
@@ -10233,12 +10179,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'进阶：转让报价与手续费试算'**
   String get v2CalcTransferExpand;
-
-  /// No description provided for @v2CalcTransferHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'按报价、溢价或折价计算买家实付与卖家实得'**
-  String get v2CalcTransferHint;
 
   /// No description provided for @v2CalcQuoteCurrencyReset.
   ///

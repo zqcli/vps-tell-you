@@ -34,19 +34,23 @@ class _LedgerIndex {
     : groupNames = {for (final g in groups) g.id: g.name},
       providerById = {for (final p in providers) p.id: p} {
     final live = <ServerRecord>[], past = <ServerRecord>[];
+    final tags = <String>{};
     for (final s in records) {
       (s.archived ? past : live).add(s);
+      if (!s.archived) tags.addAll(s.tags);
       byId[s.id] = s;
       if (s.providerId != null) (usage[s.providerId!] ??= []).add(s);
     }
     active = List.unmodifiable(live);
     archived = List.unmodifiable(past);
+    allTags = List.unmodifiable(tags.toList()..sort());
   }
   final List<ServerRecord> records;
   final List<ProviderRecord> providers;
   final List<ServerGroup> groups;
   final Map<String, String> groupNames;
   late final List<ServerRecord> active, archived;
+  late final List<String> allTags;
   final byId = <String, ServerRecord>{};
   final Map<String, ProviderRecord> providerById;
   final Map<String, List<ServerRecord>> usage = {};
@@ -63,29 +67,10 @@ class _LedgerIndex {
     return _days;
   }
 
-  int countMatching(
-    ServerListState state,
-    LedgerDate today,
-    String? group,
-    DueFilter due,
-  ) {
-    final counts = project(state, today, preview: (group, due));
-    return switch (state.categoryFor(due)) {
-      ServerFilter.all => counts.total,
-      ServerFilter.favorites => counts.favorites,
-      ServerFilter.pending => counts.overdue + counts.upcoming,
-    };
-  }
-
-  // The filter sheet only needs segment counts, never matches or sorted rows.
-  ServerListProjection project(
-    ServerListState listState,
-    LedgerDate today, {
-    (String?, DueFilter)? preview,
-  }) {
+  ServerListProjection project(ServerListState listState, LedgerDate today) {
     final result = ServerListProjection();
-    final (groupFilter, dueFilter) =
-        preview ?? (listState.groupFilter, listState.dueFilter);
+    final groupFilter = listState.groupFilter;
+    final dueFilter = listState.dueFilter;
     final filter = listState.categoryFor(dueFilter);
     final query = listState.search.trim().toLowerCase();
     // A pasted IPv6 in any spelling also finds its canonical stored form.
@@ -107,7 +92,7 @@ class _LedgerIndex {
       if (query.isNotEmpty) {
         final hit = _match(i, query, canonicalQuery);
         if (hit == null) continue;
-        if (preview == null) result.matches[s.id] = hit;
+        result.matches[s.id] = hit;
       }
       final days = daysById[s.id];
       final status = switch (days) {
@@ -122,7 +107,6 @@ class _LedgerIndex {
       if (s.favorite) result.favorites++;
       if (status == DueFilter.overdue) result.overdue++;
       if (status == DueFilter.next30) result.upcoming++;
-      if (preview != null) continue;
       if (filter == ServerFilter.favorites && !s.favorite) continue;
       if (filter == ServerFilter.pending) {
         if (status == DueFilter.next30) {
@@ -140,7 +124,6 @@ class _LedgerIndex {
       }
       result.rows.add(s);
     }
-    if (preview != null) return result;
     int compare(ServerRecord a, ServerRecord b) {
       final result = switch (sort) {
         ServerSort.favorites => (b.favorite ? 1 : 0).compareTo(
@@ -271,4 +254,9 @@ class _LedgerIndex {
           ),
     ];
   }
+}
+
+extension LedgerActiveTags on LedgerController {
+  /// Distinct sorted tags across active servers, cached per ledger snapshot.
+  List<String> get activeTags => _index.allTags;
 }

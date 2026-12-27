@@ -10,9 +10,16 @@
   "v2FxUpdated": "已更新公开汇率",
   "v2FxRefreshFailed": "获取汇率失败，已保留本地缓存",
   "v2FxRefreshFailedNoCache": "获取汇率失败，当前暂无可用汇率",
+  "v2FxSaveFailed": "公开汇率已获取，但保存到本机失败，请重试",
+  "v2FxStaleMirror": "公开镜像返回了更旧的汇率，已保留当前更新的缓存",
+  "viewPreferencesSaveFailedTitle": "显示偏好未能保存",
+  "viewPreferencesSaveFailedHelp": "列表排序、筛选或终端显示设置暂未写入本机，重启后可能恢复原值。台账编辑不受影响。",
+  "viewPreferencesRetry": "重试保存",
+  "viewPreferencesRetryStillFailed": "显示偏好保存仍失败，请稍后重试。",
   "v2FxSavedReloadFailed": "汇率已保存，但重新读取失败，请重试",
   "v2FxDiscardDraftConfirm": "你有未保存的手动汇率修改，刷新将用公开汇率替换，是否继续？",
   "v2FxSaveConflictConfirm": "编辑期间汇率已更新，保存将用当前表单覆盖最新汇率，是否继续？",
+  "securityMetadataLoading": "正在读取连接配置…",
   "v2FxOverviewSource": "{source} · {date}",
   "@v2FxOverviewSource": {"placeholders":{"source":{"type":"String"},"date":{"type":"String"}}},
   "v2FxSourcePublic": "公开自动汇率",
@@ -388,7 +395,7 @@
   },
   "backupSaveFailed": "备份保存未完成，请检查空间与权限后重试。",
   "backupSelectionCancelled": "已取消选择备份。",
-  "backupReadInvalid": "读取或校验失败。请选择格式 v1 或 v2、10 MiB 以内的完整 JSON 台账备份；现有数据未改动。",
+  "backupReadInvalid": "读取或校验失败。请选择格式 v1–v3、10 MiB 以内的完整台账备份；现有数据未改动。",
   "restoreEmptyLedgerQuestion": "恢复到当前空台账？",
   "restoreConfirmation": "{p0}\n保留原始 ID、金额和付款撤销状态；替换参考汇率。备注、连接、安全资料和提醒规则不恢复，导入服务器的提醒保持关闭。恢复不会连接或续费服务器。",
   "@restoreConfirmation": {
@@ -400,7 +407,7 @@
   },
   "confirmRestore": "确认恢复",
   "ledgerRestored": "台账已恢复。请重新配置连接与提醒；本次未连接任何服务器。",
-  "restoreFailed": "恢复未完成，现有数据未改动。恢复仅支持空台账，请重新选择备份并核对。",
+  "restoreFailed": "恢复未完成，现有数据未改动。请重新选择备份并核对恢复模式。",
   "deviceTime": "{p0}（设备时间）",
   "@deviceTime": {
     "placeholders": {
@@ -1038,14 +1045,6 @@
         "type": "String"
       },
       "end": {
-        "type": "String"
-      }
-    }
-  },
-  "financeFxOverview": "参考汇率 · {date}",
-  "@financeFxOverview": {
-    "placeholders": {
-      "date": {
         "type": "String"
       }
     }
@@ -3585,8 +3584,6 @@
   "v2TabOps": "运维",
   "v2NavManage": "管理",
   "v2NavReminders": "提醒日程",
-  "v2FilterViewFlat": "平铺",
-  "v2FilterViewGrouped": "分组",
   "v2FilterDueSchedule": "到期日程",
   "v2FilterAllTags": "全部标签",
   "v2FilterTag": "标签",
@@ -3605,9 +3602,6 @@
   },
   "v2ArchiveDeleteMessage": "此操作将永久删除该本地记录及其关联的付款、提醒和 SSH 配置，不可恢复。远端服务与扣费不受影响。",
   "v2ArchiveDeleted": "已彻底删除",
-  "v2SmartAddressLabel": "主地址",
-  "v2SmartAddressHint": "自动识别 IPv4、IPv6 或主机名",
-  "v2MoreAddresses": "全部地址（IPv4 / IPv6 / 主机名）",
   "v2PanelUrlLabel": "厂商面板链接",
   "v2PanelUrlHint": "https://panel.example.com",
   "v2PanelUrlInvalid": "请输入有效的 http:// 或 https:// 网址",
@@ -3617,8 +3611,6 @@
   "v2TagsHint": "用逗号分隔，例如 CN2, 建站, 传家宝",
   "v2HardwareSpecs": "硬件规格",
   "v2DirectSsh": "直连 SSH",
-  "v2CustomConnect": "自定义连接",
-  "v2QuickConnect": "快速连接",
   "v2OpsQuickActions": "快捷工具",
   "v2OpsPinnedServers": "快速直连",
   "v2OpsSecurityHub": "连接与安全中心",
@@ -3671,21 +3663,10 @@
     }
   },
   "v2TerminalPreferences": "终端显示偏好",
-  "v2TerminalPreferencesSubtitle": "配色、字号与智能高亮（自动保存）",
-  "v2SnippetTrayTitle": "命令片段与草稿",
-  "v2SnippetQuickInsert": "填入草稿",
   "v2PowerSheetTitle": "电源控制 · {action}",
   "@v2PowerSheetTitle": {
     "placeholders": {
       "action": {
-        "type": "String"
-      }
-    }
-  },
-  "v2PowerConfirmNameHint": "输入「{target}」以确认执行",
-  "@v2PowerConfirmNameHint": {
-    "placeholders": {
-      "target": {
         "type": "String"
       }
     }
@@ -3744,8 +3725,6 @@
   },
   "v2PayShowVoided": "显示已撤销",
   "v2CalcLiveTitle": "实时剩余价值",
-  "v2CalcTabBasic": "基础估值",
-  "v2CalcTabTransfer": "转让报价试算",
   "v2CalcHintEnterPrice": "输入续费金额即刻实时计算",
   "v2FxOtherCurrencies": "扩展币种参考汇率（对 CNY）",
   "v2FxCurrencyRate": "1 {currency} 折合 CNY",
@@ -3794,8 +3773,6 @@
   "v2BackupHelpTitle": "备份安全边界说明",
   "v2HelpInfoTitle": "说明",
   "v2Copy": "复制",
-  "v2Copied": "已复制",
-  "v2Open": "打开",
   "v2Close": "关闭",
   "v2Edit": "编辑",
   "v2Done": "完成",
@@ -3824,7 +3801,6 @@
   },
   "v2CalcMoreDates": "更多日期选项（起算日 / 评估日）",
   "v2CalcTransferExpand": "进阶：转让报价与手续费试算",
-  "v2CalcTransferHint": "按报价、溢价或折价计算买家实付与卖家实得",
   "v2CalcQuoteCurrencyReset": "展示币种已由 {from} 切换为 {to}，原报价金额已清空，请按新币种重新输入。",
   "@v2CalcQuoteCurrencyReset": {
     "placeholders": {

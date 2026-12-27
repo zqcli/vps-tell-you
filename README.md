@@ -136,7 +136,7 @@
 
 ## 安装
 
-当前版本为 **0.9.1+1**（见 [更新记录](CHANGELOG.md)）。从源码构建请使用 Flutter 3.47.6（stable）。
+当前版本为 **0.9.1+2**（见 [更新记录](CHANGELOG.md)）。从源码构建请使用 Flutter 3.47.6（stable）。
 
 ```sh
 git clone https://github.com/zqcli/vps-tell-you.git

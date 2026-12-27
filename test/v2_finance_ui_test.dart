@@ -19,6 +19,8 @@ import 'package:vps_tell_you/finance/finance_widgets.dart';
 import 'package:vps_tell_you/finance/fx_page.dart';
 import 'package:vps_tell_you/finance/fx_rate_service.dart';
 import 'package:vps_tell_you/finance/payment_pages.dart';
+import 'package:vps_tell_you/finance/valuation_draft.dart';
+import 'package:vps_tell_you/home_shell.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
 import 'package:vps_tell_you/l10n/generated/app_localizations_zh.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
@@ -26,7 +28,6 @@ import 'package:vps_tell_you/servers/refresh_failure_notice.dart';
 import 'package:vps_tell_you/servers/server_detail.dart';
 import 'package:vps_tell_you/servers/server_record.dart';
 import 'package:vps_tell_you/servers/server_row.dart';
-import 'package:vps_tell_you/settings/settings_page.dart';
 
 import 'palette_contrast_test.dart' show contrast;
 import 'support/form_test_helpers.dart' show pickDate;
@@ -57,7 +58,10 @@ class _PublicRates implements FxRateSource {
   );
 
   @override
-  Future<FxFetchResult> fetchLatest({required LedgerDate today}) async {
+  Future<FxFetchResult> fetchLatest({
+    required LedgerDate today,
+    LedgerDate? minDate,
+  }) async {
     calls++;
     if (offline) throw const FxFetchException('offline');
     if (pending case final gate?) return gate.future;
@@ -1105,27 +1109,6 @@ void main() {
     },
   );
 
-  testWidgets('settings uses colored squares on all thirteen rows', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 2000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await mount(tester, SettingsPage(controller: ledger));
-    final icons = tester.widgetList<AppIconSquare>(
-      find.descendant(
-        of: find.byType(SettingsPage),
-        matching: find.byType(AppIconSquare),
-      ),
-    );
-    expect(icons, hasLength(13));
-    expect(
-      icons.map((icon) => icon.color),
-      everyElement(isNot(AppTints.neutral)),
-    );
-  });
-
   Future<void> addServer(
     String id,
     LedgerDate? due, {
@@ -1517,6 +1500,133 @@ void main() {
       await tap(tester, key('payment-period-all'));
       expect(find.text('Today Pay'), findsOneWidget);
       expect(find.text('Future Pay'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'valuation draft persists across ledger sub-tabs and monthly KPI jumps to overview',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await store.saveServer(
+        ServerRecord(
+          id: 's1',
+          name: 'Tokyo Node',
+          vendor: 'Vendor',
+          createdAt: clock(),
+          updatedAt: clock(),
+          billing: BillingKind.prepaid,
+          currency: 'CNY',
+          amountMinor: 12000,
+          cycleMonths: 12,
+          startDate: ledger.today,
+          dueDate: ledger.today.addMonths(12),
+        ),
+        isNew: true,
+      );
+      await ledger.refresh();
+      await mount(tester, HomeShell(controller: ledger));
+      final l10n = AppLocalizationsZh();
+      Finder tabBarItem(String label) => find.descendant(
+        of: find.byType(AppTabBar),
+        matching: find.text(label),
+      );
+
+      // Open Ledger -> Valuation and enter a custom valuation + transfer draft.
+      await tap(tester, tabBarItem(l10n.v2TabLedger));
+      await tap(tester, find.text(l10n.v2LedgerTabValuation));
+      await enter(tester, 'calc-price', '240');
+      await tap(tester, key('calc-transfer-toggle'));
+      await enter(tester, 'quote-offer', '200');
+      expect(find.byKey(const ValueKey('calc-live-amount')), findsOneWidget);
+
+      // Switching to Calendar and Payments must not discard the Valuation draft.
+      await tap(tester, find.text(l10n.v2LedgerTabCalendar));
+      await tap(tester, find.text(l10n.v2LedgerTabPayments));
+      await tap(tester, find.text(l10n.v2LedgerTabValuation));
+      await tester.ensureVisible(key('calc-price'));
+      expect(
+        tester.widget<TextField>(key('calc-price')).controller?.text,
+        '240',
+      );
+      await tester.ensureVisible(key('quote-offer'));
+      expect(
+        tester.widget<TextField>(key('quote-offer')).controller?.text,
+        '200',
+      );
+
+      // Return to Servers tab and tap the monthly-cost KPI -> lands on Overview!
+      await tap(tester, tabBarItem(l10n.servers));
+      await tap(tester, find.text(l10n.r20ServersMonthlyCost));
+      expect(find.byKey(const ValueKey('finance-summary')), findsOneWidget);
+
+      // Returning to Valuation still keeps the previously entered draft.
+      await tap(tester, find.text(l10n.v2LedgerTabValuation));
+      await tester.ensureVisible(key('calc-price'));
+      expect(
+        tester.widget<TextField>(key('calc-price')).controller?.text,
+        '240',
+      );
+    },
+  );
+
+  test('fxFailureMessage distinguishes stale mirror and local save failures', () {
+    final zh = lookupAppLocalizations(const Locale('zh'));
+    final en = lookupAppLocalizations(const Locale('en'));
+    expect(fxFailureMessage(zh, FxSyncFailureKind.staleMirror), zh.v2FxStaleMirror);
+    expect(fxFailureMessage(en, FxSyncFailureKind.staleMirror), en.v2FxStaleMirror);
+    expect(fxFailureMessage(zh, FxSyncFailureKind.saveFailed), zh.v2FxSaveFailed);
+    expect(fxFailureMessage(en, FxSyncFailureKind.saveFailed), en.v2FxSaveFailed);
+  });
+
+  testWidgets(
+    'calculator handles 1200-period, >1200-period, and low-year boundaries without throwing in build',
+    (tester) async {
+      final zh = lookupAppLocalizations(const Locale('zh'));
+      final draft = ValuationDraft(ledger);
+      addTearDown(draft.dispose);
+      draft.price.text = '10';
+      draft.setCycle(1);
+
+      // Exactly 1,200 monthly periods (2026-01-01 to 2126-01-01): valid.
+      draft.setAsOfDate('2026-01-01');
+      draft.setDueDate('2126-01-01');
+      final atLimit = draft.evaluateValuation();
+      expect(atLimit.live, isNotNull);
+      expect(atLimit.problem, isNull);
+
+      await mount(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            child: LiveCalculatorBody(controller: ledger, draft: draft),
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('calc-live-amount')), findsOneWidget);
+
+      // 1,201 monthly periods (36,525 days <= 36,600): surfaces domain problem
+      // without crashing build().
+      draft.setDueDate('2126-01-02');
+      final overLimit = draft.evaluateValuation();
+      expect(overLimit.live, isNull);
+      expect(overLimit.problem!(zh), zh.financeTrialRangeError);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text(zh.financeTrialRangeError), findsOneWidget);
+
+      // Year-1 lower bound where subtracting one period falls below year 1:
+      // surfaces financePeriodRangeError cleanly without crashing build().
+      draft.setAsOfDate('0001-01-02');
+      draft.setDueDate('0001-01-10');
+      final underMinYear = draft.evaluateValuation();
+      expect(underMinYear.live, isNull);
+      expect(underMinYear.problem!(zh), zh.financePeriodRangeError);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text(zh.financePeriodRangeError), findsOneWidget);
     },
   );
 }

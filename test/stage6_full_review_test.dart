@@ -296,6 +296,8 @@ void main() {
     await tester.pumpAndSettle();
     final pick = find.text('选择 JSON 并预览恢复');
     await tester.scrollUntilVisible(pick, 250);
+    await tester.ensureVisible(pick);
+    await tester.pumpAndSettle();
     await tester.tap(pick);
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 30)),
@@ -303,6 +305,8 @@ void main() {
     await tester.pumpAndSettle();
     final conflict = find.text('目标台账已有服务器（含归档）');
     await tester.scrollUntilVisible(conflict, 250);
+    await tester.ensureVisible(conflict);
+    await tester.pumpAndSettle();
     final text = tester.widget<Text>(conflict);
     expect(
       _contrast(text.style!.color!, theme.colorScheme.surface),

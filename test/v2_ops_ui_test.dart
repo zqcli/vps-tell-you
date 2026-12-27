@@ -650,12 +650,13 @@ void main() {
     },
   );
 
-  testWidgets('power accepts the exact short name only after impact review', (
-    tester,
+  Future<SpySshService> openPowerReview(
+    WidgetTester tester,
+    SshTarget endpoint,
   ) async {
     final ssh = SpySshService();
     addTearDown(ssh.dispose);
-    await ssh.connect(target, verifyHost: (_) async => false);
+    await ssh.connect(endpoint, verifyHost: (_) async => false);
     await mount(
       tester,
       Builder(
@@ -674,16 +675,89 @@ void main() {
     await tap(tester, find.text('Start'));
     expect(key('power-confirm-target'), findsNothing);
     await tap(tester, find.text('Review Target'));
-    await tester.enterText(key('power-confirm-target'), 'edg');
-    await tester.pump();
-    expect(
-      tester.widget<FilledButton>(key('power-confirm-submit')).onPressed,
-      isNull,
+    return ssh;
+  }
+
+  testWidgets('power requires the exact one-off endpoint after impact review', (
+    tester,
+  ) async {
+    final custom = SshTarget(
+      name: target.name,
+      serverId: target.serverId,
+      host: target.host,
+      port: 2200,
+      username: target.username,
+      credentialId: target.credentialId,
     );
-    await tester.enterText(key('power-confirm-target'), target.name);
+    final ssh = await openPowerReview(tester, custom);
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(key('power-confirm-target'));
+    await tester.pumpAndSettle();
+    expect(key('power-confirm-target').hitTestable(), findsOneWidget);
+    for (final wrong in [
+      target.name,
+      target.host,
+      target.label,
+      '${custom.label} ',
+    ]) {
+      await tester.enterText(key('power-confirm-target'), wrong);
+      await tester.pump();
+      expect(
+        tester.widget<FilledButton>(key('power-confirm-submit')).onPressed,
+        isNull,
+        reason: wrong,
+      );
+    }
+    await tester.enterText(key('power-confirm-target'), custom.label);
     await tester.pump();
     expect(ssh.powers, isEmpty);
     await tap(tester, key('power-confirm-submit'));
+    expect(ssh.powers, [SshPowerAction.reboot]);
+    expect(ssh.writes, isEmpty);
+  });
+
+  testWidgets('power accepts only the displayed escaped domain username', (
+    tester,
+  ) async {
+    final endpoint = SshTarget(
+      name: target.name,
+      host: '10.0.0.8',
+      username: r'DOMAIN\admin',
+      credentialId: target.credentialId,
+    );
+    final ssh = await openPowerReview(tester, endpoint);
+    final generation = ssh.generation;
+    const displayed = r'DOMAIN\\admin@10.0.0.8:22';
+    final preview = tester.widget<SelectableText>(
+      find.byWidgetPredicate((w) => w is SelectableText && w.data == displayed),
+    );
+    final input = key('power-confirm-target');
+    final submit = key('power-confirm-submit');
+    for (final wrong in [
+      endpoint.label,
+      endpoint.name,
+      r'DOMAIN\\admin@10.0.0.8:2222',
+      ' $displayed',
+      '$displayed ',
+    ]) {
+      await tester.enterText(input, wrong);
+      await tester.pump();
+      expect(
+        tester.widget<FilledButton>(submit).onPressed,
+        isNull,
+        reason: wrong,
+      );
+    }
+    expect(ssh.powers, isEmpty);
+    await tester.enterText(input, preview.data!);
+    await tester.pump();
+    expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+    await tap(tester, submit);
+    expect(ssh.target, same(endpoint));
+    expect(ssh.generation, generation);
     expect(ssh.powers, [SshPowerAction.reboot]);
     expect(ssh.writes, isEmpty);
   });

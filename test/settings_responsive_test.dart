@@ -388,4 +388,23 @@ void main() {
     expect(find.byKey(const ValueKey('language-system')), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('every settings row uses a semantic colored icon square', (
+    tester,
+  ) async {
+    await mount(tester, 'zh', 390, 1);
+    final rows = tester
+        .widget<AppScaffold>(find.byType(AppScaffold))
+        .children
+        .whereType<AppSection>()
+        .expand((section) => section.children)
+        .cast<AppRow>()
+        .toList();
+    expect(rows, isNotEmpty);
+    for (final row in rows) {
+      expect(row.leading, isA<AppIconSquare>(), reason: row.title);
+      final icon = row.leading as AppIconSquare;
+      expect(icon.color, isNot(AppTints.neutral), reason: row.title);
+    }
+  });
 }

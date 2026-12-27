@@ -52,10 +52,7 @@ Future<PowerResult?> confirmSshPower(
       service: service,
       generation: generation,
       label: label,
-      target: escapedCommandPreview(target.label),
-      shortTarget: target.name.trim().isEmpty
-          ? escapedCommandPreview(target.host)
-          : escapedCommandPreview(target.name.trim()),
+      target: target,
       command: command,
     ),
   );
@@ -71,14 +68,12 @@ class _PowerTargetDialog extends StatefulWidget {
     required this.generation,
     required this.label,
     required this.target,
-    required this.shortTarget,
     required this.command,
   });
   final SshService service;
   final int generation;
   final LocalizedMessage label;
-  final String target;
-  final String shortTarget;
+  final SshTarget target;
   final String command;
   @override
   State<_PowerTargetDialog> createState() => _PowerTargetDialogState();
@@ -87,6 +82,20 @@ class _PowerTargetDialog extends StatefulWidget {
 class _PowerTargetDialogState extends State<_PowerTargetDialog> {
   final _input = TextEditingController();
   bool _submitted = false;
+
+  String get _confirmTarget => escapedCommandPreview(widget.target.label);
+  bool get _current =>
+      widget.service.connected &&
+      widget.service.generation == widget.generation;
+  bool get _canSubmit =>
+      !_submitted && _current && _input.text == _confirmTarget;
+
+  void _submit() {
+    if (!mounted || !_canSubmit) return;
+    setState(() => _submitted = true);
+    Navigator.pop(context, true);
+  }
+
   @override
   void dispose() {
     _input.dispose();
@@ -97,102 +106,91 @@ class _PowerTargetDialogState extends State<_PowerTargetDialog> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.service,
     builder: (context, _) {
-      final current =
-          widget.service.connected &&
-          widget.service.generation == widget.generation;
       final l10n = context.l10n;
       final p = context.palette;
-      final typed = _input.text.trim();
-      final matched = typed == widget.target || typed == widget.shortTarget;
       return AlertDialog(
         scrollable: true,
-        title: Text(
-          l10n.v2PowerSheetTitle(widget.label.messageFor(l10n)),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: p.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: p.border),
+        title: Text(l10n.v2PowerSheetTitle(widget.label.messageFor(l10n))),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: p.surfaceSubtle,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.border),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.v2PowerTargetServer,
-                        style: TextStyle(fontSize: 11.5, color: p.text2),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.v2PowerTargetServer,
+                      style: TextStyle(fontSize: 11.5, color: p.text2),
+                    ),
+                    Text(
+                      escapedCommandPreview(widget.target.displayNameFor(l10n)),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: p.text,
                       ),
-                      Text(
-                        widget.shortTarget,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: p.text,
-                        ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.v2PowerTargetEndpoint,
+                      style: TextStyle(fontSize: 11.5, color: p.text2),
+                    ),
+                    SelectableText(
+                      _confirmTarget,
+                      textDirection: TextDirection.ltr,
+                      style: kMonoTextStyle.copyWith(fontSize: 13),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.v2PowerCommandPreview,
+                      style: TextStyle(fontSize: 11.5, color: p.text2),
+                    ),
+                    SelectableText(
+                      widget.command,
+                      textDirection: TextDirection.ltr,
+                      style: kMonoTextStyle.copyWith(
+                        fontSize: 12.5,
+                        color: p.red,
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        l10n.v2PowerTargetEndpoint,
-                        style: TextStyle(fontSize: 11.5, color: p.text2),
-                      ),
-                      SelectableText(
-                        widget.target,
-                        textDirection: TextDirection.ltr,
-                        style: kMonoTextStyle.copyWith(fontSize: 13),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        l10n.v2PowerCommandPreview,
-                        style: TextStyle(fontSize: 11.5, color: p.text2),
-                      ),
-                      SelectableText(
-                        widget.command,
-                        textDirection: TextDirection.ltr,
-                        style: kMonoTextStyle.copyWith(
-                          fontSize: 12.5,
-                          color: p.red,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 14),
-              Text(
-                l10n.v2PowerConfirmNameHint(widget.shortTarget),
-                style: TextStyle(fontSize: 13, color: p.text2),
-              ),
-              const SizedBox(height: 6),
-              TextField(
-                key: const ValueKey('power-confirm-target'),
-                controller: _input,
-                autocorrect: false,
-                enableSuggestions: false,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: widget.shortTarget,
+            ),
+            const SizedBox(height: 14),
+            Text(
+              l10n.powerEnterTarget,
+              style: TextStyle(fontSize: 13, color: p.text2),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              key: const ValueKey('power-confirm-target'),
+              controller: _input,
+              autocorrect: false,
+              enableSuggestions: false,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(hintText: l10n.powerTargetFormat),
+            ),
+            if (!_current)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  l10n.powerConfirmationInvalidated,
+                  style: context.footnoteStyle.copyWith(color: p.red),
                 ),
               ),
-              if (!current)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    l10n.powerConfirmationInvalidated,
-                    style: context.footnoteStyle.copyWith(color: p.red),
-                  ),
-                ),
-            ],
-          ),
+          ],
         ),
         actions: [
           TextButton(
@@ -205,15 +203,8 @@ class _PowerTargetDialogState extends State<_PowerTargetDialog> {
               backgroundColor: p.red,
               foregroundColor: swipeForegroundFor(p.red),
             ),
-            onPressed: current && !_submitted && matched
-                ? () {
-                    setState(() => _submitted = true);
-                    Navigator.pop(context, true);
-                  }
-                : null,
-            child: Text(
-              l10n.powerExecuteOnce(widget.label.messageFor(l10n)),
-            ),
+            onPressed: _canSubmit ? _submit : null,
+            child: Text(l10n.powerExecuteOnce(widget.label.messageFor(l10n))),
           ),
         ],
       );

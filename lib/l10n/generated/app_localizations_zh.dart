@@ -40,6 +40,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v2FxRefreshFailedNoCache => '获取汇率失败，当前暂无可用汇率';
 
   @override
+  String get v2FxSaveFailed => '公开汇率已获取，但保存到本机失败，请重试';
+
+  @override
+  String get v2FxStaleMirror => '公开镜像返回了更旧的汇率，已保留当前更新的缓存';
+
+  @override
+  String get viewPreferencesSaveFailedTitle => '显示偏好未能保存';
+
+  @override
+  String get viewPreferencesSaveFailedHelp =>
+      '列表排序、筛选或终端显示设置暂未写入本机，重启后可能恢复原值。台账编辑不受影响。';
+
+  @override
+  String get viewPreferencesRetry => '重试保存';
+
+  @override
+  String get viewPreferencesRetryStillFailed => '显示偏好保存仍失败，请稍后重试。';
+
+  @override
   String get v2FxSavedReloadFailed => '汇率已保存，但重新读取失败，请重试';
 
   @override
@@ -47,6 +66,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get v2FxSaveConflictConfirm => '编辑期间汇率已更新，保存将用当前表单覆盖最新汇率，是否继续？';
+
+  @override
+  String get securityMetadataLoading => '正在读取连接配置…';
 
   @override
   String v2FxOverviewSource(String source, String date) {
@@ -829,7 +851,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backupReadInvalid =>
-      '读取或校验失败。请选择格式 v1 或 v2、10 MiB 以内的完整 JSON 台账备份；现有数据未改动。';
+      '读取或校验失败。请选择格式 v1–v3、10 MiB 以内的完整台账备份；现有数据未改动。';
 
   @override
   String get restoreEmptyLedgerQuestion => '恢复到当前空台账？';
@@ -846,7 +868,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ledgerRestored => '台账已恢复。请重新配置连接与提醒；本次未连接任何服务器。';
 
   @override
-  String get restoreFailed => '恢复未完成，现有数据未改动。恢复仅支持空台账，请重新选择备份并核对。';
+  String get restoreFailed => '恢复未完成，现有数据未改动。请重新选择备份并核对恢复模式。';
 
   @override
   String deviceTime(String p0) {
@@ -1826,11 +1848,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String financePaymentPeriodRange(String start, String end) {
     return '$start 至 $end';
-  }
-
-  @override
-  String financeFxOverview(String date) {
-    return '参考汇率 · $date';
   }
 
   @override
@@ -5194,12 +5211,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v2NavReminders => '提醒日程';
 
   @override
-  String get v2FilterViewFlat => '平铺';
-
-  @override
-  String get v2FilterViewGrouped => '分组';
-
-  @override
   String get v2FilterDueSchedule => '到期日程';
 
   @override
@@ -5236,15 +5247,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v2ArchiveDeleted => '已彻底删除';
 
   @override
-  String get v2SmartAddressLabel => '主地址';
-
-  @override
-  String get v2SmartAddressHint => '自动识别 IPv4、IPv6 或主机名';
-
-  @override
-  String get v2MoreAddresses => '全部地址（IPv4 / IPv6 / 主机名）';
-
-  @override
   String get v2PanelUrlLabel => '厂商面板链接';
 
   @override
@@ -5270,12 +5272,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get v2DirectSsh => '直连 SSH';
-
-  @override
-  String get v2CustomConnect => '自定义连接';
-
-  @override
-  String get v2QuickConnect => '快速连接';
 
   @override
   String get v2OpsQuickActions => '快捷工具';
@@ -5339,22 +5335,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v2TerminalPreferences => '终端显示偏好';
 
   @override
-  String get v2TerminalPreferencesSubtitle => '配色、字号与智能高亮（自动保存）';
-
-  @override
-  String get v2SnippetTrayTitle => '命令片段与草稿';
-
-  @override
-  String get v2SnippetQuickInsert => '填入草稿';
-
-  @override
   String v2PowerSheetTitle(String action) {
     return '电源控制 · $action';
-  }
-
-  @override
-  String v2PowerConfirmNameHint(String target) {
-    return '输入「$target」以确认执行';
   }
 
   @override
@@ -5423,12 +5405,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get v2CalcLiveTitle => '实时剩余价值';
-
-  @override
-  String get v2CalcTabBasic => '基础估值';
-
-  @override
-  String get v2CalcTabTransfer => '转让报价试算';
 
   @override
   String get v2CalcHintEnterPrice => '输入续费金额即刻实时计算';
@@ -5529,12 +5505,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v2Copy => '复制';
 
   @override
-  String get v2Copied => '已复制';
-
-  @override
-  String get v2Open => '打开';
-
-  @override
   String get v2Close => '关闭';
 
   @override
@@ -5570,9 +5540,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get v2CalcTransferExpand => '进阶：转让报价与手续费试算';
-
-  @override
-  String get v2CalcTransferHint => '按报价、溢价或折价计算买家实付与卖家实得';
 
   @override
   String v2CalcQuoteCurrencyReset(String from, String to) {

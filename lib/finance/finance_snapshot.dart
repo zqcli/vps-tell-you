@@ -1,8 +1,45 @@
 import '../core/value_types.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../servers/ledger_controller.dart';
 import '../servers/server_record.dart';
 import 'finance_math.dart';
 import 'finance_models.dart';
+
+/// Look-back window of the payment list, counted in days including today
+/// (a "month" is the same 30-day window as the Costs entry).
+enum PaymentPeriod {
+  week(7),
+  month(30),
+  quarter(90),
+  halfYear(180),
+  year(365),
+  all(null);
+
+  const PaymentPeriod(this.days);
+  final int? days;
+
+  String label(AppLocalizations l10n) => switch (this) {
+    week => l10n.r3FinancePeriodWeek,
+    month => l10n.r3FinancePeriodMonth,
+    quarter => l10n.r3FinancePeriodQuarter,
+    halfYear => l10n.r3FinancePeriodHalfYear,
+    year => l10n.r3FinancePeriodYear,
+    all => l10n.r3FinancePeriodAll,
+  };
+}
+
+/// Shared date-window predicate used by both the Ledger Payments tab and
+/// [PaymentListPage]: excludes future-dated entries and keeps `[0, days)`.
+bool paymentInPeriod(
+  PaymentRecord payment,
+  PaymentPeriod period,
+  LedgerDate today,
+) {
+  final age = payment.paidDate.daysUntil(today);
+  if (age < 0) return false;
+  final days = period.days;
+  return days == null || age < days;
+}
 
 /// One slice of the monthly distribution (a provider or a group).
 class FinanceSlice {
@@ -10,6 +47,16 @@ class FinanceSlice {
   final String key;
   final List<ServerRecord> servers;
   final FinanceTotal total;
+}
+
+/// Cached filtered payment rows and active total for one scope/filter tuple.
+class PaymentProjection {
+  const PaymentProjection({required this.rows, required this.total});
+  final List<PaymentRecord> rows;
+  final FinanceTotal total;
+
+  /// Number of non-voided payments included in [total] (regardless of FX).
+  int get validCount => total.total;
 }
 
 /// Every figure the Costs pages show for one scope, computed lazily and at
@@ -128,6 +175,59 @@ class FinanceScope {
     _today,
     _fx,
   );
+
+  /// Six-month forecast events indexed by calendar date, cached per revision.
+  late final Map<LedgerDate, List<RenewalEvent>> forecastEventsByDay = () {
+    final map = <LedgerDate, List<RenewalEvent>>{};
+    for (final m in forecast) {
+      for (final event in m.events) {
+        (map[event.date] ??= []).add(event);
+      }
+    }
+    return {
+      for (final entry in map.entries)
+        entry.key: List<RenewalEvent>.unmodifiable(entry.value),
+    };
+  }();
+
+  final _paymentProjections = <(String?, int?, bool), PaymentProjection>{};
+
+  /// Filtered, newest-first payments and active total for this scope.
+  /// Cached per ledger revision and filter combination for reuse across the
+  /// Ledger Payments tab and full [PaymentListPage].
+  PaymentProjection projectPayments({
+    String? serverId,
+    required PaymentPeriod period,
+    required bool showVoided,
+  }) {
+    final key = (serverId, period.days, showVoided);
+    return _paymentProjections[key] ??= () {
+      final allowed = groupId == null
+          ? null
+          : {
+              for (final s in _data.records)
+                if ((s.groupId ?? '') == groupId) s.id,
+            };
+      final rows = _data.payments.where((p) {
+        if (!showVoided && p.voided) return false;
+        if (serverId != null && p.serverId != serverId) return false;
+        if (allowed != null &&
+            (p.serverId == null || !allowed.contains(p.serverId))) {
+          return false;
+        }
+        return paymentInPeriod(p, period, _today);
+      }).toList()..sort((a, b) => b.paidDate.compareTo(a.paidDate));
+      return PaymentProjection(
+        rows: List<PaymentRecord>.unmodifiable(rows),
+        total: aggregateAmounts(
+          rows
+              .where((p) => !p.voided)
+              .map((p) => FinanceAmount.money(p.amount)),
+          _fx,
+        ),
+      );
+    }();
+  }
 
   /// Monthly distribution, largest first.
   List<FinanceSlice> slices({required bool byVendor}) =>

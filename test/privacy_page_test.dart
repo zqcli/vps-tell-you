@@ -84,20 +84,23 @@ Tail
     final en = File('PRIVACY.en.md').readAsStringSync();
 
     test('both languages have the same structure and the effective date', () {
-      List<String> kinds(String s) => [
-        for (final b in parseDoc(s))
-          if (b.kind != DocBlockKind.paragraph || b.text.contains('2026'))
-            b.kind.name,
-      ];
-      expect(
-        parseDoc(zh).where((b) => b.kind == DocBlockKind.heading).length,
-        parseDoc(en).where((b) => b.kind == DocBlockKind.heading).length,
-      );
-      expect(kinds(zh).length, kinds(en).length);
+      expect(parseDoc(zh).map((b) => b.kind), parseDoc(en).map((b) => b.kind));
       expect(zh, contains('2026-12-27'));
       expect(en, contains('2026-12-27'));
       expect(zh, contains('0.9.1'));
       expect(en, contains('0.9.1'));
+    });
+
+    test('server and payment notes are opt-in in both policies', () {
+      expect(zh, contains('默认不含备注或控制面板链接'));
+      expect(zh, contains('按需勾选服务器与付款备注、命令片段'));
+      expect(en, contains('Notes and panel URLs are excluded by default.'));
+      expect(
+        en,
+        contains(
+          'choose to include server and payment notes, command snippets',
+        ),
+      );
     });
 
     test('no placeholders and the real contact and public URLs', () {

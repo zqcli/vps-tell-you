@@ -1,5 +1,3 @@
-import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -19,6 +17,9 @@ import 'package:vps_tell_you/core/ui/ui.dart';
 import 'package:vps_tell_you/connections/snippet.dart';
 import 'package:vps_tell_you/data/ledger_store.dart';
 import 'package:vps_tell_you/data/backup_crypto.dart';
+import 'package:vps_tell_you/l10n/generated/app_localizations.dart';
+import 'package:vps_tell_you/l10n/locale_preference.dart';
+import 'package:vps_tell_you/l10n/localized_message.dart';
 import 'package:vps_tell_you/security/security_models.dart';
 import 'package:vps_tell_you/servers/ledger_controller.dart';
 import 'package:vps_tell_you/settings/backup_page.dart';
@@ -45,6 +46,7 @@ LedgerBackupSnapshot emptyBackup() => LedgerBackupSnapshot.decode(
 
 class FakeBackupTransfer extends LedgerBackupTransfer {
   String? source;
+  Object? readError;
   int picks = 0, saves = 0, shares = 0;
   bool mobile = false;
   String? savedJson;
@@ -54,6 +56,7 @@ class FakeBackupTransfer extends LedgerBackupTransfer {
   @override
   Future<String?> pickBackup({AppLocalizations? l10n}) async {
     picks++;
+    if (readError case final error?) throw error;
     return source;
   }
 
@@ -142,6 +145,16 @@ void main() {
         expect(sent.uri, isNull);
         expect(sent.sharePositionOrigin, origin);
         expect(sent.downloadFallbackEnabled, isFalse);
+        await transfer.writeBackup(
+          emptyBackup(),
+          l10n: defaultLocalizations,
+          encryptedPayload: 'encrypted-envelope',
+          origin: origin,
+        );
+        expect(sent.fileNameOverrides, [
+          'vps-tell-you-ledger-2026-10-06-encrypted.json',
+        ]);
+        expect(await sent.files!.single.readAsString(), 'encrypted-envelope');
       },
     );
     test('dismissed and unavailable remain distinct on iOS', () async {
@@ -258,9 +271,6 @@ void main() {
     Future<void> tap(WidgetTester tester, String text) async {
       await tester.ensureVisible(find.text(text));
       await tester.tap(find.text(text));
-      await tester.runAsync(
-        () async => Future<void>.delayed(const Duration(milliseconds: 30)),
-      );
       await tester.pump(const Duration(milliseconds: 300));
       if (find.byType(AlertDialog).evaluate().isEmpty &&
           find.byType(CupertinoAlertDialog).evaluate().isEmpty) {
@@ -321,12 +331,112 @@ void main() {
         transfer.source = '{invalid';
         await tap(tester, '选择 JSON 并预览恢复');
         expect(find.text('恢复预览'), findsNothing);
-        expect(find.textContaining('读取或校验失败'), findsOneWidget);
+        expect(
+          find.text(defaultLocalizations.backupInvalidJson),
+          findsOneWidget,
+        );
         expect(controller.groups.single.name, 'Existing');
       },
     );
     testWidgets(
-      'encrypted export validates both hidden passphrase fields before preview',
+      'restore retains known errors and hides native implementation details',
+      (tester) async {
+        final l10n = defaultLocalizations;
+        await mount(tester);
+        transfer.source = jsonEncode({
+          'format': LedgerBackupSnapshot.format,
+          'version': 999,
+        });
+        await tap(tester, l10n.chooseJsonPreviewRestore);
+        expect(find.text(l10n.backupUnsupportedFormat), findsOneWidget);
+        transfer.readError = LocalizedFormatException(
+          (messages) => messages.backupTooLarge,
+        );
+        await tap(tester, l10n.chooseJsonPreviewRestore);
+        expect(find.text(l10n.backupTooLarge), findsOneWidget);
+        transfer.readError = const FileSystemException(
+          'private plugin details',
+        );
+        await tap(tester, l10n.chooseJsonPreviewRestore);
+        expect(find.text(l10n.backupReadInvalid), findsOneWidget);
+        expect(find.textContaining('private plugin details'), findsNothing);
+        expect(find.text(l10n.restorePreview), findsNothing);
+        expect(controller.records, isEmpty);
+      },
+    );
+
+    testWidgets('failed restore reports rollback and retains the preview', (
+      tester,
+    ) async {
+      final db = await databaseFactoryFfiNoIsolate.openDatabase(
+        '${directory.path}/target.sqlite',
+      );
+      await db.execute('''CREATE TRIGGER reject_restore BEFORE INSERT ON servers
+          BEGIN SELECT RAISE(ABORT, 'private sqlite details'); END''');
+      await mount(tester);
+      await tap(tester, '选择 JSON 并预览恢复');
+      await tap(tester, '恢复到空台账');
+      await tap(tester, '确认恢复');
+      expect(find.text('恢复未完成，现有数据未改动。请重新选择备份并核对恢复模式。'), findsOneWidget);
+      expect(find.textContaining('private sqlite details'), findsNothing);
+      expect(find.text('恢复预览'), findsOneWidget);
+      expect(await target.servers(), isEmpty);
+    });
+
+    testWidgets(
+      'export preview lists all selected extras even for empty tables',
+      (tester) async {
+        final l10n = defaultLocalizations;
+        final options = [
+          l10n.v2BackupIncludeNotes,
+          l10n.v2BackupIncludeSnippets,
+          l10n.v2BackupIncludeSsh,
+          l10n.v2BackupIncludeReminders,
+          l10n.v2BackupIncludePrefs,
+        ];
+        await mount(tester);
+        for (final option in options) {
+          await tap(tester, option);
+        }
+        await tap(tester, l10n.generateBackupPreview);
+        final preview = tester
+            .widgetList<Text>(find.byType(Text))
+            .map((t) => t.data ?? '')
+            .singleWhere(
+              (s) => s.contains('${l10n.v2BackupIncludeSnippets} (0)'),
+            );
+        for (final option in options) {
+          expect(preview, contains(option));
+        }
+        await tap(tester, l10n.v2BackupIncludeNotes);
+        expect(find.text(l10n.exportPreview), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'encrypted restore can dismiss the password prompt without a write',
+      (tester) async {
+        transfer.source = jsonEncode({'format': BackupCrypto.format});
+        await mount(tester);
+        await tap(tester, defaultLocalizations.chooseJsonPreviewRestore);
+        expect(
+          find.text(defaultLocalizations.v2BackupEnterPassword),
+          findsOneWidget,
+        );
+        expect(
+          tester.widget<EditableText>(find.byType(EditableText)).obscureText,
+          isTrue,
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text(defaultLocalizations.restorePreview), findsNothing);
+        expect(controller.records, isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'encrypted export validates both hidden passphrase fields before preview and save',
       (tester) async {
         await mount(tester);
         await tap(tester, '口令加密');
@@ -345,6 +455,9 @@ void main() {
         await tester.enterText(fields.last, 'sample-a');
         await tap(tester, '生成导出预览');
         expect(find.text('导出预览'), findsOneWidget);
+        await tester.enterText(fields.last, 'sample-b');
+        await tap(tester, '保存 JSON 备份');
+        expect(find.text('两次输入的口令不一致'), findsOneWidget);
         expect(transfer.saves, 0);
         expect(transfer.shares, 0);
         expect(tester.takeException(), isNull);

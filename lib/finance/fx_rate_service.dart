@@ -22,7 +22,14 @@ enum CurrencyDisplayMode {
 
 enum FxSyncState { idle, syncing, ready, failed }
 
-enum FxSyncFailureKind { none, networkNoCache, networkKeptCache, reloadFailed }
+enum FxSyncFailureKind {
+  none,
+  networkNoCache,
+  networkKeptCache,
+  staleMirror,
+  saveFailed,
+  reloadFailed,
+}
 
 enum FxRateOrigin {
   none('none'),
@@ -56,7 +63,12 @@ class FxFetchException implements Exception {
 }
 
 abstract interface class FxRateSource {
-  Future<FxFetchResult> fetchLatest({required LedgerDate today});
+  /// Try alternate mirrors for quotes older than [minDate]. If all mirrors
+  /// lag behind, return the newest valid quote so callers can report staleness.
+  Future<FxFetchResult> fetchLatest({
+    required LedgerDate today,
+    LedgerDate? minDate,
+  });
 }
 
 const kDefaultFxEndpoints = [
@@ -85,20 +97,35 @@ class HttpFxRateSource implements FxRateSource {
   final int maxBytes;
 
   @override
-  Future<FxFetchResult> fetchLatest({required LedgerDate today}) async {
+  Future<FxFetchResult> fetchLatest({
+    required LedgerDate today,
+    LedgerDate? minDate,
+  }) async {
     final client = _client ?? http.Client();
     final errors = <String>[];
+    FxFetchResult? newest;
     try {
       for (final uri in endpoints) {
         final abort = Completer<void>();
         try {
           final body = await _read(client, uri, abort.future).timeout(timeout);
-          return parseCnyPayload(body, today: today, sourceHost: uri.host);
+          final quote = parseCnyPayload(
+            body,
+            today: today,
+            sourceHost: uri.host,
+          );
+          if (minDate == null || quote.rateDate.compareTo(minDate) >= 0) {
+            return quote;
+          }
+          if (newest == null || quote.rateDate.compareTo(newest.rateDate) > 0) {
+            newest = quote;
+          }
         } on Exception catch (error) {
           abort.complete();
           errors.add('${uri.host}: $error');
         }
       }
+      if (newest != null) return newest;
       throw FxFetchException(
         errors.isEmpty ? 'No endpoints' : errors.join('; '),
       );
@@ -170,13 +197,16 @@ class HttpFxRateSource implements FxRateSource {
     }
     final quotes = _lowerKeys(root['cny'] ?? root['rates']);
     final date = LedgerDate.tryParse('${root['date']}');
+    if (date == null || date.compareTo(today) > 0) {
+      throw const FxFetchException('Missing or invalid rate date');
+    }
     return FxFetchResult(
       ratesToCny: Map.unmodifiable({
         for (final currency in Money.currencies)
           if (currency != 'CNY')
             currency: _inverse(quotes[currency.toLowerCase()], currency),
       }),
-      rateDate: date == null || date.compareTo(today) > 0 ? today : date,
+      rateDate: date,
       sourceHost: sourceHost,
     );
   }

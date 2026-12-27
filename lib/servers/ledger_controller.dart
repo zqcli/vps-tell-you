@@ -1,21 +1,19 @@
-import '../l10n/localized_message.dart';
-
 import 'dart:async';
 import 'dart:convert';
 
-import '../connections/terminal_scheme.dart';
-import '../connections/terminal_font.dart';
-
 import 'package:flutter/foundation.dart';
 
+import '../connections/terminal_scheme.dart';
+import '../connections/terminal_font.dart';
 import '../core/net_address.dart';
 import '../core/value_types.dart';
 import '../data/ledger_store.dart';
-import '../l10n/locale_preference.dart';
-import '../l10n/generated/app_localizations.dart';
 import '../finance/finance_math.dart';
 import '../finance/finance_models.dart';
 import '../finance/fx_rate_service.dart';
+import '../l10n/generated/app_localizations.dart';
+import '../l10n/locale_preference.dart';
+import '../l10n/localized_message.dart';
 import '../providers/provider_directory.dart';
 import '../providers/provider_record.dart';
 import '../security/security_controller.dart';
@@ -24,19 +22,71 @@ import '../settings/reminder_scheduler.dart';
 import 'server_list_state.dart';
 import 'server_record.dart';
 
+part 'fx_sync_coordinator.dart';
+part 'view_preferences_coordinator.dart';
 part 'server_list_index.dart';
 
-class LedgerController extends ChangeNotifier {
+/// The coordinators share a single mutation gate and publish through the
+/// controller's existing ChangeNotifier and public API.
+abstract class LedgerMutations extends ChangeNotifier {
+  LedgerMutations._(this.store, this.clock);
+  final LedgerStore store;
+  final DateTime Function() clock;
+  LedgerDate get today => LedgerDate.today(clock());
+  bool _disposed = false;
+  bool busy = false;
+  bool refreshFailed = false;
+  bool get canMutate => !busy && !refreshFailed;
+  Future<void> refresh();
+
+  /// Cross-table mutations publish a complete ledger and reconcile reminders.
+  Future<T> mutate<T>(Future<T> Function() action) => _mutate(action, refresh);
+
+  Completer<void>? _mutationDone;
+  Future<T> _mutate<T>(
+    Future<T> Function() action,
+    Future<void> Function() reload,
+  ) async {
+    if (busy) {
+      throw LocalizedStateError((l10n) => l10n.serverWaitForOperation);
+    }
+    if (refreshFailed) {
+      throw LocalizedStateError((l10n) => l10n.serverReloadSavedFirst);
+    }
+    busy = true;
+    _mutationDone = Completer<void>();
+    notifyListeners();
+    try {
+      final result = await action();
+      try {
+        await reload();
+      } catch (_) {
+        // The write has committed. Return its result, never invite a duplicate
+        // submission; the UI exposes a retry notice instead.
+        refreshFailed = true;
+      }
+      return result;
+    } finally {
+      busy = false;
+      _mutationDone!.complete();
+      _mutationDone = null;
+      if (!_disposed) notifyListeners();
+    }
+  }
+}
+
+class LedgerController extends LedgerMutations
+    with ViewPreferencesCoordinator, FxSyncCoordinator {
   LedgerController(
-    this.store, {
+    LedgerStore store, {
     DateTime Function()? clock,
     SecurityController? security,
     ReminderPlatform? reminderPlatform,
     ProviderDirectory? directory,
     this.fxRateSource,
-  }) : clock = clock ?? DateTime.now,
-       directory = directory ?? ProviderDirectory.memory(),
-       security = security ?? SecurityController(store: store) {
+  }) : directory = directory ?? ProviderDirectory.memory(),
+       security = security ?? SecurityController(store: store),
+       super._(store, clock ?? DateTime.now) {
     reminders = ReminderScheduler(
       store,
       platform: reminderPlatform,
@@ -51,8 +101,6 @@ class LedgerController extends ChangeNotifier {
   /// independent of the ledger: a slow or failed download never affects it.
   final ProviderDirectory directory;
 
-  /// Whether the directory refreshes itself on launch (persisted setting).
-  bool directoryAuto = true;
   bool _directoryStarted = false;
 
   /// Reads the cached directory, then — if the setting allows and the cache is
@@ -64,47 +112,9 @@ class LedgerController extends ChangeNotifier {
     await directory.autoRefresh(enabled: directoryAuto);
   }
 
-  /// Persists the "Update on Launch" switch. A preference-only write like
-  /// [setLanguage]: it does not reload the ledger.
-  Future<void> setDirectoryAuto(bool enabled) async {
-    if (_disposed || enabled == directoryAuto) return;
-    await store.saveProviderDirectoryAuto(enabled);
-    if (_disposed) return;
-    directoryAuto = enabled;
-    notifyListeners();
-  }
-
+  @override
   late final ReminderScheduler reminders;
   List<ReminderRule> reminderRules = const [];
-  String themeMode = 'system';
-  LocalePreference languagePreference = LocalePreference.chinese;
-  bool savingLanguage = false;
-  int _languageRevision = 0;
-  int _themeRevision = 0;
-  bool _disposed = false;
-
-  /// A language change is a preference-only write. Do not call mutate/refresh:
-  /// those reload domain controllers and would disturb in-flight local drafts.
-  Future<void> setLanguage(LocalePreference preference) async {
-    if (_disposed || savingLanguage || preference == languagePreference) {
-      return;
-    }
-    _languageRevision++;
-    savingLanguage = true;
-    notifyListeners();
-    try {
-      await store.saveLanguagePreference(preference);
-      if (_disposed) return;
-      languagePreference = preference;
-      reminders.languagePreference = preference;
-      // Resubmit existing reminder content in the saved language. This does
-      // not reload ledger/SSH state, and native failures stay separate.
-      unawaited(reminders.reconcile());
-    } finally {
-      savingLanguage = false;
-      if (!_disposed) notifyListeners();
-    }
-  }
 
   ReminderRule? reminderFor(String id) =>
       reminderRules.where((r) => r.serverId == id).firstOrNull;
@@ -112,9 +122,7 @@ class LedgerController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    for (final source in _preferenceSources) {
-      source.removeListener(_saveViewPreferences);
-    }
+    _detachViewListeners();
     reminders.removeListener(notifyListeners);
     directory.removeListener(notifyListeners);
     reminders.dispose();
@@ -123,30 +131,14 @@ class LedgerController extends ChangeNotifier {
     super.dispose();
   }
 
-  final LedgerStore store;
-  final DateTime Function() clock;
   List<ServerRecord> records = [];
   List<ServerGroup> groups = [];
   List<ServicePeriod> periods = [];
   List<PaymentRecord> payments = [];
   List<ProviderRecord> providers = const [];
-  FxSettings fx = const FxSettings();
+
+  @override
   final FxRateSource? fxRateSource;
-  CurrencyDisplayMode currencyDisplayMode =
-      CurrencyDisplayMode.convertedWithOriginal;
-  bool fxAutoUpdate = true;
-  FxRateOrigin fxOrigin = FxRateOrigin.none;
-  DateTime? fxLastSyncedAt;
-  String? fxSourceHost;
-  FxSyncState fxSyncState = FxSyncState.idle;
-  FxSyncFailureKind fxFailureKind = FxSyncFailureKind.none;
-  String? fxLastError;
-  bool _fxAutoStarted = false;
-  int _fxRevision = 0, _displayRevision = 0, _autoRevision = 0;
-  // Display-only writes must not invalidate a pending public rate download.
-  int _fxRatesRevision = 0;
-  bool get canRefreshFx =>
-      fxRateSource != null && canMutate && fxSyncState != FxSyncState.syncing;
 
   List<ServicePeriod> periodsFor(String serverId) =>
       periods.where((p) => p.serverId == serverId).toList(growable: false);
@@ -211,13 +203,8 @@ class LedgerController extends ChangeNotifier {
     ),
   );
 
-  final listState = ServerListState();
-  bool busy = false;
-  bool refreshFailed = false;
-  bool get canMutate => !busy && !refreshFailed;
   List<ServerRecord> get active => _index.active;
   List<ServerRecord> get archived => _index.archived;
-  LedgerDate get today => LedgerDate.today(clock());
   int? dueIn(ServerRecord s) => _dueIn(s, today);
   static int? _dueIn(ServerRecord s, LedgerDate today) =>
       s.billing == BillingKind.prepaid && s.dueDate != null
@@ -265,7 +252,12 @@ class LedgerController extends ChangeNotifier {
       : directory.provider(provider.catalogId!);
 
   String providerNameFor(ServerRecord server, {AppLocalizations? l10n}) {
-    return _providerName(providerFor(server), server, l10n);
+    final provider = providerFor(server);
+    if (provider != null) return provider.name;
+    final vendor = server.vendor.trim();
+    return vendor.isNotEmpty && vendor != legacyUnknownVendor
+        ? server.vendor
+        : (l10n ?? defaultLocalizations).providerUiUnspecified;
   }
 
   // Separate actual provider identity from legacy labels and the unassigned
@@ -291,7 +283,7 @@ class LedgerController extends ChangeNotifier {
 
   /// Active servers matching the search, filters and group, in the chosen
   /// order. Cached until the ledger, a filter or the date changes, so the many
-  /// reads of one frame (and filter-sheet previews) filter and sort once.
+  /// reads of one frame filter and sort once.
   List<ServerRecord> get visible => projection.rows;
 
   ServerListProjection get projection {
@@ -315,22 +307,8 @@ class LedgerController extends ChangeNotifier {
     return _projection;
   }
 
-  /// How many servers would be listed with another group / due selection
-  /// (the filter sheet's "Show N"), without touching the live filters.
-  int countMatching({required String? group, required DueFilter due}) =>
-      group == listState.groupFilter && due == listState.dueFilter
-      ? projection.rows.length
-      : _index.countMatching(listState, today, group, due);
-
   DefaultReminderTemplate defaultReminderTemplate =
       const DefaultReminderTemplate();
-  Map<String, List<String>> _bookmarks = const {};
-  List<String> sftpBookmarks(String serverId) =>
-      _bookmarks[serverId] ?? const [];
-  Future<void> addSftpBookmark(String serverId, String path) =>
-      mutate(() => store.changeSftpBookmark(serverId, path, add: true));
-  Future<void> removeSftpBookmark(String serverId, String path) =>
-      mutate(() => store.changeSftpBookmark(serverId, path, add: false));
   Future<void> saveDefaultReminderTemplate(DefaultReminderTemplate template) =>
       mutate(() => store.saveDefaultReminderTemplate(template));
   Future<void> batchUpdateReminders(
@@ -350,15 +328,10 @@ class LedgerController extends ChangeNotifier {
         security.invalidate();
         started = true;
         final result = await store.restoreLedgerBackup(snapshot, mode: mode);
-        _fxRevision++;
-        if (result.replacedFx) {
-          _fxRatesRevision++;
-          if (fxSyncState == FxSyncState.failed &&
-              fxFailureKind != FxSyncFailureKind.reloadFailed) {
-            fxFailureKind = FxSyncFailureKind.none;
-            fxSyncState = FxSyncState.idle;
-            fxLastError = null;
-          }
+        _onFxRestore(replacedFx: result.replacedFx);
+        if (mode != BackupRestoreMode.merge &&
+            snapshot.extras.containsKey('app_preferences')) {
+          _onViewRestore();
         }
         return result;
       });
@@ -383,63 +356,10 @@ class LedgerController extends ChangeNotifier {
     }
   }
 
-  List<Listenable> get _preferenceSources => [
-    listState,
-    terminalSchemeChoice,
-    terminalSmartHighlight,
-    terminalFontSize,
-  ];
-  Map<String, String> get _viewPreferences => {
-    ...listState.preferences,
-    'terminal_scheme': terminalSchemeChoice.value.id,
-    'terminal_smart_highlight': terminalSmartHighlight.value.toString(),
-    'terminal_font_size': terminalFontSize.value.toString(),
-  };
-  Map<String, String>? _lastView;
-  int _viewRevision = 0;
-  void _saveViewPreferences() {
-    final values = _viewPreferences;
-    if (mapEquals(_lastView, values)) return;
-    _lastView = values;
-    final revision = ++_viewRevision;
-    unawaited(
-      store.setPreferences(values).catchError((Object error, StackTrace stack) {
-        if (!_disposed && revision == _viewRevision) {
-          refreshFailed = true;
-          notifyListeners();
-        }
-        FlutterError.reportError(
-          FlutterErrorDetails(exception: error, stack: stack),
-        );
-      }),
-    );
-  }
-
-  void _restoreViewPreferences(Map<String, String> values) {
-    for (final source in _preferenceSources) {
-      source.removeListener(_saveViewPreferences);
-    }
-    listState.restorePreferences(values);
-    terminalSchemeChoice.value = TerminalScheme.byId(
-      values['terminal_scheme'] ?? '',
-    );
-    terminalSmartHighlight.value =
-        values['terminal_smart_highlight'] != 'false';
-    terminalFontSize.value =
-        double.tryParse(values['terminal_font_size'] ?? '') ?? 14;
-    _lastView = _viewPreferences;
-    for (final source in _preferenceSources) {
-      source.addListener(_saveViewPreferences);
-    }
-  }
-
+  @override
   Future<void> refresh() async {
     final viewRevision = _viewRevision;
-    final languageRevision = _languageRevision;
-    final themeRevision = _themeRevision;
-    final fxRevision = _fxRevision;
-    final displayRevision = _displayRevision;
-    final autoRevision = _autoRevision;
+    final fxRevision = _fxRevisions;
     // Publish the complete loaded ledger only after every read succeeds.
     final (
       loadedRecords,
@@ -467,52 +387,20 @@ class LedgerController extends ChangeNotifier {
       ).wait,
     ).wait;
     if (_disposed) return;
-    final bookmarks = {
-      for (final e in preferences.entries)
-        if (e.key.startsWith('sftp_bookmarks:'))
-          e.key.substring('sftp_bookmarks:'.length): List<String>.unmodifiable(
-            jsonDecode(e.value) as List,
-          ),
-    };
-    if (viewRevision == _viewRevision) _restoreViewPreferences(preferences);
-    _bookmarks = bookmarks;
+    _loadViewPreferences(
+      viewRevision,
+      preferences,
+      loadedTheme,
+      loadedDirectoryAuto,
+      loadedLanguage,
+    );
     defaultReminderTemplate = template;
     refreshFailed = false;
     providers = List.unmodifiable(loadedProviders);
-    directoryAuto = loadedDirectoryAuto;
     periods = List.unmodifiable(loadedPeriods);
     payments = List.unmodifiable(loadedPayments);
-    if (displayRevision == _displayRevision) {
-      currencyDisplayMode = CurrencyDisplayMode.parse(
-        preferences['fx_display_mode'],
-      );
-    }
-    if (autoRevision == _autoRevision) {
-      fxAutoUpdate = preferences['fx_auto_update'] != 'false';
-    }
-    if (fxRevision == _fxRevision) {
-      final origin = preferences['fx_rate_origin'];
-      final loadedOrigin = origin == null && loadedFx.ratesToCny.isNotEmpty
-          ? FxRateOrigin.manual
-          : FxRateOrigin.parse(origin);
-      _publishFx(loadedFx, loadedOrigin);
-      fxLastSyncedAt = DateTime.tryParse(preferences['fx_last_synced_at'] ?? '')
-          ?.toUtc();
-      fxSourceHost = preferences['fx_source_host'];
-      if (fxFailureKind == FxSyncFailureKind.reloadFailed) {
-        fxFailureKind = FxSyncFailureKind.none;
-        fxSyncState = FxSyncState.ready;
-        fxLastError = null;
-      }
-    }
+    _loadFx(fxRevision, loadedFx, preferences);
     reminderRules = List.unmodifiable(loadedRules);
-    if (themeRevision == _themeRevision) themeMode = loadedTheme;
-    // A slower pre-existing reload must not overwrite a newer preference-only
-    // write or publish a pre-commit read while that write is pending.
-    if (languageRevision == _languageRevision && !savingLanguage) {
-      languagePreference = loadedLanguage;
-      reminders.languagePreference = loadedLanguage;
-    }
     records = loadedRecords;
     groups = loadedGroups;
     _clearMissingGroup();
@@ -526,188 +414,6 @@ class LedgerController extends ChangeNotifier {
       _mutate(() => store.setFavorite(record, favorite), () async {
         records = await store.servers();
       });
-
-  Future<void> setThemeMode(String mode) =>
-      _mutate(() => store.saveThemeMode(mode), () async {
-        _themeRevision++;
-        themeMode = mode;
-      });
-
-  Future<void> setCurrencyDisplayMode(CurrencyDisplayMode mode) async {
-    if (_disposed) return;
-    await store.setPreference('fx_display_mode', mode.storageValue);
-    if (_disposed) return;
-    _displayRevision++;
-    currencyDisplayMode = mode;
-    notifyListeners();
-  }
-
-  Future<void> setFxAutoUpdate(bool enabled) async {
-    if (_disposed) return;
-    await store.setPreference('fx_auto_update', enabled.toString());
-    if (_disposed) return;
-    _autoRevision++;
-    fxAutoUpdate = enabled;
-    notifyListeners();
-  }
-
-  Future<void> saveFx(FxSettings settings, {bool markManual = true}) =>
-      _writeFx(
-        settings,
-        origin: !markManual
-            ? null
-            : settings.ratesToCny.isEmpty
-            ? FxRateOrigin.none
-            : FxRateOrigin.manual,
-      );
-
-  void _publishFx(
-    FxSettings settings,
-    FxRateOrigin origin, {
-    bool manualSave = false,
-  }) {
-    final ratesChanged =
-        manualSave ||
-        origin != fxOrigin ||
-        settings.rateDate != fx.rateDate ||
-        !mapEquals(settings.ratesToCny, fx.ratesToCny);
-    if (ratesChanged) {
-      _fxRatesRevision++;
-    }
-    fx = settings;
-    fxOrigin = origin;
-    if (ratesChanged &&
-        fxSyncState == FxSyncState.failed &&
-        fxFailureKind != FxSyncFailureKind.reloadFailed) {
-      fxFailureKind = FxSyncFailureKind.none;
-      fxSyncState = settings.ratesToCny.isEmpty
-          ? FxSyncState.idle
-          : FxSyncState.ready;
-      fxLastError = null;
-    }
-  }
-
-  Future<void> _writeFx(
-    FxSettings settings, {
-    FxRateOrigin? origin,
-    DateTime? syncedAt,
-    String? host,
-  }) => _mutate(
-    () {
-      _fxRevision++;
-      return store.saveFx(
-        settings,
-        preferences: {
-          'fx_rate_origin': ?origin?.storageValue,
-          'fx_last_synced_at': ?syncedAt?.toIso8601String(),
-          'fx_source_host': ?host,
-        },
-      );
-    },
-    () async {
-      final saved = await store.fxSettings();
-      _fxRevision++;
-      _publishFx(
-        saved,
-        origin ?? fxOrigin,
-        manualSave:
-            origin == FxRateOrigin.manual || origin == FxRateOrigin.none,
-      );
-      if (syncedAt != null) fxLastSyncedAt = syncedAt;
-      if (host != null) fxSourceHost = host;
-    },
-  );
-
-  Future<void> startFxAutoUpdate() async {
-    if (_fxAutoStarted) return;
-    _fxAutoStarted = true;
-    await refreshFxRates(manual: false);
-  }
-
-  Future<bool> refreshFxRates({bool manual = true}) async {
-    final source = fxRateSource;
-    if (_disposed ||
-        source == null ||
-        refreshFailed ||
-        fxSyncState == FxSyncState.syncing) {
-      return false;
-    }
-    if (!manual) {
-      if (!fxAutoUpdate) return false;
-      final rates = fx.ratesToCny;
-      if (fxOrigin == FxRateOrigin.manual && rates.isNotEmpty) return false;
-      final last = fxLastSyncedAt;
-      if (rates.length >= Money.currencies.length - 1 &&
-          last != null &&
-          clock().toUtc().difference(last) < const Duration(hours: 12)) {
-        return false;
-      }
-    }
-    final startRatesRev = _fxRatesRevision;
-    fxSyncState = FxSyncState.syncing;
-    fxFailureKind = FxSyncFailureKind.none;
-    fxLastError = null;
-    notifyListeners();
-    try {
-      final result = await source.fetchLatest(today: today);
-      // Only the database commit needs the ledger's mutation gate.
-      while (!_disposed && _mutationDone != null) {
-        await _mutationDone!.future;
-      }
-      if (_disposed ||
-          refreshFailed ||
-          startRatesRev != _fxRatesRevision ||
-          (!manual && !fxAutoUpdate)) {
-        fxSyncState = fx.ratesToCny.isEmpty
-            ? FxSyncState.idle
-            : FxSyncState.ready;
-        fxFailureKind = FxSyncFailureKind.none;
-        fxLastError = null;
-        return false;
-      }
-      await _writeFx(
-        FxSettings(
-          displayCurrency: fx.displayCurrency,
-          ratesToCny: result.ratesToCny,
-          rateDate: result.rateDate,
-        ),
-        origin: FxRateOrigin.publicAuto,
-        syncedAt: clock().toUtc(),
-        host: result.sourceHost,
-      );
-      if (refreshFailed) {
-        fxFailureKind = FxSyncFailureKind.reloadFailed;
-        fxSyncState = FxSyncState.failed;
-        fxLastError = 'Could not reload saved rates';
-        return false;
-      }
-      fxSyncState = FxSyncState.ready;
-      return true;
-    } catch (error) {
-      while (!_disposed && _mutationDone != null) {
-        await _mutationDone!.future;
-      }
-      if (_disposed ||
-          refreshFailed ||
-          startRatesRev != _fxRatesRevision ||
-          (!manual && !fxAutoUpdate)) {
-        fxSyncState = fx.ratesToCny.isEmpty
-            ? FxSyncState.idle
-            : FxSyncState.ready;
-        fxFailureKind = FxSyncFailureKind.none;
-        fxLastError = null;
-        return false;
-      }
-      fxFailureKind = fx.ratesToCny.isEmpty
-          ? FxSyncFailureKind.networkNoCache
-          : FxSyncFailureKind.networkKeptCache;
-      fxSyncState = FxSyncState.failed;
-      fxLastError = error.toString();
-      return false;
-    } finally {
-      if (!_disposed) notifyListeners();
-    }
-  }
 
   Future<void> saveGroup(String name, {String? id}) =>
       _mutate(() => store.saveGroup(name, id: id), _reloadGroups);
@@ -739,51 +445,4 @@ class LedgerController extends ChangeNotifier {
       listState.setGroup(null);
     }
   }
-
-  /// Cross-table mutations publish a complete ledger and reconcile reminders.
-  Future<T> mutate<T>(Future<T> Function() action) => _mutate(action, refresh);
-
-  Completer<void>? _mutationDone;
-  Future<T> _mutate<T>(
-    Future<T> Function() action,
-    Future<void> Function() reload,
-  ) async {
-    if (busy) {
-      throw LocalizedStateError((l10n) => l10n.serverWaitForOperation);
-    }
-    if (refreshFailed) {
-      throw LocalizedStateError((l10n) => l10n.serverReloadSavedFirst);
-    }
-    busy = true;
-    _mutationDone = Completer<void>();
-    notifyListeners();
-    try {
-      final result = await action();
-      try {
-        await reload();
-      } catch (_) {
-        // The write has committed. Return its result, never invite a duplicate
-        // submission; the UI exposes a retry notice instead.
-        refreshFailed = true;
-      }
-      return result;
-    } finally {
-      busy = false;
-      _mutationDone!.complete();
-      _mutationDone = null;
-      if (!_disposed) notifyListeners();
-    }
-  }
-}
-
-String _providerName(
-  ProviderRecord? provider,
-  ServerRecord server,
-  AppLocalizations? l10n,
-) {
-  if (provider != null) return provider.name;
-  final vendor = server.vendor.trim();
-  return vendor.isNotEmpty && vendor != legacyUnknownVendor
-      ? server.vendor
-      : (l10n ?? defaultLocalizations).providerUiUnspecified;
 }

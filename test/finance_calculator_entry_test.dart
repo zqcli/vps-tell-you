@@ -271,7 +271,7 @@ void main() {
         await tap(tester, overview);
         expect(find.byType(FinancePage), findsOneWidget);
         await tap(tester, entry);
-        expect(await input(tester, 'calc-price'), isEmpty);
+        expect(await input(tester, 'calc-price'), '36.50');
         await tap(tester, overview);
         expect((await store.exportLedgerBackup()).encode(), before);
         expect(tester.takeException(), isNull);

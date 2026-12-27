@@ -7,31 +7,6 @@ import '../providers/provider_pages.dart';
 import 'ledger_controller.dart';
 import 'server_record.dart';
 
-/// Small grey caption above a free-form card (same metrics as the
-/// [AppSection] header).
-class DetailSectionHeader extends StatelessWidget {
-  const DetailSectionHeader(this.title, {super.key, this.action});
-  final String title;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(32, 22, 32, 7),
-    child: Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      runSpacing: 4,
-      children: [
-        Text(
-          title,
-          style: TextStyle(fontSize: 13, color: context.palette.text2),
-        ),
-        ?action,
-      ],
-    ),
-  );
-}
-
 class DetailDisclosure extends StatefulWidget {
   const DetailDisclosure({
     super.key,

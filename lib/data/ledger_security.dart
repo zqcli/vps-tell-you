@@ -259,8 +259,10 @@ extension LedgerSecurity on LedgerStore {
   Future<bool> isProxyCurrent(ProxyRecord record) async => (await _db.query(
     'proxies',
     columns: ['id'],
-    where: 'id = ? AND revision = ? AND secret_ref IS ?',
-    whereArgs: [record.id, record.revision, record.secretRef],
+    where: record.secretRef == null
+        ? 'id = ? AND revision = ? AND secret_ref IS NULL'
+        : 'id = ? AND revision = ? AND secret_ref = ?',
+    whereArgs: [record.id, record.revision, ?record.secretRef],
     limit: 1,
   )).isNotEmpty;
 
